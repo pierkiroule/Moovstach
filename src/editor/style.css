@@ -56,3 +56,12 @@ button:disabled{opacity:.42;cursor:default}
 .reserve button[aria-pressed=true]{border:2px solid var(--accent)}
 .cut-mask-overlay{pointer-events:none;z-index:2}
 @media(max-width:720px){.reserve{display:flex;overflow-x:auto;max-height:none;padding-bottom:5px}.reserve button{min-width:88px;max-width:100px}.reserve button img{height:56px}.workshop-actions{gap:5px}.workshop-actions label{flex-shrink:0}}
+
+.feedback{display:flex;align-items:center;gap:8px;min-height:44px}
+.feedback #status{flex:1;margin:0;font-size:13px}
+.history-actions{margin-left:auto;display:flex;gap:5px}
+.history-actions button{width:42px;min-height:36px;padding:3px;font-size:22px;line-height:1}
+.workshop-actions .cadence{margin-left:auto}
+@media(max-width:720px){.brand{font-size:23px}.brand .version{margin-left:3px}.workshop-actions .cadence{margin-left:0}}
+.binder-controls{padding:7px 10px;background:#eae5da;border-radius:8px;justify-content:space-between}
+.binder-controls input{width:clamp(72px,19vw,160px);accent-color:var(--accent)}

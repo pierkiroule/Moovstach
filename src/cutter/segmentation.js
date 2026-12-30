@@ -85,12 +85,12 @@ export function segmentImage(rgba,width,height,{step=12,compactness=14,iteration
 }
 
 // Points are in analysis-pixel coordinates. Connect samples to prevent holes.
-export function paintStroke(mask,width,height,points,radius){
+export function paintStroke(mask,width,height,points,radius,value=255){
   radius=Math.max(.5,radius);
   const disk=(cx,cy)=>{
     const x0=Math.max(0,Math.floor(cx-radius)),x1=Math.min(width-1,Math.ceil(cx+radius));
     const y0=Math.max(0,Math.floor(cy-radius)),y1=Math.min(height-1,Math.ceil(cy+radius));
-    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if((x-cx)**2+(y-cy)**2<=radius**2)mask[y*width+x]=255;
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if((x-cx)**2+(y-cy)**2<=radius**2)mask[y*width+x]=value;
   };
   if(!points.length)return mask;
   disk(points[0].x,points[0].y);

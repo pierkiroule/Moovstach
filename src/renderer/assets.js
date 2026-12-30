@@ -1,5 +1,6 @@
 import {Texture} from 'pixi.js';
 import {imageFit} from './geometry.js';
+import {buildHealingPixels} from '../mosh/healing.js';
 
 const TYPES=new Set(['image/png','image/jpeg','image/webp','image/gif','image/avif','image/bmp']);
 const MAX_FILE=25*1024*1024;
@@ -17,6 +18,7 @@ function attachHitTest(asset){
 export class ImageAssets {
   #items=new Map();
   get(id){return this.#items.get(id);}
+  ids(){return this.#items.keys();}
   async import(file){
     if(!TYPES.has(file.type))throw new Error('Choisissez une image PNG, JPEG, WebP, GIF, AVIF ou BMP.');
     if(file.size>MAX_FILE)throw new Error('Image trop lourde (25 Mo maximum).');
@@ -51,8 +53,28 @@ export class ImageAssets {
     asset.material={rest:data.rest,outline:data.outline,texture:Texture.from(data.donor)};
     return asset;
   }
+  prepareHealing(id){
+    const asset=this.get(id);
+    if(asset?.matter?.kind!=='negative')return null;
+    if(asset.healing)return asset.healing;
+    const original=this.get(asset.matter.sourceId);
+    if(!original)return null;
+    const scale=Math.min(1,480/Math.max(asset.source.width,asset.source.height));
+    const w=Math.max(1,Math.round(asset.source.width*scale)),h=Math.max(1,Math.round(asset.source.height*scale));
+    const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    const read=image=>{ctx.clearRect(0,0,w,h);ctx.drawImage(image,0,0,w,h);return ctx.getImageData(0,0,w,h).data;};
+    const pixels=buildHealingPixels(read(original.source),read(asset.source),w,h);
+    if(!pixels)return null;
+    const texture=rgba=>{
+      const c=document.createElement('canvas');c.width=w;c.height=h;
+      c.getContext('2d').putImageData(new ImageData(rgba,w,h),0,0);return Texture.from(c);
+    };
+    asset.healing={width:asset.width,height:asset.height,texture:texture(pixels.mask),material:{texture:texture(pixels.donor)}};
+    return asset.healing;
+  }
   remove(id){
     const asset=this.#items.get(id);
-    if(asset){asset.material?.texture.destroy(true);asset.texture.destroy(true);this.#items.delete(id);}
+    if(asset){asset.healing?.texture.destroy(true);asset.healing?.material.texture.destroy(true);asset.material?.texture.destroy(true);asset.texture.destroy(true);this.#items.delete(id);}
   }
 }

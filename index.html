@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f2eb">
-  <title>Moovstach•° v0.6 — La photo à modeler</title>
+  <title>DreamMosh•° v0.8 — Faites rêver vos photos</title>
   <link rel="stylesheet" href="./src/editor/style.css">
 </head>
 <body>
   <header>
-    <a class="brand" href="./">Moovstach<span>•°</span><small class="version">0.6</small></a>
+    <a class="brand" href="./">DreamMosh<span>•°</span><small class="version">0.8</small></a>
     <div class="top-actions">
       <label class="primary file-action">+ Importer<input id="import" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" multiple></label>
       <a class="lab" href="./core-lab.html">Laboratoire</a>
@@ -38,11 +38,20 @@
       <div class="workshop-actions" id="animate-actions" hidden>
         <button id="rec" data-tool="record" aria-pressed="true"><span class="rec-dot"></span> REC</button>
         <button data-tool="subclip" aria-pressed="false">Sous-clip</button>
+        <label class="cadence">Cadence <select id="cadence" aria-label="Cadence stop-motion"><option value="4">4 i/s</option><option value="8" selected>8 i/s</option><option value="12">12 i/s</option><option value="30">30 i/s</option></select></label>
+      </div>
+      <div class="workshop-actions" id="heal-controls" hidden><label>Cicatrisation <select id="heal"><option value="off">Sans</option><option value="natural">Naturelle</option><option value="dream">Onirique</option><option value="dynamic">Dynamique</option></select></label></div>
+      <div class="workshop-actions binder-controls" id="binder-controls" hidden>
+        <label>Liant <select id="binder"><option value="mosh">Mosh</option><option value="wake">Sillage</option><option value="watercolor">Aquarelle</option><option value="off">Sans</option></select></label>
+        <label>Intensité <input id="binder-intensity" type="range" min="0" max="100" value="70" aria-label="Intensité du liant"></label>
       </div>
       <div class="stage" id="stage">
         <div class="empty" id="empty"><strong>Faites rêver vos photos.</strong><span>Importez une photo pour découper vos matières.</span></div>
       </div>
-      <p id="status" role="status" aria-live="polite"></p>
+      <div class="feedback">
+        <p id="status" role="status" aria-live="polite"></p>
+        <div class="history-actions"><button id="undo" aria-label="Annuler la dernière action" title="Annuler" disabled>↶</button><button id="redo" aria-label="Rétablir la dernière action" title="Rétablir" disabled>↷</button></div>
+      </div>
       <div class="transport" id="transport" hidden>
         <button id="play" aria-label="Mettre en pause">Ⅱ</button>
         <div class="progress" role="progressbar" aria-label="Progression de la boucle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress"><div id="bar"></div></div>
@@ -59,6 +68,7 @@
       <div class="mosh-options" id="fx" hidden>
         <label>Matière <select id="style"><option value="0">Papier</option><option value="1">Élastique</option><option value="2">Liquide</option><option value="3" selected>Mosh</option></select></label>
         <label>Intensité <input id="intensity" type="range" min="0" max="100" value="65"></label>
+
       </div>
       <div class="clip-actions">
         <button id="up" disabled>Monter</button><button id="down" disabled>Descendre</button>

@@ -1,10 +1,12 @@
 import {Application,Container,Graphics,Mesh,MeshGeometry} from 'pixi.js';
 import {evaluateScene,transformPoint,localMatrix} from '../core/index.js';
+import {healingMotion} from '../mosh/healing.js';
 import {motionFromRest} from '../mosh/material.js';
 import {createMoshPatch} from '../mosh/shader.js';
 import {materialFrames,meshGrid,bridgePoint} from '../mosh/deform.js';
 import {sampleShape} from '../mosh/loop-record.js';
 import {fitViewport,screenToScene,SCENE} from './geometry.js';
+import {BinderRenderer} from './binder-renderer.js';
 
 function updateMesh(item,map){
   const pos=item.geometry.positions;
@@ -20,7 +22,7 @@ function materialMesh(asset){
 }
 
 export class MoovRenderer {
-  #app; #viewport; #art; #overlay; #assets; #sprites=new Map(); #patches=new Map(); #bridges=new Map(); #frames=[];
+  #app; #binder; #viewport; #art; #overlay; #assets; #sprites=new Map(); #patches=new Map(); #bridges=new Map(); #heals=new Map(); #frames=[];
   #view={scale:1,x:0,y:0};
   constructor(assets){this.#assets=assets;}
   get canvas(){return this.#app.canvas;}
@@ -32,11 +34,12 @@ export class MoovRenderer {
       resolution:Math.min(devicePixelRatio||1,2),autoDensity:true,antialias:true,
       background:0xe8e5de,preference:'webgl',autoStart:false});
     host.appendChild(this.canvas);
-    this.canvas.setAttribute('aria-label','Surface de composition Moovstach');
+    this.canvas.setAttribute('aria-label','Surface de composition DreamMosh');
     this.#viewport=new Container();
     const paper=new Graphics().rect(0,0,SCENE.width,SCENE.height).fill(0xfffcf4);
     this.#art=new Container();this.#overlay=new Graphics();
-    this.#viewport.addChild(paper,this.#art,this.#overlay);
+    this.#binder=new BinderRenderer(this.#app.renderer,id=>this.#assets.get(id));
+    this.#viewport.addChild(paper,this.#binder.view,this.#art,this.#overlay);
     this.#app.stage.addChild(this.#viewport);
     this.resize(host.clientWidth,host.clientHeight);
   }
@@ -57,11 +60,34 @@ export class MoovRenderer {
       if(asset&&local&&Math.abs(local.x)<=asset.width/2&&Math.abs(local.y)<=asset.height/2&&asset.hitTest(local))return frame;
     }return null;
   }
-  render(project,phase,selectedId,effects=new Map(),lasso=[],shapes=new Map()){
-    this.#frames=materialFrames(evaluateScene(project.roots,phase),id=>this.#assets.get(id),id=>sampleShape(shapes.get(id),phase));
+  render(project,phase,selectedId,effects=new Map(),lasso=[],shapes=new Map(),options={}){
+    const evaluate=(roots,shapeMap,p)=>materialFrames(evaluateScene(roots,p),id=>this.#assets.get(id),id=>sampleShape(shapeMap.get(id),p));
+    this.#frames=evaluate(project.roots,shapes,phase);
+    const solids=frames=>frames.filter(f=>{
+      const a=this.#assets.get(f.clip.assetId);
+      return a&&(!a.material||!f.parentId||motionFromRest(f,a.material.rest,a.width,a.height).magnitude>=.00001);
+    });
+    const origin=options.origin?solids(evaluate(options.origin.roots,options.origin.shapes,phase)):null;
+    this.#binder.render(options.binder,solids(this.#frames),phase,project.durationMs,p=>solids(evaluate(project.roots,shapes,p)),
+      this.#frames.some(f=>f.clip.tracks.length||shapes.get(f.id)?.keys?.length),origin);
     const live=new Set();
     let index=0;
     const byId=new Map(this.#frames.map(f=>[f.id,f]));
+    // DreamHeal occupies a separate pass BELOW every photographic instance,
+    // regardless of its z order. Opaque matter always occludes the repair.
+    const activeHeals=new Set();
+    for(const frame of this.#frames){
+      const asset=this.#assets.get(frame.clip.assetId),effect=effects.get(frame.id),mode=effect?.heal??'off';
+      if(mode==='off'||!asset?.healing)continue;
+      activeHeals.add(frame.id);
+      let heal=this.#heals.get(frame.id);
+      if(!heal){heal=createMoshPatch(asset.healing);this.#heals.set(frame.id,heal);this.#art.addChild(heal.mesh);}
+      const motion=healingMotion(mode,phase,frame,asset,this.#frames,id=>this.#assets.get(id));
+      heal.uniforms.uMotion[0]=motion.x;heal.uniforms.uMotion[1]=motion.y;
+      heal.uniforms.uIntensity=effect.intensity??.65;heal.uniforms.uMode=mode==='natural'?0:mode==='dream'?2:3;heal.uniforms.uReveal=1;
+      updateMesh(heal,frame.map);this.#art.setChildIndex(heal.mesh,index++);
+    }
+    for(const [id,p] of this.#heals)if(!activeHeals.has(id)){p.mesh.destroy();p.geometry.destroy();p.shader.destroy();this.#heals.delete(id);}
     for(const frame of this.#frames){
       const asset=this.#assets.get(frame.clip.assetId);
       if(!asset)continue;

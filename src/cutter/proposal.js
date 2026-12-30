@@ -22,8 +22,7 @@ export function magneticProposal(asset,seg,points){
   return {width:seg.width,height:seg.height,mask:selectMask(seg,brush,45)};
 }
 export function correctProposal(proposal,asset,points,add){
-  const {width,height,mask}=proposal,brush=new Uint8Array(mask.length);
-  paintStroke(brush,width,height,normalizedPoints(asset,points).map(p=>({x:p.x*(width-1),y:p.y*(height-1)})),Math.max(2,Math.min(width,height)*.025));
-  for(let i=0;i<mask.length;i++)if(brush[i])mask[i]=add?255:0;
+  const {width,height,mask}=proposal;
+  paintStroke(mask,width,height,normalizedPoints(asset,points).map(p=>({x:p.x*(width-1),y:p.y*(height-1)})),Math.max(2,Math.min(width,height)*.025),add?255:0);
   return proposal;
 }

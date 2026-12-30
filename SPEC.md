@@ -1,4 +1,4 @@
-# Moovstach•° — La photo à modeler
+# DreamMosh•° — Le photocollage vivant
 
 Matière photographique vivante : sélectionner, modeler, boucler, imbriquer. Un MoovClip est une pièce ou un
 groupe récursif, animé dans une boucle globale. Aucun serveur requis.
@@ -91,3 +91,54 @@ dérivé ; un MoovClip est une instance réutilisable dans la composition.
   composition réutilisable, IndexedDB, export PNG/GIF/WebM et PWA.
 - Stack retenue : Vite et éditeur DOM existant, PixiJS WebGL, ONNX Runtime
   Web à la demande. Pas de migration React sans bénéfice mesurable.
+
+
+## Direction v0.7 — DreamMosh, stop-motion surréaliste
+
+- DreamHeal : pour une matière négative, calcul de l'alpha absent par
+  différence avec sa source immédiate. Correction du compositing alpha
+  sous le fragment négatif. Champ donneur ≤480 px, sans utilisation de
+  la partie retirée, propagation locale et mélange texture/diffusion.
+  Préparation au premier choix de mode, conservation en mémoire.
+- Passe de rendu distincte derrière **toutes** les matières photographiques :
+  un fragment opaque recouvre toujours la cicatrisation, quel que soit son
+  ordre. Aucun effet hors du masque de découpe. Naturelle = texture fixe ;
+  Onirique = modulation UV cyclique ; Dynamique = direction de déplacement
+  relative du positif complémentaire le plus proche, ou du négatif animé.
+  Le sillage historique des sous-clips reste distinct.
+- Cadence globale 4, 8, 12, 30 i/s, 8 par défaut. Quantification de la
+  présentation sur un nombre entier de poses par scène ; le temps et
+  l'enregistrement gestuel restent continus, sans modification de MoovCore.
+- Pinceau/gomme correctifs visibles pendant le geste, réversibilité d'un
+  geste interrompu, annulation/rétablissement des modifications de session
+  (16 états), sans recopier les images. Les médias non référencés par la
+  réserve, la scène et l'historique sont libérés.
+- Nom affiché DreamMosh ; dépôt et URL Moovstach inchangés.
+- Suite : médiathèque locale de photographies libres, harmonisation, masques
+  animés, DreamFX/DreamCam, sauvegarde IndexedDB, PNG/GIF/WebM.
+
+
+## Direction v0.8 — Liant photographique dynamique
+
+- Le liant est une couche globale optionnelle, entre le papier et toutes
+  les pièces/réparations. Aucun changement de MoovCore, ni de schéma JSON.
+- Cartographie RGBA des vrais masques/clips déformés, à 320 × 210 px ;
+  huit directions de collecte bornée (≤112 px logiques), six distances.
+  Les pigments sont les vrais pixels des matières ; la rencontre de
+  directions opposées augmente la densité, les bords isolés n'émettent
+  qu'une faible capillarité. Pas de calcul d'identifiants de clips ni de
+  solveur de fluides : les cavités d'un même fragment peuvent aussi lier.
+- Les fibres, bandes et déplacements UV varient selon le mode. Mosh :
+  transport strié ; Sillage : mémoire accentuée ; Aquarelle : mélange doux.
+  Une seule passe de génération à demi-résolution, puis sprite sous les
+  matières haute définition ; textures GPU réutilisées, aucun readback.
+- Mémoire cyclique : trois poses passées évaluées par le moteur existant
+  (fenêtre ≤620 ms et ≤24 % de la scène), pondérées et re-projetées. Pendant
+  un geste, interpolation vers la pose d'origine. Aucun feedback cumulatif,
+  donc la phase détermine le rendu hors manipulation directe.
+- Le liant global est activé dans Composer/Animer (Mosh, 70 % par défaut).
+  Mode Sans, intensité, annulation et rétablissement. Découper et
+  DreamHeal restent indépendants. Aucun liant enregistré dans les médias.
+- Limites : matière stylisée plutôt que reconstruction ; le rendu ne
+  simule pas encore l'advection physique. La portée est volontairement
+  locale. Performance et appréciation esthétique à valider sur téléphone réel.
