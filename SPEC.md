@@ -3,6 +3,19 @@
 Matière photographique vivante : sélectionner, modeler, boucler, imbriquer. Un MoovClip est une pièce ou un
 groupe récursif, animé dans une boucle globale. Aucun serveur requis.
 
+## Atelier classique en trois espaces (v0.13.0)
+
+- Découper : une photo source indépendante, contour modifiable, validation
+  vers la réserve locale. Seul le fragment positif est stocké.
+- Coller : insérer des fragments de la réserve, assembler et grouper
+  les pièces en collages réutilisables.
+- Animer : calques des collages au niveau actif, curseur temporel commun,
+  sélection de piste et enregistrement des boucles indépendantes.
+- Rendu classique : alpha et transformations, fond papier ; aucun liant,
+  sillage, cicatrisation ou déplacement de pixels, y compris en export.
+  Les filtres colorimétriques et déformations géométriques volontaires
+  restent disponibles ; les anciennes données v4 restent lisibles.
+
 ## Réserve de fragments (v0.12.1)
 
 - Importer place la photo sur la table sans remplir la réserve. Découper

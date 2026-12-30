@@ -1,16 +1,11 @@
 import {Application,Container,Graphics,Rectangle} from 'pixi.js';
-import {evaluateScene,transformPoint,localMatrix} from '../core/index.js';
-import {healingMotion} from '../mosh/healing.js';
+import {evaluateScene} from '../core/index.js';
 import {motionFromRest} from '../mosh/material.js';
-import {createMoshPatch} from '../mosh/shader.js';
-import {materialFrames,bridgePoint} from '../mosh/deform.js';
+import {materialFrames} from '../mosh/deform.js';
 import {sampleShape} from '../mosh/loop-record.js';
 import {fitViewport,screenToScene,SCENE,withinScene} from './geometry.js';
-import {BinderRenderer} from './binder-renderer.js';
-import {createPhotoMesh,photoSoftness,photoMask,photoFlow,destroyPhotoMesh} from './photo-mesh.js';
-import {actorPhase} from '../core/actor.js';
+import {createPhotoMesh,photoSoftness,photoMask,destroyPhotoMesh} from './photo-mesh.js';
 import {effectiveMask,maskAt,maskEmpty} from '../core/actor.js';
-import {binderParameters} from '../mosh/binder.js';
 
 function updateMesh(item,map){
   const pos=item.geometry.positions;
@@ -23,7 +18,7 @@ function updateMesh(item,map){
 
 
 export class MoovRenderer {
-  #app; #binder; #viewport; #paper; #art; #overlay; #assets; #sprites=new Map(); #patches=new Map(); #bridges=new Map(); #heals=new Map(); #frames=[];
+  #app; #viewport; #paper; #art; #overlay; #assets; #sprites=new Map(); #frames=[];
   #view={scale:1,x:0,y:0}; #screen=null; #last=null; #lastPhase=0;
   constructor(assets){this.#assets=assets;}
   get canvas(){return this.#app.canvas;}
@@ -39,9 +34,8 @@ export class MoovRenderer {
     this.#viewport=new Container();
     const paper=this.#paper=new Graphics().rect(0,0,SCENE.width,SCENE.height).fill(0xfffcf4);
     this.#art=new Container();this.#overlay=new Graphics();
-    this.#binder=new BinderRenderer(this.#app.renderer,id=>this.#assets.get(id));
     const scene=new Container();
-    scene.addChild(paper,this.#binder.view,this.#art,this.#overlay);
+    scene.addChild(paper,this.#art,this.#overlay);
     this.#viewport.addChild(scene);
     this.#app.stage.addChild(this.#viewport);
     this.resize(host.clientWidth,host.clientHeight);
@@ -87,94 +81,28 @@ export class MoovRenderer {
     const pulse=options.pulse??1;
     const evaluate=(roots,shapeMap,p)=>materialFrames(evaluateScene(roots,p),id=>this.#assets.get(id),id=>sampleShape(shapeMap.get(id),p),()=>pulse);
     this.#frames=evaluate(project.roots,shapes,phase);
-    const solids=frames=>frames.filter(f=>{
-      const a=this.#assets.get(f.clip.assetId);
-      return a&&(!f.clip.mask||!maskEmpty(f.clip.mask))&&(!a.material||!f.parentId||motionFromRest(f,a.material.rest,a.width,a.height).magnitude>=.00001);
-    });
-    const origin=options.origin?solids(evaluate(options.origin.roots,options.origin.shapes,phase)):null;
-    // The logical 360×640 binder follows the visible window rather than
-    // allocating a texture for the potentially unbounded universe.
-    const view=options.camera??this.#view;
-    const screen=this.#screen, sx=SCENE.width/screen.width, sy=SCENE.height/screen.height;
-    const projectPoint=p=>({x:(p.x*view.scale+view.x)*sx,y:(p.y*view.scale+view.y)*sy});
-    const visibleSpace=list=>list.map(f=>({...f,map:p=>projectPoint(f.map(p))}));
-    const vx=-view.x/view.scale,vy=-view.y/view.scale;
-    const vw=screen.width/view.scale,vh=screen.height/view.scale;
-    this.#paper.position.set(vx,vy);this.#paper.scale.set(vw/SCENE.width,vh/SCENE.height);
-    this.#binder.view.position.set(vx,vy);this.#binder.view.scale.set(vw/SCENE.width,vh/SCENE.height);
-    this.#binder.render(options.binder,visibleSpace(solids(this.#frames)),phase,project.durationMs,p=>visibleSpace(solids(evaluate(project.roots,shapes,p))),
-      this.#frames.some(f=>f.clip.tracks.length||shapes.get(f.id)?.keys?.length||f.clip.flow),origin&&visibleSpace(origin),options.grade??null);
-    const softness=binderParameters(options.binder).enabled?1:0;
-    const live=new Set();
-    let index=0;
-    const byId=new Map(this.#frames.map(f=>[f.id,f]));
-    // DreamHeal occupies a separate pass BELOW every photographic instance,
-    // regardless of its z order. Opaque matter always occludes the repair.
-    const activeHeals=new Set();
-    for(const frame of this.#frames){
-      const asset=this.#assets.get(frame.clip.assetId),effect=effects.get(frame.id),mode=effect?.heal??'off';
-      if(mode==='off'||!asset?.healing||(frame.clip.mask&&maskEmpty(frame.clip.mask)))continue;
-      activeHeals.add(frame.id);
-      let heal=this.#heals.get(frame.id);
-      if(!heal){heal=createMoshPatch(asset.healing);this.#heals.set(frame.id,heal);this.#art.addChild(heal.mesh);}
-      const motion=healingMotion(mode,phase,frame,asset,this.#frames,id=>this.#assets.get(id));
-      heal.uniforms.uMotion[0]=motion.x;heal.uniforms.uMotion[1]=motion.y;
-      heal.uniforms.uIntensity=effect.intensity??.65;heal.uniforms.uMode=mode==='natural'?0:mode==='dream'?2:3;heal.uniforms.uReveal=1;
-      updateMesh(heal,frame.map);this.#art.setChildIndex(heal.mesh,index++);
-    }
-    for(const [id,p] of this.#heals)if(!activeHeals.has(id)){p.mesh.destroy();p.geometry.destroy();p.shader.destroy();this.#heals.delete(id);}
+    // Classical collage: only the paper and the masked photographic layers.
+    // No binder, feedback, healing patches, pixel flow or trails, including
+    // when an older document still contains those effect settings.
+    const view=options.camera??this.#view,screen=this.#screen;
+    this.#paper.position.set(-view.x/view.scale,-view.y/view.scale);
+    this.#paper.scale.set(screen.width/view.scale/SCENE.width,screen.height/view.scale/SCENE.height);
+    const live=new Set();let index=0;
     for(const frame of this.#frames){
       const asset=this.#assets.get(frame.clip.assetId);
       if(!asset||(frame.clip.mask&&maskEmpty(frame.clip.mask)))continue;
       live.add(frame.id);
-      const parent=byId.get(frame.parentId);
-      let atRest=false;
-      if(asset.material&&parent){
-        let patch=this.#patches.get(frame.id);
-        if(!patch){patch=createMoshPatch(asset);this.#patches.set(frame.id,patch);this.#art.addChild(patch.mesh);}
-        const rest=asset.material.rest;
-        const motion=motionFromRest(frame,rest,asset.width,asset.height);
-        const effect=effects.get(frame.id)??{mode:3,intensity:.65};
-        patch.uniforms.uMotion[0]=motion.x;patch.uniforms.uMotion[1]=motion.y;
-        patch.uniforms.uIntensity=effect.intensity;patch.uniforms.uMode=effect.mode;
-        patch.uniforms.uReveal=Math.min(1,motion.magnitude*100);
-        atRest=motion.magnitude<.00001;
-        patch.mesh.visible=!atRest;
-        const matrix=localMatrix(rest,{x:0,y:0});
-        if(!atRest)updateMesh(patch,p=>parent.map(transformPoint(matrix,p)));
-        this.#art.setChildIndex(patch.mesh,index++);
-        let bridge=this.#bridges.get(frame.id);
-        if(!bridge){bridge=createMoshPatch(asset,true);this.#bridges.set(frame.id,bridge);this.#art.addChild(bridge.mesh);}
-        const center=transformPoint(frame.local,{x:0,y:0}),dx=center.x-rest.x,dy=center.y-rest.y;
-        const reach=Math.hypot(dx,dy)/Math.max(1,Math.min(asset.width,asset.height));
-        bridge.mesh.visible=!atRest&&effect.mode>0&&effect.intensity>0&&reach>.025;
-        if(bridge.mesh.visible){
-          bridge.uniforms.uMotion[0]=motion.x;bridge.uniforms.uMotion[1]=motion.y;
-          bridge.uniforms.uIntensity=effect.intensity;bridge.uniforms.uMode=effect.mode;
-          bridge.uniforms.uReveal=Math.min(.9,reach*.9)*(.45+.55*effect.intensity);
-          const amount=effect.mode===1?.4:effect.mode===2?.75:1;
-          updateMesh(bridge,p=>parent.map(transformPoint(matrix,bridgePoint(p,asset.width,asset.height,dx,dy,amount))));
-        }
-        this.#art.setChildIndex(bridge.mesh,index++);
-
-      }
       let item=this.#sprites.get(frame.id);
-      if(!item){
-        item=createPhotoMesh(asset);this.#art.addChild(item.mesh);this.#sprites.set(frame.id,item);
-      }
-      photoSoftness(item,softness,options.grade??null);
+      if(item&&item.asset!==asset){destroyPhotoMesh(item);this.#sprites.delete(frame.id);item=null;}
+      if(!item){item=createPhotoMesh(asset,{clean:true});this.#art.addChild(item.mesh);this.#sprites.set(frame.id,item);}
+      photoSoftness(item,0,options.grade??null);
       photoMask(item,frame.clip);
-      photoFlow(item,frame.clip,actorPhase(frame.clip,phase));
+      const atRest=asset.material&&frame.parentId&&motionFromRest(frame,asset.material.rest,asset.width,asset.height).magnitude<.00001;
       item.mesh.visible=!atRest;item.mesh.alpha=(options.focusIds&&!options.focusIds.has(frame.id))?0.24:1;
       if(!atRest)updateMesh(item,frame.map);
       this.#art.setChildIndex(item.mesh,index++);
     }
-    for(const [id,item] of this.#sprites){
-      if(!live.has(id)){destroyPhotoMesh(item);this.#sprites.delete(id);}
-    }
-    for(const map of [this.#patches,this.#bridges])for(const [id,p] of map){
-      if(!live.has(id)){p.mesh.destroy();p.geometry.destroy();p.shader.destroy();map.delete(id);}
-    }
+    for(const [id,item] of this.#sprites)if(!live.has(id)){destroyPhotoMesh(item);this.#sprites.delete(id);}
     this.#overlay.clear();
     const frame=this.#frames.find(f=>f.id===selectedId);
     if(frame){

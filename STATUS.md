@@ -1,4 +1,8 @@
 # Statut — 2026-12-30
+## v0.13.0 — Découper, Coller, Animer
+- Trois espaces distincts : découpe source et réserve persistante, collage de fragments et groupes, timeline des calques avec lecture et déplacement du curseur.
+- Rendu classique sans liant, traînées, cicatrisation ou flux de pixels ; masques, boucles et documents v4 préservés.
+- Tests Node et build Vite réussis ; validation tactile et visuelle sur appareil réel à faire.
 ## v0.12.1 — Ranger le fragment
 - Import direct sans rangement de la photo brute ; lasso et détourage assisté d'une pièce rangent uniquement le fragment, sans les autres acteurs.
 - Aperçu transparent, centrage sur le masque, liant sans repli sur la photo entière pour une matière découpée. Les boucles et le format v4 sont préservés.

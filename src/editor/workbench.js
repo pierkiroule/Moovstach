@@ -16,7 +16,7 @@ export function workbenchState({phase='compose',workshop='compose',tool='record'
     canStash:idle&&selected,
     canEnter:idle&&selected&&children,
     canMore:idle&&selected,
-    hint:active?hints[active]:empty?'Ajoutez une photo pour commencer.':selected?
+    hint:active?(active==='source'&&empty?'Importez une photo pour découper.':hints[active]):empty?'Ajoutez une photo pour commencer.':selected?
       (phase==='compose'?'Glissez, pincez ou tournez la pièce.':'Prêt à animer cette pièce.'):
       (phase==='compose'?'Touchez une pièce pour la modifier.':'Touchez une pièce à animer.'),
   };

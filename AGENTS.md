@@ -5,7 +5,7 @@
 - Le noyau src/core ne dépend ni du DOM, ni du rendu, ni du stockage.
 - Toute modification du format JSON exige une migration explicite et des tests.
 - Favoriser le local-first, le modelage tactile, les boucles continues et les shaders légers.
-- MoovMosh est le parcours actif : pas de retouche IA obligatoire ni de modification des originaux.
+- Parcours actif : Découper, Coller, Animer. Rendu classique sans data-moshing ; pas de modification des originaux.
 - Éviter les dépendances tant qu'elles n'apportent pas un bénéfice démontré.
 - Lancer npm test avant chaque commit. Actualiser STATUS.md en quelques lignes.
 - Ne pas déployer ni ajouter une nouvelle couche sans demande explicite.

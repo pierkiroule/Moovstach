@@ -27,7 +27,7 @@ uniform float uMaskOn; uniform float uHoleOn;
 uniform sampler2D uFlow;
 uniform float uFlowOn; uniform float uFlowPhase; uniform float uFlowAmp;
 uniform vec2 uPixels;
-uniform float uSoftness; uniform float uHalo; uniform float uRoughness;
+uniform float uClean; uniform float uSoftness; uniform float uHalo; uniform float uRoughness;
 uniform float uSaturation; uniform vec3 uTint; uniform vec4 uColor;
 uniform float uClarity; uniform float uLift; uniform float uWarm; uniform float uGlow;
 uniform float uSoft; uniform float uGrain; uniform float uDissolve;
@@ -49,6 +49,18 @@ vec3 grade(vec3 c){
   return clamp(g,0.,1.);
 }
 void main(){
+  // Plain alpha compositing. No sampling outside the fragment, no noise,
+  // diffusion, donor texture or flow. Color-only artistic filters are safe.
+  if(uClean>.5){
+    vec4 c=texture(uImage,vUV);
+    float m=1.;
+    if(uMaskOn>.5)m=texture(uMask,vUV).r;
+    if(uHoleOn>.5)m*=1.-texture(uHole,vUV).r;
+    float a=c.a*m;
+    vec3 rgb=grade(c.rgb/max(c.a,.001));
+    finalColor=vec4(rgb*a*uColor.rgb,a*uColor.a);
+    return;
+  }
   // A tiny vector field, oscillating with the loop, bends the sampling of the
   // photograph. Nothing is simulated: matter breathes and comes back.
   vec2 uv=vUV;
@@ -145,14 +157,15 @@ function prepareDonor(asset){
   return asset.donorTexture;
 }
 
-export function createPhotoMesh(asset){
+export function createPhotoMesh(asset,{clean=false}={}){
   const grid=meshGrid(asset.width,asset.height),geometry=new MeshGeometry(grid);
   const shader=Shader.from({gl:{vertex,fragment},resources:{
     uImage:asset.texture.source,
-    uMatter:prepareFeather(asset).source,
-    uDonor:(prepareDonor(asset)??asset.texture).source,
+    uMatter:(clean?Texture.WHITE:prepareFeather(asset)).source,
+    uDonor:(clean?Texture.WHITE:prepareDonor(asset)??asset.texture).source,
     uMask:Texture.WHITE.source,uHole:Texture.WHITE.source,uFlow:Texture.WHITE.source,
     photo:{
+      uClean:{value:clean?1:0,type:'f32'},
       uSoftness:{value:0,type:'f32'},
       uMaskOn:{value:0,type:'f32'},uHoleOn:{value:0,type:'f32'},
       uFlowOn:{value:0,type:'f32'},uFlowPhase:{value:0,type:'f32'},uFlowAmp:{value:.045,type:'f32'},
