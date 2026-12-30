@@ -3,14 +3,14 @@
 // Everything runs on the universal phase, so the dream closes like a loop.
 
 export const STYLES = Object.freeze({
-  contempler: {label: 'Contempler', weight: 2.4, ease: 'smooth', drift: .012, breaths: 1, envelope: .25, grade: 'dream', binder: 1},
-  explorer: {label: 'Explorer', weight: 1, ease: 'smooth', drift: .004, breaths: 1, envelope: .5, grade: 'dream', binder: 1},
-  plonger: {label: 'Plonger', weight: .8, ease: 'smooth', drift: 0, breaths: 0, envelope: .7, grade: 'dream', binder: 1.2},
-  flotter: {label: 'Flotter', weight: 1.6, ease: 'smooth', drift: .028, breaths: 2, envelope: .4, grade: 'dream', binder: 1},
-  rever: {label: 'Rêver', weight: 1.8, ease: 'smooth', drift: .018, breaths: 1, envelope: 1, grade: 'dream', binder: 1.4},
-  souvenir: {label: 'Souvenir', weight: 1.7, ease: 'smooth', drift: .008, breaths: 1, envelope: .35, grade: 'silver', binder: 1},
-  metamorphose: {label: 'Métamorphose', weight: .7, ease: 'smooth', drift: .006, breaths: 1, envelope: 1, grade: 'dream', binder: 1.6},
-  eveil: {label: 'S’éveiller', weight: 1.2, ease: 'smooth', drift: 0, breaths: 0, envelope: .15, grade: 'neutral', binder: .6},
+  contempler: {label: 'Contempler', weight: 2.4, ease: 'smooth', drift: .012, grade: 'argentique', binder: 1},
+  explorer: {label: 'Explorer', weight: 1, ease: 'smooth', drift: .004, grade: 'vegetale', binder: 1},
+  plonger: {label: 'Plonger', weight: .8, ease: 'smooth', drift: 0, grade: 'liquide', binder: 1.2},
+  flotter: {label: 'Flotter', weight: 1.6, ease: 'smooth', drift: .028, grade: 'mirage', binder: 1},
+  rever: {label: 'Rêver', weight: 1.8, ease: 'smooth', drift: .018, grade: 'poussiere', binder: 1.4},
+  souvenir: {label: 'Souvenir', weight: 1.7, ease: 'smooth', drift: .008, grade: 'argentique', binder: 1},
+  metamorphose: {label: 'Métamorphose', weight: .7, ease: 'smooth', drift: .006, grade: 'liquide', binder: 1.6},
+  eveil: {label: 'S’éveiller', weight: 1.2, ease: 'smooth', drift: 0, grade: 'neutre', binder: .6},
 });
 
 export const STYLE_IDS = Object.keys(STYLES);
@@ -106,12 +106,28 @@ export function cameraAt(plan, frames, phase) {
   return {x: negate(centre.x * scale), y: negate(centre.y * scale), scale};
 }
 
-// Simple, periodic envelope: the dream transforms in the middle of the move
-// and settles on arrival.
-export const transitionEnvelope = progress => {
-  const wave = Math.sin(Math.PI * clamp(progress, 0, 1));
-  return Math.abs(wave) < 1e-9 ? 0 : wave ** 2;
-};
+// Two styles are just two sets of numbers: the passage blends the departing
+// one into the arriving one, so the varnish really changes state instead of
+// being inflated on the spot.
+export function styleMixAt(plan, frames, phase) {
+  if (!plan.length || !frames.length) return null;
+  const p = clamp(phase, 0, 1);
+  const segment = plan.find(entry => p >= entry.start && p < entry.end) ?? plan[plan.length - 1];
+  const span = Math.max(1e-9, segment.end - segment.start);
+  const t = clamp((p - segment.start) / span, 0, 1);
+  if (segment.kind === 'dwell') {
+    const style = STYLES[frames[segment.index].styleId] ?? STYLES.contempler;
+    const state = {grade: style.grade, binder: style.binder};
+    return {from: state, to: state, t: 0};
+  }
+  const a = STYLES[frames[segment.from].styleId] ?? STYLES.contempler;
+  const b = STYLES[frames[segment.to].styleId] ?? STYLES.contempler;
+  return {
+    from: {grade: a.grade, binder: a.binder},
+    to: {grade: b.grade, binder: b.binder},
+    t: easeOf(a, t),
+  };
+}
 
 // Order is narrative: moving a frame reorders the journey, nothing else.
 export function moveDreamFrame(frames, id, step) {
@@ -122,18 +138,6 @@ export function moveDreamFrame(frames, id, step) {
   const [frame] = ordered.splice(index, 1);
   ordered.splice(next, 0, frame);
   return ordered;
-}
-
-// How much the dream should transform *right now*: zero while contemplating,
-// a bump in the middle of a move, scaled by the style that leaves the frame.
-export function envelopeAt(plan, frames, phase) {
-  if (!plan.length || !frames.length) return 0;
-  const p = clamp(phase, 0, 1);
-  const segment = plan.find(entry => p >= entry.start && p < entry.end);
-  if (!segment || segment.kind !== 'travel') return 0;
-  const span = Math.max(1e-9, segment.end - segment.start);
-  const style = STYLES[frames[segment.from].styleId] ?? STYLES.contempler;
-  return style.envelope * transitionEnvelope((p - segment.start) / span);
 }
 
 export function validateDream(dream) {

@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {PRESETS} from '../src/mosh/presets.js';
 import {
   STYLES, STYLE_IDS, createDreamFrame, planDream, cameraAt, cameraOf,
-  transitionEnvelope, validateDream, moveDreamFrame, envelopeAt, MIN_DWELL,
+  validateDream, moveDreamFrame, styleMixAt, MIN_DWELL,
 } from '../src/core/index.js';
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
@@ -67,10 +68,22 @@ test('the camera is the inverse of the frame', () => {
   near(middle.scale, 2 * (1 + STYLES.contempler.drift * 1), 1e-6);
 });
 
-test('the transition envelope is zero at both ends, one in the middle', () => {
-  assert.equal(transitionEnvelope(0), 0);
-  assert.equal(transitionEnvelope(1), 0);
-  near(transitionEnvelope(.5), 1);
+test('a dwell keeps one varnish, a travel blends two', () => {
+  const frames = [frame('a', 0, 0, 1, 'souvenir'), frame('b', 300, 0, 2, 'eveil')];
+  const plan = planDream(frames);
+  const dwell = plan[0];
+  const still = styleMixAt(plan, frames, (dwell.start + dwell.end) / 2);
+  assert.equal(still.from.grade, STYLES.souvenir.grade);
+  assert.equal(still.to.grade, STYLES.souvenir.grade);
+  assert.equal(still.t, 0);
+  const travel = plan.find(entry => entry.kind === 'travel');
+  const middle = styleMixAt(plan, frames, travel.start + (travel.end - travel.start) * .2);
+  assert.equal(middle.from.grade, STYLES.souvenir.grade);
+  assert.equal(middle.to.grade, STYLES.eveil.grade);
+  assert.ok(middle.t > 0 && middle.t < .5, 'smoothstep starts gently');
+  const arrival = styleMixAt(plan, frames, travel.end - 1e-9);
+  assert.ok(arrival.t > .99, 'the arriving style is reached');
+  assert.equal(styleMixAt([], [], .5), null);
 });
 
 test('every style is a preset, not a shader, and validation is strict', () => {
@@ -78,7 +91,8 @@ test('every style is a preset, not a shader, and validation is strict', () => {
   for (const id of STYLE_IDS) {
     const style = STYLES[id];
     assert.equal(typeof style.label, 'string');
-    for (const key of ['weight', 'drift', 'breaths', 'envelope', 'binder']) assert.ok(Number.isFinite(style[key]), key);
+    for (const key of ['weight', 'drift', 'binder']) assert.ok(Number.isFinite(style[key]), key);
+    assert.ok(PRESETS[style.grade], `style ${id} names a real preset, not a silent fallback`);
   }
   validateDream({frames: [frame('a', 0, 0, 1)]});
   validateDream(null);
@@ -100,14 +114,12 @@ test('order is narrative: moving a frame reorders the plan', () => {
   assert.deepEqual(plan.filter(entry => entry.kind === 'dwell').map(entry => moved[entry.index].id), ['a', 'c', 'b']);
 });
 
-test('the dream only transforms between frames, scaled by the departing style', () => {
-  const frames = [frame('a', 0, 0, 1, 'rever'), frame('b', 300, 0, 2, 'eveil')];
+test('the binder strength travels with the styles', () => {
+  const frames = [frame('a', 0, 0, 1, 'metamorphose'), frame('b', 300, 0, 2, 'eveil')];
   const plan = planDream(frames);
-  const dwell = plan[0];
-  assert.equal(envelopeAt(plan, frames, (dwell.start + dwell.end) / 2), 0);
   const travel = plan.find(entry => entry.kind === 'travel');
-  const middle = envelopeAt(plan, frames, (travel.start + travel.end) / 2);
-  near(middle, STYLES.rever.envelope, 1e-6);
-  assert.equal(envelopeAt(plan, frames, travel.start), 0);
-  assert.equal(envelopeAt([], [], .5), 0);
+  const start = styleMixAt(plan, frames, travel.start);
+  const end = styleMixAt(plan, frames, travel.end - 1e-9);
+  near(start.from.binder, STYLES.metamorphose.binder);
+  near(end.to.binder, STYLES.eveil.binder);
 });

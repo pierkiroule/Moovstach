@@ -1,4 +1,37 @@
 # Statut — 2026-12-30
+## v0.10.5 — consolidation : moins d'écrans, un vrai vernis
+- **Un seul atelier** : l'onglet « Rêver » disparaît. Les cadres sont un outil
+  d'Animer, comme Prélever, Gomme ou Texte (trois onglets au total). La lentille
+  s'allume avec l'outil ou pendant la projection ; changer d'outil arrête la
+  projection.
+- **Les styles nomment de vrais presets** : c'était le vrai défaut de la
+  v0.10.4 — `dream`, `silver`, `neutral` n'existent pas dans `PRESETS`, donc les
+  huit styles retombaient silencieusement sur « argentique ». Ils pointent
+  maintenant vers argentique, végétale, liquide, mirage, poussière, neutre, et
+  un test refuse tout identifiant fantôme.
+- **Le raccord n'est plus une inflation de vernis** : l'enveloppe `sin(π·p)²`
+  gonflait halo/diffusion/grain à chaque trajet (effet numérique grossier).
+  Elle est supprimée ; à la place, le vernis et le liant **s'interpolent entre
+  les deux presets** du cadre quitté et du cadre atteint. `envelopeAt` et
+  `transitionEnvelope` ont disparu du noyau.
+- **Coût mesuré** : reconstruire un vernis coûte ~150 ms en rendu logiciel, donc
+  l'interpolation est mémorisée et quantifiée en 16 paliers par trajet ; le
+  calque de guides n'est plus redessiné pendant la projection.
+- **Une seule porte d'invalidation** : les dix remises à zéro dispersées de
+  `dreamPlan` passent par `invalidateDream`.
+- **Perf, chiffres honnêtes** : l'atelier Animer tourne à **11–14 img/s** en
+  rendu logiciel headless — y compris sur la v0.10.4 déployée, donc ce n'est
+  pas une régression. La projection ajoute ~6–8 img/s dans les mêmes
+  conditions. Le « 60,5 img/s » annoncé en v0.10.4 était un artefact de mesure :
+  je le retire. Rien n'est mesuré sur GPU réel ni sur téléphone.
+- Vérifié en Chromium réel : 3 onglets, panneau « Cadres » avec compteurs,
+  3 cadres (Souvenir / Plonger / S'éveiller), mouvement inter-images 73 et 79
+  (0 à l'arrêt), vernis moyen 199 → 211 entre deux cadres, export 1080 × 1920
+  sans pixel de guide, rechargement conservant les cadres.
+- 118 tests Node.
+- Limites : toujours pas de rotation de caméra ni de redimensionnement d'un
+  cadre posé, pas de récursivité « film → source vivante », pas de découpe
+  ShapeCut/SymbolCut, ancienne paire positive/négative encore présente.
 ## v0.10.4 — DreamDirector : voyager dans l'univers
 - **Cadres** : on dessine un rectangle sur l'univers, il mémorise un centre et
   un zoom (`DreamFrame {id, transform, styleId}`). Outils Dessiner / Déplacer /

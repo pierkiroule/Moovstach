@@ -1,4 +1,4 @@
-import {createClip,createProject,createDocument,cloneClip,groupClips,offsetRoots,deserializeDocument,LoopClock,localMatrix,wrap,defaultTransform,maskSize,createMask,maskPolygon,cutActor,cutGroup,paintMask,flushMask,ungroupActor,createFlow,paintFlow,flushFlow,eraseActor,maskEmpty,planDream,cameraAt,createDreamFrame,moveDreamFrame,envelopeAt,STYLES} from '../core/index.js';
+import {createClip,createProject,createDocument,cloneClip,groupClips,offsetRoots,deserializeDocument,LoopClock,localMatrix,wrap,defaultTransform,maskSize,createMask,maskPolygon,cutActor,cutGroup,paintMask,flushMask,ungroupActor,createFlow,paintFlow,flushFlow,eraseActor,maskEmpty,planDream,cameraAt,createDreamFrame,moveDreamFrame,styleMixAt,STYLES} from '../core/index.js';
 import {ImageAssets,assetRecord} from '../renderer/assets.js';
 import {encodeMedia,decodeMedia,restoreDocument,exportDocumentFile,dataURLToBlob,blobToCanvas} from '../storage/codec.js';
 import {projectStore,mediaStore} from '../storage/database.js';
@@ -28,6 +28,10 @@ const cutProject=createProject([],4000),reserve=[],thumbs=new Map();
 let selected=null,tool='record',workshop='cut',gesture=null,pending=false,cutSource=null,proposal=null,correction='add',model=false,magnet=true,requestId=0;
 let cutter,sam,maskCanvas,maskPreview,importing=false,cadence=8,lastRenderedPhase=NaN,intensityBefore=null,typo=null;
 let dream={frames:[],selectedId:null,voyage:false,tool:'draw'},dreamPlan=null;
+// Frames are a guide of the animate workshop, not a workshop of their own:
+// the lens is on when the frames tool is active or the projection is running.
+const lensOn=()=>workshop==='animate'&&(tool==='frames'||dream.voyage);
+const invalidateDream=()=>{dreamPlan=null;};
 const history=new EditHistory();
 let binder={...DEFAULT_BINDER},binderBefore=null;
 const audio=new AudioEngine();
@@ -61,7 +65,7 @@ function restore(s){
   shapes.clear();for(const [id,v] of s.shapes)shapes.set(id,v);
   effects.clear();for(const [id,v] of s.effects)effects.set(id,v);
   ({selected,cutSource,proposal,correction,workshop,tool,model,magnet,cadence}=s);look=s.look??DEFAULT_PRESET;
-  typo=null;dream=s.dream?structuredClone(s.dream):{frames:[],selectedId:null,voyage:false,tool:'draw'};dreamPlan=null;
+  typo=null;dream=s.dream?structuredClone(s.dream):{frames:[],selectedId:null,voyage:false,tool:'draw'};invalidateDream();
   const a=source();cutProject.roots.splice(0,cutProject.roots.length);
   if(a){const scale=sceneFit(a.width,a.height);cutProject.roots.push(instantiate(a,'cut-'+a.id,{x:SCENE.width/2,y:SCENE.height/2,scaleX:scale,scaleY:scale}));}
   const now=performance.now();clock.pause(now);project.durationMs=s.duration;clock.setDuration(s.duration,now);clock.seek(s.phase,now);if(s.playing&&workshop==='animate')clock.play(now);
@@ -98,7 +102,7 @@ function drawMask(){
     ctx.strokeRect(gesture.start.x,gesture.start.y,gesture.current.x-gesture.start.x,gesture.current.y-gesture.start.y);
     ctx.setLineDash([]);
   }
-  if(workshop==='dream'&&!dream.voyage&&dream.frames.length){
+  if(lensOn()&&!dream.voyage&&dream.frames.length){
     const v=renderer.view,k=v.scale*dpr;
     ctx.setTransform(k,0,0,k,v.x*dpr,v.y*dpr);
     const cw=renderer.canvas.clientWidth/v.scale,ch=renderer.canvas.clientHeight/v.scale;
@@ -124,18 +128,37 @@ const render=(now=performance.now())=>{
   const phase=workshop==='cut'?0:viewPhase(now);lastRenderedPhase=phase;
   const reaction=audioState&&audioState.reactivity>0?reactivityGain(audio.sample(),audioState.reactivity):null;
   musicPulse=reaction?.pulse??1;
-  const dreamPhase=workshop==='dream'?clock.phase(performance.now()):phase;
+  const dreamPhase=lensOn()||exporting?clock.phase(performance.now()):phase;
   const camera=dreamCamera(dreamPhase);
-  // Between two frames the matter keeps transforming, then settles on arrival.
-  const passage=camera&&dreamPlan?envelopeAt(dreamPlan,dream.frames,dreamPhase):0;
-  const base=gradeOf(look);
-  const grade=passage>0?{...base,
-    glow:Math.min(1,base.glow+passage*.5),soft:Math.min(1,base.soft+passage*.4),
-    halo:Math.min(1,base.halo+passage*.3),grain:Math.min(1,base.grain+passage*.2)}:base;
-  const settings=workshop!=='cut'?{...binder,intensity:Math.min(1,binder.intensity*(reaction?.binder??1)+passage*.25)}:null;
+  const mix=camera&&dreamPlan?styleMixAt(dreamPlan,dream.frames,dreamPhase):null;
+  const grade=gradeFor(mix,mix?mix.t:0);
+  const styleBinder=mix?mix.from.binder+(mix.to.binder-mix.from.binder)*mix.t:1;
+  const settings=workshop!=='cut'?{...binder,intensity:Math.min(1,binder.intensity*(reaction?.binder??1)*styleBinder)}:null;
   renderer.render(activeProject(),phase,workshop==='cut'?null:(gesture||workshop==='compose'||!selectedFrame()?.clip.tracks.length?selected:null),effects,lasso,shapes,{binder:settings,origin:gesture?.kind==='record'||gesture?.kind==='compose'?gesture.before:null,pulse:musicPulse,grade,camera});
-  drawMask();
+  if(!dream.voyage)drawMask();
 };
+const lerp=(a,b,t)=>a+(b-a)*t;
+// The varnish is a filter chain: rebuilding it every frame costs ~150 ms on a
+// software GPU. Sixteen steps per passage is invisible on top of the 8 fps
+// matter and keeps the projection smooth.
+const STEPS=16;
+// A grade object is rebuilt only when the mix actually moves: a static dwell
+// keeps the same object, so no uniform churn while the camera breathes.
+let gradeMemo=null;
+function gradeFor(mix,t){
+  const key=!mix?'look:'+look:mix.from.grade===mix.to.grade?mix.from.grade
+    :mix.from.grade+'>'+mix.to.grade+':'+Math.round(t*STEPS);
+  if(gradeMemo?.key===key)return gradeMemo.grade;
+  const grade=!mix?gradeOf(look):mix.from.grade===mix.to.grade?gradeOf(mix.from.grade)
+    :mixGrade(gradeOf(mix.from.grade),gradeOf(mix.to.grade),t);
+  gradeMemo={key,grade};
+  return grade;
+}
+function mixGrade(a,b,t){
+  const out={...a};
+  for(const key of Object.keys(a))out[key]=Array.isArray(a[key])?a[key].map((v,i)=>lerp(v,b[key][i],t)):lerp(a[key],b[key],t);
+  return out;
+}
 function gradePixels(canvas,grade){
   const context=canvas.getContext('2d',{willReadFrequently:true});
   const image=context.getImageData(0,0,canvas.width,canvas.height),data=image.data;
@@ -182,9 +205,9 @@ function addToScene(asset){
 // only weigh dwells and shape the drift, so nothing new is compiled.
 function dreamCamera(phase){
   if(!dream.frames.length)return null;
-  const active=exporting||(workshop==='dream'&&dream.voyage);
+  const active=exporting||(lensOn()&&dream.voyage);
   if(!active)return null;
-  dreamPlan??=planDream(dream.frames);
+  if(!dreamPlan)dreamPlan=planDream(dream.frames);
   const camera=cameraAt(dreamPlan,dream.frames,phase);
   if(!camera)return null;
   const w=renderer.canvas.clientWidth,h=renderer.canvas.clientHeight;
@@ -204,14 +227,14 @@ function captureDreamFrame(){
   const frame=createDreamFrame({id:crypto.randomUUID(),x:(w/2-view.x)/view.scale,y:(h/2-view.y)/view.scale,
     scale:view.scale,styleId:$('dream-style').value||'contempler'});
   const before=snapshot();
-  dream.frames.push(frame);dream.selectedId=frame.id;dreamPlan=null;
+  dream.frames.push(frame);dream.selectedId=frame.id;invalidateDream();
   edited(before);refresh();render();
   message('Cadre C'+dream.frames.length+' posé sur ce que vous voyez.');
 }
 function setWorkshop(next){
   if(pending||gesture)return;
   workshop=next;tool='record';proposal=null;typo=null;
-  if(next==='dream'){dream.voyage=false;$('dream-play').setAttribute('aria-pressed','false');}
+  if(next!=='animate'&&dream.voyage){dream.voyage=false;$('dream-play').setAttribute('aria-pressed','false');}
   const now=performance.now();
   if(next==='animate'){clock.play(now);$('play').textContent='Ⅱ';$('play').ariaLabel='Mettre en pause';}
   else if(clock.playing)clock.pause(now);
@@ -255,7 +278,7 @@ function refresh(){
   $('fx').hidden=!item;$('intensity').value=Math.round(effect().intensity*100);$('style').value=effect().mode;
   $('heal-controls').hidden=workshop==='cut'||assets.get(item?.clip.assetId)?.matter?.kind!=='negative';
   $('typo-controls').hidden=workshop==='cut'||tool!=='typo';
-  $('dream-controls').hidden=workshop!=='dream';
+  $('dream-controls').hidden=workshop!=='animate'||tool!=='frames';
   const chosen=dream.frames.find(frame=>frame.id===dream.selectedId)??null;
   $('dream-remove').disabled=!chosen;$('dream-up').disabled=!chosen;$('dream-down').disabled=!chosen;
   $('dream-count').textContent=dream.frames.length?(dream.frames.length+' cadre'+(dream.frames.length>1?'s':'')):'';
@@ -275,14 +298,15 @@ function refresh(){
         ?'Tracez un courant : la matière respire dans la boucle, les pixels ne changent pas.'
         :workshop==='animate'&&tool==='typo'
           ?'Déplacez le mot sur la matière, réglez taille et angle, puis prélevez, évidez ou séparez.'
-          :workshop==='dream'
-            ?(dream.voyage?'Voyage en cours. Touchez Voyager pour revenir au storyboard.'
-              :'Dessinez un cadre sur l’univers, choisissez son style, puis voyagez.')
+          :workshop==='animate'&&tool==='frames'
+            ?(dream.voyage?'Voyage en cours. Touchez Voyager pour revenir aux cadres.'
+              :'Dessinez un cadre sur l’univers, donnez-lui un style, puis voyagez.')
             :hints[workshop];
   for(const b of document.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b.dataset.tool===tool));
 }
 function setTool(next){
   if(gesture||workshop!=='animate')return;
+  if(dream.voyage&&next!=='frames'){dream.voyage=false;$('dream-play').setAttribute('aria-pressed','false');}
   tool=next;message('');
   typo=next==='typo'?null:null;
   if(next==='typo')openTypo();
@@ -632,7 +656,7 @@ function applyDocument(document){
       keys:shape.keys.map(key=>({phase:key.phase,field:Float32Array.from(key.field)}))});
   }
   binder={...document.binder};cadence=document.cadence;selected=document.selected??null;look=document.look??DEFAULT_PRESET;
-  dream={frames:structuredClone(document.dream?.frames??[]),selectedId:null,voyage:false,tool:'draw'};dreamPlan=null;
+  dream={frames:structuredClone(document.dream?.frames??[]),selectedId:null,voyage:false,tool:'draw'};invalidateDream();
   workshop=project.roots.length?'compose':'cut';tool='record';
   const now=performance.now();clock.setDuration(project.durationMs,now);clock.seek(0,now);clock.pause(now);
   $('play').textContent='▶';$('play').ariaLabel='Lire';
@@ -824,7 +848,7 @@ async function start(){
     }
     if(!withinScene(point))return;
     const picked=renderer.pick(point);
-    if(workshop==='dream'){
+    if(workshop==='animate'&&tool==='frames'){
       if(dream.voyage)return;
       const under=dream.frames.findLastIndex(frame=>{
         const fw=renderer.canvas.clientWidth/frame.transform.scale,fh=renderer.canvas.clientHeight/frame.transform.scale;
@@ -912,7 +936,7 @@ async function start(){
       if(g.id===e.pointerId){
         g.frame.transform.x=g.origin.x+(point.x-g.start.x);
         g.frame.transform.y=g.origin.y+(point.y-g.start.y);
-        dreamPlan=null;render();
+        invalidateDream();render();
       }
     }else if(g.kind!=='lasso'&&g.pointers.has(e.pointerId)){
       g.pointers.set(e.pointerId,point);updateRecord(g);
@@ -927,14 +951,14 @@ async function start(){
     if(g.kind==='dream-frame'&&g.id===e.pointerId){
       const before=snapshot(),frame=frameFromRect(g.start,g.current);
       gesture=null;
-      if(frame){dream.frames.push(frame);dream.selectedId=frame.id;dreamPlan=null;edited(before);
+      if(frame){dream.frames.push(frame);dream.selectedId=frame.id;invalidateDream();edited(before);
         message('Cadre C'+dream.frames.length+' posé · style '+(STYLES[frame.styleId]?.label??frame.styleId)+'.');}
       refresh();render();return;
     }
     if(g.kind==='dream-move'&&g.id===e.pointerId){
       gesture=null;
       const moved=Math.hypot(g.frame.transform.x-g.origin.x,g.frame.transform.y-g.origin.y)>1;
-      dreamPlan=null;
+      invalidateDream();
       if(moved)edited(g.before);
       refresh();render();return;
     }
@@ -1006,19 +1030,19 @@ async function start(){
   $('dream-remove').onclick=()=>{
     const index=dream.frames.findIndex(frame=>frame.id===dream.selectedId);if(index<0)return;
     const before=snapshot();dream.frames.splice(index,1);dream.selectedId=dream.frames[Math.min(index,dream.frames.length-1)]?.id??null;
-    dreamPlan=null;edited(before);refresh();render();
+    invalidateDream();edited(before);refresh();render();
   };
   const moveFrame=step=>{
     if(!dream.selectedId)return;
     const before=snapshot(),ordered=moveDreamFrame(dream.frames,dream.selectedId,step);
     if(ordered===dream.frames)return;
-    dream.frames=ordered;dreamPlan=null;edited(before);refresh();render();
+    dream.frames=ordered;invalidateDream();edited(before);refresh();render();
   };
   $('dream-up').onclick=()=>moveFrame(-1);
   $('dream-down').onclick=()=>moveFrame(1);
   $('dream-style').onchange=()=>{
     const frame=dream.frames.find(entry=>entry.id===dream.selectedId);if(!frame)return;
-    const before=snapshot();frame.styleId=$('dream-style').value;dreamPlan=null;edited(before);refresh();render();
+    const before=snapshot();frame.styleId=$('dream-style').value;invalidateDream();edited(before);refresh();render();
   };
   $('dream-play').onclick=()=>{
     if(!dream.frames.length)return;
@@ -1109,7 +1133,7 @@ async function start(){
   refreshSound();refreshLibrary();
   refresh();render();
   const tick=now=>{
-    if(workshop==='dream'?dream.voyage:workshop==='animate'&&viewPhase(now)!==lastRenderedPhase)render(now);const phase=clock.phase(now);$('bar').style.width=phase*100+'%';$('progress').setAttribute('aria-valuenow',String(Math.floor(phase*100)));
+    if(workshop==='animate'&&(dream.voyage||viewPhase(now)!==lastRenderedPhase))render(now);const phase=clock.phase(now);$('bar').style.width=phase*100+'%';$('progress').setAttribute('aria-valuenow',String(Math.floor(phase*100)));
     requestAnimationFrame(tick);
   };requestAnimationFrame(tick);
 }
