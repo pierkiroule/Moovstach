@@ -35,7 +35,7 @@ export function pickFrame(frames,point,getBounds) {
     const frame=frames[i],bounds=getBounds(frame.clip.assetId);
     if(!bounds)continue;
     const local=toLocal(frame.world,point);
-    if(local&&Math.abs(local.x)<=bounds.width/2&&Math.abs(local.y)<=bounds.height/2)return frame;
+    if(local&&Math.abs(local.x)<=bounds.width/2&&Math.abs(local.y)<=bounds.height/2&&(!bounds.hitTest||bounds.hitTest(local)))return frame;
   }
   return null;
 }

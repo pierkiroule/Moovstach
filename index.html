@@ -22,6 +22,15 @@
         <button data-tool="pivot" aria-pressed="false">Pivot</button>
         <button data-tool="rotate" aria-pressed="false">Tourner</button>
         <button data-tool="scale" aria-pressed="false">Taille</button>
+        <button data-tool="cut" aria-pressed="false">Découper</button>
+      </div>
+      <div class="cut-options" id="cut-options" hidden>
+        <div class="cut-modes" role="group" aria-label="Mode de découpe">
+          <button data-cut-mode="extract" aria-pressed="true">Prélever</button>
+          <button data-cut-mode="inplace" aria-pressed="false">Sur place</button>
+        </div>
+        <label>Diamètre <input id="cut-size" type="range" min="4" max="60" value="18"></label>
+        <label>Magnétisme <input id="cut-magnet" type="range" min="0" max="100" value="40"></label>
       </div>
       <div class="stage" id="stage">
         <div class="empty" id="empty"><strong>Une image, mille possibles.</strong><span>Importez une photo pour commencer.</span></div>
@@ -39,6 +48,7 @@
       <div class="clip-actions">
         <button id="up" disabled>Monter</button><button id="down" disabled>Descendre</button>
         <button id="duplicate" disabled>Dupliquer</button><button id="remove" disabled>Supprimer</button>
+        <button id="undo-cut" disabled>Annuler découpe</button>
       </div>
       <p id="status" role="status" aria-live="polite"></p>
     </aside>

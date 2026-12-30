@@ -30,12 +30,25 @@ groupe récursif, animé dans une boucle globale. Aucun serveur requis.
   fichier original conservé en mémoire et référence assetId stable.
 - Manipulations statiques : déplacement, rotation, échelle uniforme et pivot
   déplaçable sans saut visuel; coordonnées converties dans le repère parent.
-- Sélection par boîte englobante, ordre des fragments, duplication, suppression.
+- Sélection par boîte englobante et contrôle alpha, ordre des fragments, duplication, suppression.
 - Atelier tactile et souris, horloge toujours active; pas de capture de gestes.
 - Vite pour le développement et la compilation; core-lab.html reste accessible.
 
+## Couche 3 (MoovCutter)
+
+- Analyse invisible à 480 px : filtre préservant les contours, segmentation
+  type SLIC en régions connexes, propagation magnétique guidée par la couleur.
+- Calculs lourds dans un Web Worker. Pinceau tactile, diamètre et magnétisme
+  (0 = pinceau libre), aperçu orange du masque pendant le geste.
+- Prélever : source inchangée. Sur place : extraction + reconstruction locale
+  du fond par propagation des pixels voisins, sans IA générative.
+- Masque adouci, fragment de même taille visuelle, pivot au départ du geste,
+  aucune déformation. Retour automatique à Déplacer après extraction.
+- Original conservé; six annulations de découpe en mémoire.
+- Limites : segmentation non sémantique; fonds complexes et contours fins
+  demandent encore des améliorations. Traitement sur l’aperçu 2048 px.
+
 ## Couches suivantes (hors périmètre actuel)
 
-3. MoovLooper (capture du
-geste et overdub); 4. MoovCutter (sélection magnétique, inpainting);
+4. MoovLooper (capture du geste et overdub);
 5. Bibliothèque, UI et caméra; 6. Exports, persistance et PWA.

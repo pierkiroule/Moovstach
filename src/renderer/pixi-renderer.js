@@ -8,6 +8,7 @@ export class MoovRenderer {
   constructor(assets){this.#assets=assets;}
   get canvas(){return this.#app.canvas;}
   get frames(){return this.#frames;}
+  get view(){return {...this.#view};}
   async mount(host){
     this.#app=new Application();
     await this.#app.init({width:Math.max(1,host.clientWidth),height:Math.max(1,host.clientHeight),

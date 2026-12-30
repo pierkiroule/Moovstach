@@ -5,6 +5,15 @@ const TYPES=new Set(['image/png','image/jpeg','image/webp','image/gif','image/av
 const MAX_FILE=25*1024*1024;
 const MAX_EDGE=2048;
 
+function attachHitTest(asset){
+  asset.hitTest=({x,y})=>{
+    const px=Math.floor((x/asset.width+.5)*asset.source.width),py=Math.floor((y/asset.height+.5)*asset.source.height);
+    if(px<0||py<0||px>=asset.source.width||py>=asset.source.height)return false;
+    return asset.source.getContext('2d').getImageData(px,py,1,1).data[3]>=8;
+  };
+  return asset;
+}
+
 export class ImageAssets {
   #items=new Map();
   get(id){return this.#items.get(id);}
@@ -24,11 +33,18 @@ export class ImageAssets {
       if(!ctx)throw new Error('Décodage indisponible.');
       ctx.drawImage(image,0,0,source.width,source.height);
       const asset={id:crypto.randomUUID(),name:file.name,original:file,
-        originalWidth:image.naturalWidth,originalHeight:image.naturalHeight,texture:Texture.from(source),
+        originalWidth:image.naturalWidth,originalHeight:image.naturalHeight,source,texture:Texture.from(source),
         ...imageFit(source.width,source.height)};
-      this.#items.set(asset.id,asset);
+      this.#items.set(asset.id,attachHitTest(asset));
       return asset;
     }finally{URL.revokeObjectURL(url);}
+  }
+  addGenerated({rgba,pixelWidth,pixelHeight,width,height,name,original}){
+    const source=document.createElement('canvas');
+    source.width=pixelWidth;source.height=pixelHeight;
+    source.getContext('2d').putImageData(new ImageData(rgba,pixelWidth,pixelHeight),0,0);
+    const asset={id:crypto.randomUUID(),name,original,source,width,height,texture:Texture.from(source)};
+    this.#items.set(asset.id,attachHitTest(asset));return asset;
   }
   remove(id){
     const asset=this.#items.get(id);

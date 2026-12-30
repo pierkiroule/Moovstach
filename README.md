@@ -2,7 +2,8 @@
 
 Le looper de l'imaginaire. Make the impossible move.
 
-## MoovRenderer v0.2
+## MoovCutter v0.3
+
 Node 20.19+ ou 22.12+.
 
 ```sh
@@ -11,9 +12,11 @@ npm test
 npm run dev
 ```
 
-Ouvrir http://localhost:5173 : importer une photo, la manipuler, placer son
-pivot, la dupliquer, superposer ou supprimer des fragments. La boucle est active,
-mais la capture des gestes viendra dans la couche suivante.
+Ouvrir http://localhost:5173. Importer une photo, sélectionner **Découper**,
+choisir **Prélever** ou **Sur place**, puis peindre la zone à isoler.
+Au relâchement, le fragment est créé avec son pivot et peut être déplacé.
+Le magnétisme à zéro donne une découpe libre. Les images restent locales.
+Le fond est interpolé, et non reconstruit de manière sémantique.
 
 Le laboratoire MoovCore reste accessible à /core-lab.html.
 
