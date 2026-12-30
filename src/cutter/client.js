@@ -32,6 +32,11 @@ export class CutterClient {
     promise.catch(()=>this.#cache.delete(asset.id));
     return promise;
   }
+  pair(asset,proposal){
+    const {source}=asset,width=source.width,height=source.height;
+    const {data:rgba}=source.getContext('2d').getImageData(0,0,width,height),mask=proposal.mask.slice();
+    return this.request('pair',{rgba,width,height,mask,maskWidth:proposal.width,maskHeight:proposal.height},[rgba.buffer,mask.buffer]);
+  }
   cut(asset,seg,mask,reconstruct){
     const {source}=asset,width=source.width,height=source.height;
     const {data:rgba}=source.getContext('2d').getImageData(0,0,width,height);

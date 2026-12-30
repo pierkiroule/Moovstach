@@ -5,24 +5,92 @@ import {SCENE,toLocal} from '../renderer/geometry.js';
 import {makeMaterial,selectionPolygon} from '../mosh/material.js';
 import {recordTimeline,timelineTracks,touchTransform,sampleShape} from '../mosh/loop-record.js';
 import {pullField,fieldActive,zeroField} from '../mosh/deform.js';
+import {CutterClient} from '../cutter/client.js';
+import {pairedPlacement} from '../cutter/pair.js';
+import {lassoProposal,magneticProposal,normalizedPoints,correctProposal} from '../cutter/proposal.js';
+import {instantiate,assignPair,snapCenter} from '../composition/reserve.js';
 
 const $=id=>document.getElementById(id);
 const assets=new ImageAssets(),renderer=new MoovRenderer(assets);
 const project=createProject([],4000),clock=new LoopClock(project.durationMs),effects=new Map(),shapes=new Map();
-let selected=null,tool='lasso',gesture=null,pending=false;
+const cutProject=createProject([],4000),reserve=[],thumbs=new Map();
+let selected=null,tool='record',workshop='cut',gesture=null,pending=false,cutSource=null,proposal=null,correction='add',model=false,magnet=true,requestId=0;
+let cutter,sam,maskCanvas,maskPreview,importing=false;
+const client=()=>cutter??=new CutterClient();
+const source=()=>assets.get(cutSource);
+const activeProject=()=>workshop==='cut'?cutProject:project;
 const message=text=>{$('status').textContent=text;};
 const walk=(clips=project.roots,depth=0)=>clips.flatMap(clip=>[{clip,clips,depth},...walk(clip.children,depth+1)]);
 const selection=()=>walk().find(x=>x.clip.id===selected);
 const selectedFrame=()=>renderer.frames.find(f=>f.id===selected);
 const effect=()=>effects.get(selected)??{mode:3,intensity:.65};
+function drawMask(){
+  if(!maskCanvas)return;
+  const host=$('stage'),dpr=Math.min(devicePixelRatio||1,2),w=host.clientWidth,h=host.clientHeight;
+  if(maskCanvas.width!==Math.round(w*dpr)||maskCanvas.height!==Math.round(h*dpr)){
+    maskCanvas.width=Math.round(w*dpr);maskCanvas.height=Math.round(h*dpr);maskCanvas.style.width=w+'px';maskCanvas.style.height=h+'px';
+  }
+  const ctx=maskCanvas.getContext('2d');ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,maskCanvas.width,maskCanvas.height);
+  const a=source(),f=renderer.frames[0];if(workshop!=='cut'||!proposal||!a||!f)return;
+  maskPreview.width=proposal.width;maskPreview.height=proposal.height;
+  const pc=maskPreview.getContext('2d'),im=pc.createImageData(proposal.width,proposal.height);
+  for(let i=0;i<proposal.mask.length;i++){im.data[i*4]=223;im.data[i*4+1]=101;im.data[i*4+2]=58;im.data[i*4+3]=Math.round(proposal.mask[i]*.48);}
+  pc.putImageData(im,0,0);
+  const [m,b,c,d,e,y]=f.world,v=renderer.view,k=v.scale*dpr;
+  ctx.setTransform(m*k,b*k,c*k,d*k,(e*v.scale+v.x)*dpr,(y*v.scale+v.y)*dpr);
+  ctx.drawImage(maskPreview,-a.width/2,-a.height/2,a.width,a.height);
+}
 const render=(now=performance.now())=>{
   const lasso=gesture?.kind==='lasso'?gesture.points:[];
-  renderer.render(project,clock.phase(now),gesture||tool==='lasso'||!selectedFrame()?.clip.tracks.length?selected:null,effects,lasso,shapes);
+  renderer.render(activeProject(),workshop==='cut'?0:clock.phase(now),workshop==='cut'?null:(gesture||workshop==='compose'||!selectedFrame()?.clip.tracks.length?selected:null),effects,lasso,shapes);
+  if(workshop==='cut')drawMask();
 };
-const hints={lasso:'Entourez une zone ou touchez-la pour la modeler.',record:'Tirez la matière avec un doigt. Pincez ou tournez avec deux. Relâchez pour boucler.'};
+function thumbnail(asset){
+  if(thumbs.has(asset.id))return thumbs.get(asset.id);
+  const c=document.createElement('canvas'),k=Math.min(1,112/Math.max(asset.source.width,asset.source.height));c.width=Math.max(1,Math.round(asset.source.width*k));c.height=Math.max(1,Math.round(asset.source.height*k));
+  c.getContext('2d').drawImage(asset.source,0,0,c.width,c.height);const url=c.toDataURL();thumbs.set(asset.id,url);return url;
+}
+function showSource(asset){
+  cutSource=asset.id;proposal=null;
+  const scale=Math.min(560/asset.width,370/asset.height);
+  cutProject.roots.splice(0,cutProject.roots.length,instantiate(asset,'cut-'+asset.id,{x:SCENE.width/2,y:SCENE.height/2,scaleX:scale,scaleY:scale}));
+  refresh();render();
+}
+function addToScene(asset){
+  if(pending||gesture)return;
+  const clip=instantiate(asset,crypto.randomUUID());
+  // Keep complementary pieces in their common source coordinates. Repeated
+  // copies receive a short offset so they remain independently selectable.
+  const copies=project.roots.filter(c=>c.assetId===asset.id).length;
+  clip.transform.x+=Math.min(copies,5)*16;clip.transform.y+=Math.min(copies,5)*16;
+  project.roots.push(clip);selected=clip.id;refresh();render();message('Matière ajoutée à la composition.');
+}
+function setWorkshop(next){
+  if(pending||gesture)return;
+  workshop=next;tool='record';proposal=null;
+  const now=performance.now();
+  if(next==='animate'){clock.play(now);$('play').textContent='Ⅱ';$('play').ariaLabel='Mettre en pause';}
+  else if(clock.playing)clock.pause(now);
+  if(next==='cut'&&!source()&&reserve.length)showSource(assets.get(reserve[0]));
+  refresh();render();if(next!=='cut')drawMask();message('');
+}
+const hints={cut:'Touchez ou entourez la zone. Corrigez la proposition puis validez.',compose:'Ajoutez une matière depuis la réserve. Glissez, pincez ou tournez.',animate:'Choisissez un clip, tirez avec un doigt et relâchez pour boucler.'};
 
 function refresh(){
-  $('empty').hidden=project.roots.length>0;
+  $('empty').hidden=activeProject().roots.length>0;
+  $('empty').querySelector('span').textContent=workshop==='cut'?'Importez une photo pour découper vos matières.':'Ajoutez une matière depuis la réserve.';
+  for(const b of document.querySelectorAll('[data-workshop]'))b.setAttribute('aria-pressed',String(b.dataset.workshop===workshop));
+  $('cut-actions').hidden=workshop!=='cut';$('compose-actions').hidden=workshop!=='compose';$('animate-actions').hidden=workshop!=='animate';
+  $('correction').hidden=!proposal;$('cancel-cut').hidden=importing||(!proposal&&!pending);$('validate-cut').disabled=pending;
+  for(const b of document.querySelectorAll('[data-correction]'))b.setAttribute('aria-pressed',String(b.dataset.correction===correction));
+  $('cut-method').disabled=pending||!!proposal;$('transport').hidden=workshop!=='animate';$('scene-controls').hidden=workshop==='cut';
+  $('reserve').replaceChildren();
+  for(const id of reserve){
+    const asset=assets.get(id),b=document.createElement('button'),img=document.createElement('img'),label=document.createElement('span');
+    img.src=thumbnail(asset);img.alt='';label.textContent=asset.name;b.title=asset.name;
+    b.append(img,label);b.setAttribute('aria-pressed',String(workshop==='cut'&&id===cutSource));
+    b.onclick=()=>{if(pending||gesture)return;if(workshop==='cut')showSource(asset);else addToScene(asset);};$('reserve').append(b);
+  }
   $('clips').replaceChildren();
   for(const {clip,depth} of walk().reverse()){
     const b=document.createElement('button');
@@ -33,13 +101,13 @@ function refresh(){
   }
   const item=selection(),i=item?.clips.indexOf(item.clip)??-1;
   $('up').disabled=i<0||i===item.clips.length-1;
-  $('down').disabled=i<=0;$('remove').disabled=!item;
+  $('down').disabled=i<=0;$('remove').disabled=!item;$('duplicate').disabled=!item;
   $('reset-loop').disabled=!item?.clip.tracks.length;
   $('fx').hidden=!item;$('intensity').value=Math.round(effect().intensity*100);$('style').value=effect().mode;
-  $('hint').textContent=hints[tool];
+  $('hint').textContent=workshop==='animate'&&tool==='subclip'?'Entourez une matière pour créer un sous-clip animé.':hints[workshop];
   for(const b of document.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b.dataset.tool===tool));
 }
-function setTool(next){if(!gesture){tool=next;message('');refresh();}}
+function setTool(next){if(!gesture&&workshop==='animate'){tool=next;message('');refresh();}}
 function reorder(delta){
   if(gesture)return;
   const item=selection();if(!item)return;
@@ -55,19 +123,44 @@ function removeSelected(){
   for(const {clip} of removed){effects.delete(clip.id);shapes.delete(clip.id);}
   const kept=walk();selected=kept.at(-1)?.clip.id??null;
   refresh();render();
-  for(const id of ids)if(!kept.some(x=>x.clip.assetId===id))assets.remove(id);
+  for(const id of ids)if(!reserve.includes(id)&&!kept.some(x=>x.clip.assetId===id))assets.remove(id);
 }
 async function importFiles(files){
   if(pending||gesture)return;
-  pending=true;message('Import…');
-  const errors=[];
-  for(const file of files)try{
-    const asset=await assets.import(file),scale=Math.min(560/asset.width,370/asset.height);
-    const clip=createClip({id:crypto.randomUUID(),assetId:asset.id,name:asset.name,
-      transform:{x:SCENE.width/2,y:SCENE.height/2,scaleX:scale,scaleY:scale}});
-    project.roots.push(clip);selected=clip.id;
-  }catch(e){errors.push(file.name+' : '+e.message);}
-  pending=false;tool='lasso';refresh();render();message(errors.join(' · '));
+  pending=true;importing=true;refresh();message('Import…');const errors=[];let last=null;
+  for(const file of files)try{const asset=await assets.import(file);asset.matter={kind:'photo'};reserve.push(asset.id);last=asset;}
+  catch(e){errors.push(file.name+' : '+e.message);}
+  pending=false;importing=false;if(last){setWorkshop('cut');showSource(last);}refresh();render();message(errors.join(' · '));
+}
+async function propose(g){
+  const asset=source();if(!asset||!g.local.length)return;
+  if(proposal){correctProposal(proposal,asset,g.local,correction==='add');refresh();render();return;}
+  const method=$('cut-method').value,token=++requestId;
+  pending=true;refresh();message(method==='ai'?'Analyse IA locale…':'Préparation du contour…');
+  try{
+    let next;
+    if(method==='ai'){
+      if(!sam){const {SamClient}=await import('../cutter/ai/client.js');if(token!==requestId)return;sam=new SamClient(message);}
+      next=await sam.mask(asset,normalizedPoints(asset,g.local));
+    }else if(method==='magnetic')next=magneticProposal(asset,await client().prepare(asset),g.local);
+    else next=lassoProposal(asset,g.local);
+    if(token!==requestId)return;
+    proposal=next;correction='add';message('Corrigez le contour puis validez.');
+  }catch(e){if(token===requestId){proposal=lassoProposal(asset,g.local);message('Détection indisponible : lasso manuel proposé. '+e.message);}}
+  finally{if(token===requestId){pending=false;refresh();render();}}
+}
+async function validateCut(){
+  if(pending||!proposal||!source())return;
+  const asset=source(),token=++requestId;pending=true;refresh();message('Création des deux matières…');
+  try{
+    const crop=await client().pair(asset,proposal);if(token!==requestId)return;
+    const place=pairedPlacement(asset,crop);
+    const positive=assets.addGenerated({rgba:crop.positive,pixelWidth:crop.width,pixelHeight:crop.height,width:place.width,height:place.height,name:'＋ '+asset.name,original:asset.original});
+    const negative=assets.addGenerated({rgba:crop.negative,pixelWidth:asset.source.width,pixelHeight:asset.source.height,width:asset.width,height:asset.height,name:'− '+asset.name,original:asset.original});
+    assignPair(asset,positive,negative,place);reserve.push(positive.id,negative.id);proposal=null;
+    message('Deux clips complémentaires ajoutés à la réserve.');
+  }catch(e){if(token===requestId)message(e.message);}
+  finally{if(token===requestId){pending=false;refresh();render();}}
 }
 function createSelection(g){
   const {frame}=g,asset=assets.get(frame.clip.assetId);
@@ -99,7 +192,7 @@ function updateRecord(g,force=false){
   }
   g.clip.transform=transform;shapes.set(g.clip.id,{live:true,field});
   const time=Math.min(60000,performance.now()-g.start);
-  if(time>g.samples.at(-1).time&&(force||time-g.samples.at(-1).time>=16)){
+  if(g.kind==='record'&&time>g.samples.at(-1).time&&(force||time-g.samples.at(-1).time>=16)){
     g.samples.push({time,transform:{...transform},field});
   }
   render();
@@ -128,34 +221,56 @@ function finishRecord(g){
   if(!clock.playing){clock.play(performance.now());$('play').textContent='Ⅱ';$('play').ariaLabel='Mettre en pause';}
   message('Boucle créée · '+timeline.cycles+' cycle(s) par scène.');
 }
+function finishCompose(g){
+  const clip=g.clip,frame=renderer.frames.find(f=>f.id===clip.id),before=g.samples[0].transform;
+  let after=clip.transform;
+  if(magnet&&!frame?.parentId)after=snapCenter(after,project.roots.filter(c=>c!==clip).map(c=>c.transform),7/renderer.view.scale);
+  if(g.oldTracks.length){
+    const delta=Object.fromEntries(Object.keys(after).map(k=>[k,k.startsWith('scale')?after[k]/before[k]:after[k]-before[k]]));
+    const adjust=(k,v)=>k.startsWith('scale')?v*delta[k]:v+delta[k];
+    clip.transform=Object.fromEntries(Object.entries(g.oldTransform).map(([k,v])=>[k,adjust(k,v)]));
+    clip.tracks=g.oldTracks.map(t=>({...t,keys:t.keys.map(k=>({...k,value:adjust(t.channel,k.value)}))}));
+    if(g.oldShape)shapes.set(clip.id,g.oldShape);else shapes.delete(clip.id);
+  }else clip.transform=after;
+  message('');
+}
+function duplicateSelected(){
+  const item=selection();if(!item||gesture)return;
+  const clone=structuredClone(item.clip);
+  const copy=(a,b)=>{b.id=crypto.randomUUID();if(effects.has(a.id))effects.set(b.id,{...effects.get(a.id)});if(shapes.has(a.id))shapes.set(b.id,structuredClone(shapes.get(a.id)));a.children.forEach((c,i)=>copy(c,b.children[i]));};
+  copy(item.clip,clone);clone.name+=' · copie';clone.transform.x+=18;clone.transform.y+=18;
+  for(const t of clone.tracks)if(t.channel==='x'||t.channel==='y')for(const k of t.keys)k.value+=18;
+  item.clips.push(clone);selected=clone.id;refresh();render();
+}
 async function start(){
   const host=$('stage');await renderer.mount(host);
+  maskCanvas=document.createElement('canvas');maskCanvas.className='cut-mask-overlay';maskCanvas.setAttribute('aria-hidden','true');host.append(maskCanvas);maskPreview=document.createElement('canvas');
   new ResizeObserver(()=>{renderer.resize(host.clientWidth,host.clientHeight);render();}).observe(host);
   const canvas=renderer.canvas;
   canvas.addEventListener('pointerdown',e=>{
     if(e.button!==0||pending)return;
     const point=renderer.scenePoint(e);
     if(gesture){
-      if(gesture.kind==='record'&&gesture.pointers.size<2&&!gesture.pointers.has(e.pointerId)){
+      if(gesture.kind!=='lasso'&&gesture.pointers.size<2&&!gesture.pointers.has(e.pointerId)){
         gesture.pointers.set(e.pointerId,point);rebase(gesture);canvas.setPointerCapture(e.pointerId);
       }return;
     }
     const picked=renderer.pick(point);
-    if(tool==='lasso'){
+    if(workshop==='cut'||tool==='subclip'){
       if(!picked)return;
       const local=picked.unmap(point);if(!local)return;
-      selected=picked.id;gesture={kind:'lasso',id:e.pointerId,frame:picked,points:[point],local:[local]};
+      if(workshop!=='cut')selected=picked.id;gesture={kind:'lasso',id:e.pointerId,frame:picked,points:[point],local:[local]};
     }else{
       // Record the touched matter, not the entire scene.
-      const frame=selectedFrame()??picked;if(!frame)return;
+      const frame=workshop==='compose'?picked:(picked??selectedFrame());if(!frame)return;
       selected=frame.id;
       const clip=frame.clip,oldTracks=clip.tracks,oldTransform=clip.transform,oldShape=shapes.get(clip.id),field=currentField(clip.id);
       clip.transform={...frame.transform};clip.tracks=[];shapes.set(clip.id,{live:true,field});
       const fx=effect();
-      gesture={kind:'record',clip,oldTracks,oldTransform,oldShape,pointers:new Map([[e.pointerId,point]]),
-        strength:fx.mode===0?0:.45+fx.intensity*.55,elastic:[1,2].includes(fx.mode),start:performance.now(),
+      gesture={kind:workshop==='compose'?'compose':'record',clip,oldTracks,oldTransform,oldShape,pointers:new Map([[e.pointerId,point]]),
+        strength:fx.mode===0||(workshop==='compose'&&(!model||oldTracks.length))?0:.45+fx.intensity*.55,elastic:[1,2].includes(fx.mode)||(workshop==='compose'&&model),start:performance.now(),
         samples:[{time:0,transform:{...clip.transform},field}]};
-      rebase(gesture);$('rec').classList.add('recording');message('Enregistrement…');
+      rebase(gesture);if(workshop==='animate'){$('rec').classList.add('recording');message('Enregistrement…');}
     }
     canvas.setPointerCapture(e.pointerId);refresh();render();
   });
@@ -166,7 +281,7 @@ async function start(){
         const local=renderer.frames.find(f=>f.id===g.frame.id)?.unmap(point);if(local){g.points.push(point);g.local.push(local);}
       }
       render();
-    }else if(g.kind==='record'&&g.pointers.has(e.pointerId)){
+    }else if(g.kind!=='lasso'&&g.pointers.has(e.pointerId)){
       g.pointers.set(e.pointerId,point);updateRecord(g);
     }
   });
@@ -175,18 +290,18 @@ async function start(){
     if(g.kind==='lasso'&&g.id===e.pointerId){
       const p=renderer.scenePoint(e),local=renderer.frames.find(f=>f.id===g.frame.id)?.unmap(p);
       if(local){g.points.push(p);g.local.push(local);}gesture=null;
-      try{createSelection(g);}catch(err){message(err.message);refresh();render();}
-    }else if(g.kind==='record'&&g.pointers.has(e.pointerId)){
+      try{if(workshop==='cut')propose(g);else createSelection(g);}catch(err){message(err.message);refresh();render();}
+    }else if(g.kind!=='lasso'&&g.pointers.has(e.pointerId)){
       g.pointers.set(e.pointerId,renderer.scenePoint(e));updateRecord(g,true);
       g.pointers.delete(e.pointerId);
       if(g.pointers.size){rebase(g);return;}
-      gesture=null;$('rec').classList.remove('recording');finishRecord(g);refresh();render();
+      gesture=null;$('rec').classList.remove('recording');if(g.kind==='compose')finishCompose(g);else finishRecord(g);refresh();render();
     }
   });
   const cancel=e=>{
     const g=gesture;if(!g)return;
     if(g.kind==='lasso'&&g.id===e.pointerId)gesture=null;
-    else if(g.kind==='record'&&g.pointers.has(e.pointerId)){
+    else if(g.kind!=='lasso'&&g.pointers.has(e.pointerId)){
       restoreRecord(g);gesture=null;$('rec').classList.remove('recording');
     }else return;
     message('Geste annulé.');refresh();render();
@@ -194,7 +309,14 @@ async function start(){
   canvas.addEventListener('pointercancel',cancel);canvas.addEventListener('lostpointercapture',cancel);
   $('import').onchange=e=>{const files=[...e.target.files];e.target.value='';importFiles(files);};
   host.addEventListener('dragover',e=>e.preventDefault());host.addEventListener('drop',e=>{e.preventDefault();importFiles([...e.dataTransfer.files]);});
+  for(const b of document.querySelectorAll('[data-workshop]'))b.onclick=()=>setWorkshop(b.dataset.workshop);
   for(const b of document.querySelectorAll('[data-tool]'))b.onclick=()=>setTool(b.dataset.tool);
+  for(const b of document.querySelectorAll('[data-correction]'))b.onclick=()=>{correction=b.dataset.correction;for(const c of document.querySelectorAll('[data-correction]'))c.setAttribute('aria-pressed',String(c===b));};
+  $('validate-cut').onclick=validateCut;
+  $('cancel-cut').onclick=()=>{requestId++;sam?.dispose();sam=null;pending=false;proposal=null;refresh();render();message('');};
+  $('model').onclick=()=>{model=!model;$('model').setAttribute('aria-pressed',String(model));};
+  $('magnet').onclick=()=>{magnet=!magnet;$('magnet').setAttribute('aria-pressed',String(magnet));};
+  $('duplicate').onclick=duplicateSelected;
   $('up').onclick=()=>reorder(1);$('down').onclick=()=>reorder(-1);$('remove').onclick=removeSelected;
   $('reset-loop').onclick=()=>{
     if(gesture)return;const clip=selection()?.clip;if(!clip)return;
@@ -213,9 +335,9 @@ async function start(){
     const secs=Number(e.target.value);if(gesture||!Number.isFinite(secs)||secs<1||secs>60){e.target.value=project.durationMs/1000;return;}
     project.durationMs=secs*1000;clock.setDuration(project.durationMs,performance.now());
   };
-  clock.play(performance.now());refresh();
+  refresh();render();
   const tick=now=>{
-    render(now);const phase=clock.phase(now);$('bar').style.width=phase*100+'%';$('progress').setAttribute('aria-valuenow',String(Math.floor(phase*100)));
+    if(workshop==='animate'||(workshop==='compose'&&gesture))render(now);const phase=clock.phase(now);$('bar').style.width=phase*100+'%';$('progress').setAttribute('aria-valuenow',String(Math.floor(phase*100)));
     requestAnimationFrame(tick);
   };requestAnimationFrame(tick);
 }

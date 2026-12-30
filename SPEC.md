@@ -67,3 +67,27 @@ groupe récursif, animé dans une boucle globale. Aucun serveur requis.
 
 Évaluer le rendu sur téléphone réel, améliorer le modelage et les limites
 des masques ; bibliothèque, effets supplémentaires, export et persistance.
+
+## Direction v0.6 — Faites rêver vos photos !
+
+Les étapes de création sont distinctes : Découper, Composer, Animer. Une
+source photographique est un média immuable ; une matière est un média
+dérivé ; un MoovClip est une instance réutilisable dans la composition.
+
+- Découpage avec proposition manuelle, magnétique ou MobileSAM local
+  réactivé et chargé seulement sur demande. Prévisualisation du masque,
+  correction pinceau/gomme, validation explicite.
+- Chaque coupe crée un positif recadré et un négatif de taille source.
+  Alpha positif + alpha négatif = alpha source, RGB inchangé. Métadonnées
+  de complément et coordonnées d'origine ; aucun changement de MoovCore.
+- Réserve en mémoire indépendante de la scène, insertions multiples,
+  déplacement, rotation, échelle, modelage, magnétisme de centres,
+  duplication et ordre. Composer suspend le temps ; Animer utilise les
+  mêmes clips et les pistes/maillages de v0.5.
+- Cicatrisation : future passe sous les contenus opaques pour ne traiter que
+  la matière vacante et non recouverte, avec modes naturelle, onirique et
+  dynamique. Le MoovMosh existant reste disponible pour les sous-clips.
+- Étapes suivantes : cicatrisation des négatifs, harmonisation facultative,
+  composition réutilisable, IndexedDB, export PNG/GIF/WebM et PWA.
+- Stack retenue : Vite et éditeur DOM existant, PixiJS WebGL, ONNX Runtime
+  Web à la demande. Pas de migration React sans bénéfice mesurable.
