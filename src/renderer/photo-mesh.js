@@ -23,7 +23,8 @@ uniform sampler2D uImage; uniform sampler2D uMatter; uniform sampler2D uDonor;
 uniform vec2 uPixels;
 uniform float uSoftness; uniform float uHalo; uniform float uRoughness;
 uniform float uSaturation; uniform vec3 uTint; uniform vec4 uColor;
-uniform float uClarity; uniform float uLift; uniform float uWarm;
+uniform float uClarity; uniform float uLift; uniform float uWarm; uniform float uGlow;
+uniform float uSoft; uniform float uGrain;
 out vec4 finalColor;
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float valueNoise(vec2 p){
@@ -37,8 +38,8 @@ float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
 vec3 grade(vec3 c){
   float l=luma(c);
   vec3 g=mix(vec3(l),c,uSaturation)*uTint;
-  g+=uWarm*mix(vec3(-.014,.002,.020),vec3(.024,.010,-.012),smoothstep(.2,.8,l));
-  g=g*(1.-uLift*.10)+uLift*.10*vec3(.90,.93,.99);
+  g+=uWarm*mix(vec3(-.050,.010,.070),vec3(.070,.020,-.060),smoothstep(.2,.8,l));
+  g=g*(1.-uLift*.12)+uLift*.12*vec3(.90,.93,.99);
   return clamp(g,0.,1.);
 }
 void main(){
@@ -56,13 +57,29 @@ void main(){
   float border=min(min(vUV.x,1.-vUV.x),min(vUV.y,1.-vUV.y));
   rim*=smoothstep(0.,.09,border);
   float aHalo=uSoftness*uHalo*rim*(1.-step(.02,c.a))*(.3+.7*sparkle)*.45;
-  vec2 tap=1.5/max(uPixels,vec2(1.));
+  vec2 pixel=max(uPixels,vec2(1.));
+  vec2 tap=1.5/pixel,wide=4.5/pixel;
   float blurred=.25*(luma(texture(uImage,vUV+vec2(tap.x,0.)).rgb)
     +luma(texture(uImage,vUV-vec2(tap.x,0.)).rgb)
     +luma(texture(uImage,vUV+vec2(0.,tap.y)).rgb)
     +luma(texture(uImage,vUV-vec2(0.,tap.y)).rgb));
+  // Halation and soft focus share the same wide taps: highlights bleed a warm
+  // glow, and a small part of the blurred image keeps edges photographic
+  // instead of crisp-digital.
+  vec3 wideAvg=.25*(texture(uImage,vUV+vec2(wide.x,0.)).rgb
+    +texture(uImage,vUV-vec2(wide.x,0.)).rgb
+    +texture(uImage,vUV+vec2(0.,wide.y)).rgb
+    +texture(uImage,vUV-vec2(0.,wide.y)).rgb);
+  float wideLuma=luma(wideAvg);
+  vec3 glow=vec3(1.,.86,.72)*max(0.,wideLuma-.58)*uGlow;
   vec3 graded=grade(c.rgb);
   graded=clamp(graded+(luma(c.rgb)-blurred)*uClarity*c.a,0.,1.);
+  graded=mix(graded,wideAvg,uSoft);
+  graded=clamp(graded+glow,0.,1.);
+  // Silver grain: static per pixel, strongest in midtones so blacks and
+  // highlights stay clean.
+  float fleck=fract(sin(dot(floor(vUV*pixel),vec2(12.9898,78.233)))*43758.5453)-.5;
+  graded=clamp(graded+fleck*uGrain*(.5+.5*(1.-abs(2.*luma(graded)-1.))),0.,1.);
   vec3 donor=grade(texture(uDonor,vUV).rgb);
   float a=aCore+aHalo*(1.-aCore);
   vec3 rgb=a>.002?(graded*aCore+donor*aHalo*(1.-aCore))/a:c.rgb;
@@ -117,6 +134,9 @@ export function createPhotoMesh(asset){
       uClarity:{value:0,type:'f32'},
       uLift:{value:0,type:'f32'},
       uWarm:{value:0,type:'f32'},
+      uGlow:{value:0,type:'f32'},
+      uSoft:{value:0,type:'f32'},
+      uGrain:{value:0,type:'f32'},
       uTint:{value:new Float32Array([1,1,1]),type:'vec3<f32>'},
       uPixels:{value:new Float32Array([asset.source.width,asset.source.height]),type:'vec2<f32>'},
       uColor:{value:new Float32Array([1,1,1,1]),type:'vec4<f32>'},
@@ -135,6 +155,9 @@ export function photoSoftness(item,amount,grade=null){
     if(grade.clarity!==undefined)u.uClarity=grade.clarity;
     if(grade.lift!==undefined)u.uLift=grade.lift;
     if(grade.warm!==undefined)u.uWarm=grade.warm;
+    if(grade.glow!==undefined)u.uGlow=grade.glow;
+    if(grade.soft!==undefined)u.uSoft=grade.soft;
+    if(grade.grain!==undefined)u.uGrain=grade.grain;
     if(grade.roughness!==undefined)u.uRoughness=grade.roughness;
     u.uHalo=wearsHalo(item.asset)&&donorCanvasOf(item.asset)?(grade.halo??1):0;
   }

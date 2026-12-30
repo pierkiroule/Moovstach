@@ -1,5 +1,14 @@
 # Statut — 2026-12-30
-
+## v0.9.3 — filtre onirique visible et vignettes traitées
+- Les vignettes de la réserve reçoivent le grade (saturation, teinte, split-toning,
+  noirs relevés) : on voit l'ambiance dès l'import, plus seulement au rendu.
+- Le grade par défaut devient lisible : halo des hautes lumières, mise au point
+  douce partagée avec le halo, grain argentique en tons moyens, split-toning
+  chaud/froid franc. Mesuré sur une photo réelle, il relève les noirs, voile le
+  ciel et ajoute du grain sans toucher la géométrie.
+- Nouvelle ambiance « Sans filtre » pour comparer ou revenir à la source exacte
+  (vérifié : pixel identique à l'image importée).
+- Tous les réglages restent bornés et testés ; aucun pipeline ajouté.
 ## v0.9.2 — grade vintage par défaut
 
 - Rendu par défaut « Rêve argentique » : chroma légère, contraste local (différence

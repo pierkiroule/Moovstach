@@ -87,8 +87,8 @@ void main(){
   // Same split toning as the fragments, so the field and the matters share one
   // pictorial unit instead of drifting apart.
   float l=dot(color,vec3(.299,.587,.114));
-  color+=uWarm*mix(vec3(-.012,.0,.016),vec3(.018,.006,-.010),smoothstep(.2,.8,l));
-  color=color*(1.-uLift*.08)+uLift*.08*vec3(.9,.93,.98);
+  color+=uWarm*mix(vec3(-.040,.008,.055),vec3(.055,.016,-.045),smoothstep(.2,.8,l));
+  color=color*(1.-uLift*.10)+uLift*.10*vec3(.9,.93,.98);
   finalColor=vec4(clamp(color,0.,1.)*uTint,1.);
 }`;
 
