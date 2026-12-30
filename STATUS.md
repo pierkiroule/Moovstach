@@ -1,5 +1,37 @@
 # Statut — 2026-12-30
 
+## v0.9.1 — moteur esthétique (P0)
+
+- Périphérie organique : champ de distance double (profondeur intérieure,
+  portée extérieure) par matière ≤192 px, érosion procédurale du bord et halo
+  particulaire nourri par la photographie environnante. Le cœur garde
+  l'identité du sujet ; plus de halo blanc ni de vignette rectangulaire.
+- Coutures automatiques portées par le liant pleine frame : les bords du calque
+  solide sont ré-échantillonnés avec un grain procédural, donc la matière des
+  fragments voisins s'entremêle. Aucun espace blanc accidentel.
+- Cinq ambiances (Rêve argentique, Songe liquide, Mémoire végétale, Mirage,
+  Poussière de rêve) recombinent les mêmes uniforms ; champ `look` optionnel
+  dans le document v2, migration et validation testées.
+- Liant par défaut plus discret (0,55) pour préserver les sujets.
+- Défauts réels corrigés après inspection à l'image : `uColor` jamais lié,
+  alpha non prémultiplié, `smoothstep` à bornes inversées, fondu de bord photo
+  appliqué aux découpes, couleurs du donneur perdues sous alpha zéro.
+- Validation : 80 tests Node, build Vite, parcours complet dans Chromium
+  headless (CDP) avec import, découpes approximatives, composition, boucle,
+  son, bibliothèque, rechargement, PNG 1080×1920, WebM VP9 + Opus et projet
+  `.daliloop` v2 sans référence orpheline.
+- Limites : pinceau de flux (P1) non implémenté ; halo borné au quad de la
+  découpe, les coutures venant du liant ; performance non mesurée sur Android.
+
+## v0.9.0 — bibliothèque, son et exports
+
+- DaliLoop•° remplace DreamMosh•° (titre, marque, paquet, statut).
+- Scènes et médias conservés dans IndexedDB, réouverture et insertion d'une
+  scène comme clip réutilisable, fichier portable `.daliloop` (document v2,
+  migration v1 explicite).
+- Piste sonore locale (fichier ou micro), réactivité par bandes, export PNG
+  1080×1920, WebM d'une boucle avec son, export du projet.
+
 - v0.8.3 : liant ultra fondu, diffusion multirésolution 90 × 160.
   Remplace Jump Flooding et rayons par six réductions GPU, neuf lectures
   par pixel final. Masque progressif précalculé par matière ≤192 px.

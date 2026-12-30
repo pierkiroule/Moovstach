@@ -1,4 +1,4 @@
-name: Deploy Moovstach to Pages
+name: Deploy DaliLoop to Pages
 on:
   push:
     branches: [main]
