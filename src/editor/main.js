@@ -9,7 +9,7 @@ import {cutPlacement} from '../cutter/placement.js';
 const $=id=>document.getElementById(id);
 const assets=new ImageAssets(), renderer=new MoovRenderer(assets);
 const project=createProject(), clock=new LoopClock(project.durationMs);
-let selected=null, tool='move', gesture=null, pending=false, cutter, cutBusy=false, cutMode='extract';
+let selected=null, tool='move', gesture=null, pending=false, cutter, cutBusy=false, cutMode='extract',cutMethod='classic';
 const cutHistory=[];
 const message=text=>{$('status').textContent=text;};
 const hints={move:'Touchez une image et faites-la glisser.',pivot:'Touchez un endroit pour déplacer le pivot, même hors de l’image.',rotate:'Glissez autour du pivot pour tourner.',scale:'Éloignez ou rapprochez le doigt du pivot pour redimensionner.',cut:'Peignez la zone à prélever, puis relâchez.'};
@@ -31,16 +31,22 @@ function refresh(){
   $('duplicate').disabled=i<0||cutBusy;$('remove').disabled=i<0||cutBusy;
   $('up').disabled||=cutBusy;$('down').disabled||=cutBusy;
   $('undo-cut').disabled=cutBusy||!cutHistory.length;
+  $('cancel-cut').hidden=!cutBusy;
 }
 function precomputeCut(){
-  if(tool==='cut'&&cutter){const asset=assets.get(selection()?.assetId);if(asset)cutter.prepare(asset).catch(e=>message(e.message));}
+  if(tool==='cut'&&cutter){
+    const asset=assets.get(selection()?.assetId),method=cutMethod;
+    if(asset)cutter.prepare(asset,method).then(()=>{
+      if(method==='ai'&&cutMethod==='ai'&&tool==='cut'&&!cutter.active)message('IA prête. Touchez ou entourez le fragment.');
+    }).catch(e=>{if(cutMethod===method&&tool==='cut')message('IA/découpe : '+e.message);});
+  }
 }
 function setTool(next){
   if(cutBusy||gesture)return;
   tool=next;
   $('cut-options').hidden=tool!=='cut';precomputeCut();
   for(const button of document.querySelectorAll('[data-tool]'))button.setAttribute('aria-pressed',String(button.dataset.tool===tool));
-  $('hint').textContent=hints[tool];
+  $('hint').textContent=tool==='cut'&&cutMethod==='ai'?'Touchez l’objet ou entourez-le grossièrement, puis relâchez.':hints[tool];
 }
 async function importFiles(files){
   if(pending||cutBusy||gesture)return;
@@ -140,7 +146,7 @@ async function start(){
     if(tool==='cut'){
       const asset=assets.get(frame.clip.assetId);
       if(!asset||frame.parentId||frame.clip.tracks.length){message('Sélectionnez une image fixe.');return;}
-      const options={diameter:Number($('cut-size').value),magnetism:Number($('cut-magnet').value),reconstruct:cutMode==='inplace'};
+      const options={method:cutMethod,diameter:Number($('cut-size').value),magnetism:Number($('cut-magnet').value),reconstruct:cutMode==='inplace'};
       if(cutter.begin(frame,asset,point,options)){gesture={kind:'cut',pointerId:event.pointerId};canvas.setPointerCapture(event.pointerId);}
       return;
     }
@@ -183,6 +189,15 @@ async function start(){
     if(cutBusy||gesture)return;cutMode=button.dataset.cutMode;
     for(const b of document.querySelectorAll('[data-cut-mode]'))b.setAttribute('aria-pressed',String(b.dataset.cutMode===cutMode));
   };
+  for(const button of document.querySelectorAll('[data-cut-method]'))button.onclick=()=>{
+    if(cutBusy||gesture)return;
+    if(cutMethod==='ai'&&button.dataset.cutMethod==='classic'){cutter.stopAI();message('');}
+    cutMethod=button.dataset.cutMethod;
+    for(const b of document.querySelectorAll('[data-cut-method]'))b.setAttribute('aria-pressed',String(b.dataset.cutMethod===cutMethod));
+    for(const label of document.querySelectorAll('.classic-setting'))label.hidden=cutMethod==='ai';
+    setTool('cut');
+  };
+  $('cancel-cut').onclick=()=>{cutter.cancel();if(cutMethod==='ai')cutter.stopAI();message('Calcul annulé.');};
   $('undo-cut').onclick=undoCut;
   $('duplicate').onclick=()=>{if(cutBusy||gesture)return;const clip=selection();if(clip){const copy=cloneClip(clip);project.roots.push(copy);selected=copy.id;refresh();render();}};
   $('remove').onclick=removeSelected;

@@ -32,3 +32,7 @@ button:disabled{opacity:.42;cursor:default}
 .cut-options button{font-size:12px;padding:6px 9px;min-height:36px}
 .stage .cut-overlay{pointer-events:none;z-index:2}
 @media(max-width:720px){.cut-options{gap:6px;padding:6px}.cut-options label{flex:1;min-width:120px}.cut-options input[type=range]{flex:1;min-width:0}.toolbar button{min-width:58px}}
+
+.cut-options .classic-setting[hidden]{display:none}
+
+#status{margin:0 0 8px;overflow-wrap:anywhere}#status:empty{display:none}.cut-options #cancel-cut[hidden]{display:none}

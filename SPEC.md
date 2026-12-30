@@ -47,6 +47,13 @@ groupe récursif, animé dans une boucle globale. Aucun serveur requis.
 - Original conservé; six annulations de découpe en mémoire.
 - Limites : segmentation non sémantique; fonds complexes et contours fins
   demandent encore des améliorations. Traitement sur l’aperçu 2048 px.
+- Option IA locale : MobileSAM ONNX via un Worker WASM, chargement explicite.
+  Un point ou un lasso approximatif produit des indications positives et
+  négatives; le masque est extrait par le pipeline existant. L'encodage
+  d'une image est réutilisé. Pinceau classique conservé.
+- Poids MobileSAM : 44,4 Mo, cache navigateur et SHA-256 vérifié; moteur WASM
+  d'environ 15 Mo non compressé, chargé à la demande. Aucun envoi de photo.
+  LaMa et MoovReveal différés : reconstruction classique inchangée.
 
 ## Couches suivantes (hors périmètre actuel)
 
