@@ -38,8 +38,13 @@ groupe récursif, animé dans une boucle globale. Aucun serveur requis.
   échantillonnent la photographie partagée. Aucune passe supplémentaire.
 - **Coutures** : les trous sont dilatés (`seamRadius`) pour que les périphéries
   se chevauchent ; la suture est granulaire, jamais une ligne de coupe.
-- Limites assumées : pinceau de flux non implémenté ; l'ancien découpage photo
-  (paire positive/négative) coexiste encore avec LiveCut.
+- **Pinceau de flux** : champ vectoriel 64×64 par acteur, borné dans [-1,1],
+  encodé en base64, versionné. Le shader décale les UV de
+  `champ × amplitude × sin(2π·phase)` : déplacement périodique, local, sans
+  particules ni solveur. L'offset est exactement nul en phase 0 et 1.
+- Limites assumées : TypoCut, ShapeCut et les FX universels ne sont pas encore
+  implémentés ; l'ancien découpage photo (paire positive/négative) coexiste
+  encore avec LiveCut.
 
 ## Couche 1 (MoovCore)
 

@@ -1,4 +1,4 @@
-import {createClip,createProject,createDocument,cloneClip,groupClips,offsetRoots,deserializeDocument,LoopClock,localMatrix,wrap,defaultTransform,maskSize,createMask,maskPolygon,cutActor,cutGroup,paintMask,flushMask,ungroupActor} from '../core/index.js';
+import {createClip,createProject,createDocument,cloneClip,groupClips,offsetRoots,deserializeDocument,LoopClock,localMatrix,wrap,defaultTransform,maskSize,createMask,maskPolygon,cutActor,cutGroup,paintMask,flushMask,ungroupActor,createFlow,paintFlow,flushFlow} from '../core/index.js';
 import {ImageAssets,assetRecord} from '../renderer/assets.js';
 import {encodeMedia,decodeMedia,restoreDocument,exportDocumentFile,dataURLToBlob,blobToCanvas} from '../storage/codec.js';
 import {projectStore,mediaStore} from '../storage/database.js';
@@ -173,6 +173,7 @@ function refresh(){
   $('up').disabled=i<0||i===item.clips.length-1;
   $('down').disabled=i<=0;$('remove').disabled=!item;$('duplicate').disabled=!item;
   $('group').disabled=!item||item.clips.length<2;$('ungroup').disabled=!item||!item.clip.children.length;
+  $('clear-flow').disabled=!item?.clip.flow;
   $('reset-loop').disabled=!item?.clip.tracks.length;
   $('fx').hidden=!item;$('intensity').value=Math.round(effect().intensity*100);$('style').value=effect().mode;
   $('heal-controls').hidden=workshop==='cut'||assets.get(item?.clip.assetId)?.matter?.kind!=='negative';
@@ -184,7 +185,9 @@ function refresh(){
     ?'Entourez une matière pour la prélever : elle garde sa photographie et son animation.'
     :workshop==='animate'&&tool==='erase'
       ?'Gommez la matière : le masque reste modifiable, la photographie est intacte.'
-      :hints[workshop];
+      :workshop==='animate'&&tool==='flow'
+        ?'Tracez un courant : la matière respire dans la boucle, les pixels ne changent pas.'
+        :hints[workshop];
   for(const b of document.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b.dataset.tool===tool));
 }
 function setTool(next){if(!gesture&&workshop==='animate'){tool=next;message('');refresh();}}
@@ -280,6 +283,27 @@ function cutGroupActor(g){
   const sub=cutGroup(group,{points:g.local,newId:()=>crypto.randomUUID(),dims:id=>assets.get(id)});
   selected=sub.id;edited(g.before);refresh();render();
   message('Prélèvement de groupe · masques projetés, aucune image intermédiaire.');
+}
+// The flow brush writes into a 64x64 vector field, never into the photograph.
+// The shader turns it into a periodic offset, so the loop closes on itself.
+function paintFlowAt(g,point){
+  const local=g.frame.unmap(point);if(!local)return;
+  const u=local.x/g.asset.width+.5,v=local.y/g.asset.height+.5;
+  if(u<0||u>1||v<0||v>1)return;
+  const size=Number($('erase-size').value)||12;
+  const radius=Math.max(.015,size/200);
+  const last=g.last??{u,v};
+  const dx=Math.max(-1,Math.min(1,(u-last.u)/.05)),dy=Math.max(-1,Math.min(1,(v-last.v)/.05));
+  g.last={u,v};
+  if(!dx&&!dy)return;
+  paintFlow(g.flow,[{x:u,y:v,r:radius,dx,dy,amount:.55}]);
+}
+function beginFlow(frame,point,id,before){
+  const actor=frame.clip,asset=assets.get(actor.assetId);
+  const flow=actor.flow??createFlow();
+  actor.flow=flow;
+  const g={kind:'flow',id,frame,actor,asset,flow,before,last:null};
+  paintFlowAt(g,point);return g;
 }
 function brushRadius(asset,mask){
   const size=Number($('erase-size').value)||12;
@@ -643,6 +667,13 @@ async function start(){
     }
     if(!withinScene(point))return;
     const picked=renderer.pick(point);
+    if(workshop!=='cut'&&tool==='flow'){
+      const frame=containerFrame(picked)??picked??selectedFrame();
+      if(!frame||!frame.clip.assetId){message('Le flux agit sur une matière photographique.');return;}
+      const before=snapshot();selected=frame.id;
+      gesture=beginFlow(frame,point,e.pointerId,before);
+      canvas.setPointerCapture(e.pointerId);refresh();render();return;
+    }
     if(workshop!=='cut'&&tool==='erase'){
       const frame=picked??selectedFrame();
       if(!frame)return;
@@ -692,6 +723,8 @@ async function start(){
       render();
     }else if(g.kind==='erase'){
       if(g.id===e.pointerId){maskDab(g,point);render();}
+    }else if(g.kind==='flow'){
+      if(g.id===e.pointerId){paintFlowAt(g,point);render();}
     }else if(g.kind!=='lasso'&&g.pointers.has(e.pointerId)){
       g.pointers.set(e.pointerId,point);updateRecord(g);
     }
@@ -701,6 +734,10 @@ async function start(){
     if(g.kind==='erase'&&g.id===e.pointerId){
       maskDab(g,renderer.scenePoint(e));flushMask(g.mask);edited(g.before);gesture=null;
       refresh();render();message('Gomme appliquée · la photographie reste intacte.');return;
+    }
+    if(g.kind==='flow'&&g.id===e.pointerId){
+      paintFlowAt(g,renderer.scenePoint(e));flushFlow(g.flow);edited(g.before);gesture=null;
+      refresh();render();message('Flux insufflé · la matière respire dans la boucle.');return;
     }
     if(g.kind==='lasso'&&g.id===e.pointerId){
       const p=renderer.scenePoint(e),local=renderer.frames.find(f=>f.id===g.frame.id)?.unmap(p);
@@ -720,7 +757,7 @@ async function start(){
   });
   const cancel=e=>{
     const g=gesture;if(!g)return;
-    if(g.kind==='erase'&&g.id===e.pointerId){restore(g.before);gesture=null;}
+    if((g.kind==='erase'||g.kind==='flow')&&g.id===e.pointerId){restore(g.before);gesture=null;}
     else if(g.kind==='lasso'&&g.id===e.pointerId){if(g.correcting)proposal=g.before.proposal;gesture=null;}
     else if(g.kind!=='lasso'&&g.pointers.has(e.pointerId)){
       restoreRecord(g);gesture=null;$('rec').classList.remove('recording');
@@ -738,6 +775,11 @@ async function start(){
   $('model').onclick=()=>{model=!model;$('model').setAttribute('aria-pressed',String(model));};
   $('magnet').onclick=()=>{magnet=!magnet;$('magnet').setAttribute('aria-pressed',String(magnet));};
   $('duplicate').onclick=duplicateSelected;
+  $('clear-flow').onclick=()=>{
+    const item=selection();if(!item||gesture)return;
+    if(!item.clip.flow){refresh();return;}
+    const before=snapshot();delete item.clip.flow;edited(before);refresh();render();message('Flux retiré.');
+  };
   $('group').onclick=groupSiblings;$('ungroup').onclick=ungroupSelected;
   $('undo').onclick=()=>{if(!pending&&!gesture){restore(history.undo(snapshot()));message('Action annulée.');}};
   $('redo').onclick=()=>{if(!pending&&!gesture){restore(history.redo(snapshot()));message('Action rétablie.');}};

@@ -7,7 +7,8 @@ import {materialFrames,bridgePoint} from '../mosh/deform.js';
 import {sampleShape} from '../mosh/loop-record.js';
 import {fitViewport,screenToScene,SCENE,withinScene} from './geometry.js';
 import {BinderRenderer} from './binder-renderer.js';
-import {createPhotoMesh,photoSoftness,photoMask,destroyPhotoMesh} from './photo-mesh.js';
+import {createPhotoMesh,photoSoftness,photoMask,photoFlow,destroyPhotoMesh} from './photo-mesh.js';
+import {actorPhase} from '../core/actor.js';
 import {effectiveMask,maskAt} from '../core/actor.js';
 import {binderParameters} from '../mosh/binder.js';
 
@@ -141,6 +142,7 @@ export class MoovRenderer {
       }
       photoSoftness(item,softness,options.grade??null);
       photoMask(item,frame.clip);
+      photoFlow(item,frame.clip,actorPhase(frame.clip,phase));
       item.mesh.visible=!atRest;
       if(!atRest)updateMesh(item,frame.map);
       this.#art.setChildIndex(item.mesh,index++);

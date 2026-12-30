@@ -2,6 +2,7 @@ import {createClip} from './scene.js';
 import {wrap, localMatrix, multiply, transformPoint, invertMatrix, identity} from './math.js';
 import {sampleTrack} from './motion.js';
 import {encodeBytes, decodeBytes} from './base64.js';
+import {validateFlowField} from './flow.js';
 
 // One universal object: a photograph, a fragment, an animated fragment, a
 // group, a region taken from a group, a clone, a whole composition. Everything
@@ -165,7 +166,7 @@ export function maskPolygon(w, h, points) {
 export function createActor({
   id, name = id, assetId = null, pivot = {}, transform = {}, tracks = [],
   children = [], phase = 0, sourceId = null, sourceMode = 'extract',
-  mask = null, holes = null, erase = null, matter = null, originId = null,
+  mask = null, holes = null, erase = null, matter = null, originId = null, flow = null,
 } = {}) {
   const clip = createClip({id, name, assetId, pivot, transform, tracks, children});
   const actor = {...clip, phase: wrap(phase)};
@@ -176,6 +177,7 @@ export function createActor({
   if (erase) actor.erase = erase;
   if (matter) actor.matter = matter;
   if (originId) actor.originId = originId;
+  if (flow) actor.flow = flow;
   return actor;
 }
 
@@ -371,6 +373,7 @@ export function validateActorTree(roots) {
       if (!SOURCE_MODES.includes(actor.sourceMode ?? 'extract')) throw new TypeError('Invalid cut mode');
     }
     for (const key of ['mask', 'holes', 'erase']) validateMaskField(actor[key], key);
+    validateFlowField(actor.flow);
     if (actor.originId !== undefined && (typeof actor.originId !== 'string' || !actor.originId.trim())) {
       throw new TypeError('Invalid origin id');
     }

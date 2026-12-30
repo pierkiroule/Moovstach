@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f2eb">
   <meta name="description" content="DaliLoop, atelier de photocollage surréaliste animé. Découper le réel. Animer l'imaginaire.">
-  <title>DaliLoop•° v0.10.1 — Découper le réel. Animer l'imaginaire.</title>
+  <title>DaliLoop•° v0.10.2 — Découper le réel. Animer l'imaginaire.</title>
   <link rel="stylesheet" href="./src/editor/style.css">
 </head>
 <body>
   <header>
-    <a class="brand" href="./">DaliLoop<span>•°</span><small class="version">0.10.1</small></a>
+    <a class="brand" href="./">DaliLoop<span>•°</span><small class="version">0.10.2</small></a>
     <div class="top-actions">
       <label class="primary file-action">+ Importer<input id="import" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" multiple></label>
       <button id="sound-open" aria-haspopup="dialog">Son</button>
@@ -45,7 +45,8 @@
         <button id="rec" data-tool="record" aria-pressed="true"><span class="rec-dot"></span> REC</button>
         <button data-tool="subclip" aria-pressed="false">Prélever</button>
         <button data-tool="erase" aria-pressed="false">Gomme</button>
-        <label class="brush">Taille <input id="erase-size" type="range" min="2" max="40" value="12" aria-label="Taille de la gomme"></label>
+        <button data-tool="flow" aria-pressed="false">Insuffler</button>
+        <label class="brush">Taille <input id="erase-size" type="range" min="2" max="40" value="12" aria-label="Taille du pinceau"></label>
         <label class="cadence">Cadence <select id="cadence" aria-label="Cadence stop-motion"><option value="4">4 i/s</option><option value="8" selected>8 i/s</option><option value="12">12 i/s</option><option value="30">30 i/s</option></select></label>
       </div>
       <div class="workshop-actions" id="heal-controls" hidden><label>Cicatrisation <select id="heal"><option value="off">Sans</option><option value="natural">Naturelle</option><option value="dream">Onirique</option><option value="dynamic">Dynamique</option></select></label></div>
@@ -92,7 +93,7 @@
         <button id="up" disabled>Monter</button><button id="down" disabled>Descendre</button>
         <button id="duplicate" disabled>Dupliquer</button>
         <button id="group" disabled>Grouper</button><button id="ungroup" disabled>Dégrouper</button>
-        <button id="reset-loop" disabled>Effacer la boucle</button><button id="remove" disabled>Supprimer</button>
+        <button id="reset-loop" disabled>Effacer la boucle</button><button id="clear-flow" disabled>Effacer le flux</button><button id="remove" disabled>Supprimer</button>
 
       </div>
       </section>

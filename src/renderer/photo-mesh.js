@@ -4,6 +4,7 @@ import {matterField} from '../mosh/feather.js';
 import {isCutMatter,wearsHalo} from '../mosh/material.js';
 import {donorCanvasOf} from './assets.js';
 import {maskBytes, unionMasks} from '../core/actor.js';
+import {flowBytes} from '../core/flow.js';
 
 const vertex=`
 in vec2 aPosition; in vec2 aUV;
@@ -23,6 +24,8 @@ in vec2 vUV;
 uniform sampler2D uImage; uniform sampler2D uMatter; uniform sampler2D uDonor;
 uniform sampler2D uMask; uniform sampler2D uHole;
 uniform float uMaskOn; uniform float uHoleOn;
+uniform sampler2D uFlow;
+uniform float uFlowOn; uniform float uFlowPhase; uniform float uFlowAmp;
 uniform vec2 uPixels;
 uniform float uSoftness; uniform float uHalo; uniform float uRoughness;
 uniform float uSaturation; uniform vec3 uTint; uniform vec4 uColor;
@@ -46,20 +49,27 @@ vec3 grade(vec3 c){
   return clamp(g,0.,1.);
 }
 void main(){
-  vec4 c=texture(uImage,vUV);
-  vec2 cells=vUV*uPixels/2.6;
+  // A tiny vector field, oscillating with the loop, bends the sampling of the
+  // photograph. Nothing is simulated: matter breathes and comes back.
+  vec2 uv=vUV;
+  if(uFlowOn>.5){
+    vec2 vector=texture(uFlow,vUV).rg*2.-1.;
+    uv=clamp(vUV+vector*uFlowAmp*sin(6.2831853*uFlowPhase),vec2(0.),vec2(1.));
+  }
+  vec4 c=texture(uImage,uv);
+  vec2 cells=uv*uPixels/2.6;
   float n=valueNoise(cells)*.62+valueNoise(cells*2.7+17.3)*.38;
   // Non-destructive actor mask: the photograph itself is never rewritten.
   float m=1.;
-  if(uMaskOn>.5)m=texture(uMask,vUV).r;
-  if(uHoleOn>.5)m*=1.-texture(uHole,vUV).r;
+  if(uMaskOn>.5)m=texture(uMask,uv).r;
+  if(uHoleOn>.5)m*=1.-texture(uHole,uv).r;
   // The threshold wanders only where the mask is mid-transition, so cores stay
   // solid while the border crumbles into grains of the photograph itself.
   float band=4.*m*(1.-m);
   m=smoothstep(.26,.74,m+(n-.5)*uDissolve*band*1.7);
   float vis=m;
   c.a*=vis;
-  vec4 edge=texture(uMatter,vUV);
+  vec4 edge=texture(uMatter,uv);
   float core=smoothstep(0.,.55,edge.r+(n-.5)*uRoughness);
   float aCore=c.a*mix(1.,core,uSoftness);
   // Reversed smoothstep edges are undefined in GLSL: use 1 - smoothstep.
@@ -73,17 +83,17 @@ void main(){
   float aMatHalo=uDissolve*band*sparkle*.5;
   vec2 pixel=max(uPixels,vec2(1.));
   vec2 tap=1.5/pixel,wide=4.5/pixel;
-  float blurred=.25*(luma(texture(uImage,vUV+vec2(tap.x,0.)).rgb)
-    +luma(texture(uImage,vUV-vec2(tap.x,0.)).rgb)
-    +luma(texture(uImage,vUV+vec2(0.,tap.y)).rgb)
-    +luma(texture(uImage,vUV-vec2(0.,tap.y)).rgb));
+  float blurred=.25*(luma(texture(uImage,uv+vec2(tap.x,0.)).rgb)
+    +luma(texture(uImage,uv-vec2(tap.x,0.)).rgb)
+    +luma(texture(uImage,uv+vec2(0.,tap.y)).rgb)
+    +luma(texture(uImage,uv-vec2(0.,tap.y)).rgb));
   // Halation and soft focus share the same wide taps: highlights bleed a warm
   // glow, and a small part of the blurred image keeps edges photographic
   // instead of crisp-digital.
-  vec3 wideAvg=.25*(texture(uImage,vUV+vec2(wide.x,0.)).rgb
-    +texture(uImage,vUV-vec2(wide.x,0.)).rgb
-    +texture(uImage,vUV+vec2(0.,wide.y)).rgb
-    +texture(uImage,vUV-vec2(0.,wide.y)).rgb);
+  vec3 wideAvg=.25*(texture(uImage,uv+vec2(wide.x,0.)).rgb
+    +texture(uImage,uv-vec2(wide.x,0.)).rgb
+    +texture(uImage,uv+vec2(0.,wide.y)).rgb
+    +texture(uImage,uv-vec2(0.,wide.y)).rgb);
   float wideLuma=luma(wideAvg);
   vec3 glow=vec3(1.,.86,.72)*max(0.,wideLuma-.58)*uGlow;
   vec3 graded=grade(c.rgb);
@@ -94,7 +104,7 @@ void main(){
   // highlights stay clean.
   float fleck=fract(sin(dot(floor(vUV*pixel),vec2(12.9898,78.233)))*43758.5453)-.5;
   graded=clamp(graded+fleck*uGrain*(.5+.5*(1.-abs(2.*luma(graded)-1.))),0.,1.);
-  vec4 donorSample=texture(uDonor,vUV);
+  vec4 donorSample=texture(uDonor,uv);
   vec3 donor=grade(donorSample.rgb);
   float a=min(1.,aCore+aHalo*(1.-aCore)+aMatHalo*(1.-aCore));
   vec3 rgb=a>.002?(graded*(aCore+aMatHalo)+donor*aHalo*(1.-aCore)*(donorSample.a))/a:c.rgb;
@@ -141,10 +151,11 @@ export function createPhotoMesh(asset){
     uImage:asset.texture.source,
     uMatter:prepareFeather(asset).source,
     uDonor:(prepareDonor(asset)??asset.texture).source,
-    uMask:Texture.WHITE.source,uHole:Texture.WHITE.source,
+    uMask:Texture.WHITE.source,uHole:Texture.WHITE.source,uFlow:Texture.WHITE.source,
     photo:{
       uSoftness:{value:0,type:'f32'},
       uMaskOn:{value:0,type:'f32'},uHoleOn:{value:0,type:'f32'},
+      uFlowOn:{value:0,type:'f32'},uFlowPhase:{value:0,type:'f32'},uFlowAmp:{value:.045,type:'f32'},
       uHalo:{value:wearsHalo(asset)&&donorCanvasOf(asset)?1:0,type:'f32'},
       uRoughness:{value:isCutMatter(asset)?.58:.32,type:'f32'},
       uSaturation:{value:1,type:'f32'},
@@ -205,6 +216,25 @@ export function photoMask(item,actor){
   item.shader.resources.uHole=(holes?maskTexture(holes):Texture.WHITE).source;
   item.uniforms.uMaskOn=visible?1:0;
   item.uniforms.uHoleOn=holes?1:0;
+}
+const flowTextures=new WeakMap();
+function flowTexture(flow){
+  const version=flow.version??0,known=flowTextures.get(flow);
+  if(known&&known.version===version)return known.texture;
+  if(known)known.texture.destroy(true);
+  const canvas=document.createElement('canvas');canvas.width=flow.w;canvas.height=flow.h;
+  const bytes=flowBytes(flow),image=new ImageData(flow.w,flow.h);
+  for(let i=0;i<flow.w*flow.h;i++){
+    image.data[i*4]=bytes[i*2];image.data[i*4+1]=bytes[i*2+1];image.data[i*4+2]=128;image.data[i*4+3]=255;
+  }
+  canvas.getContext('2d').putImageData(image,0,0);
+  const texture=Texture.from(canvas);flowTextures.set(flow,{version,texture});return texture;
+}
+export function photoFlow(item,actor,phase=0){
+  const flow=actor.flow;
+  item.shader.resources.uFlow=(flow?flowTexture(flow):Texture.WHITE).source;
+  item.uniforms.uFlowOn=flow?1:0;
+  item.uniforms.uFlowPhase=phase;
 }
 export function destroyPhotoMesh(item){
   item.mesh.destroy();item.geometry.destroy();item.shader.destroy();
