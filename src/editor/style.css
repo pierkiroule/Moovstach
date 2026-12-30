@@ -304,3 +304,50 @@ body[data-phase=mount] #action-strip {display:none!important}
 @media (prefers-reduced-motion:reduce) {
   header,.bottom-panel,.stage-chrome,.phase-tabs {transition:none}
 }
+
+/* The compact material case uses the existing retractable palette. */
+.palette-tabs {display:flex;gap:4px;padding:3px;background:#e8e5de;border-radius:12px}
+.palette-tabs button {flex:1;min-width:0;border:0;padding:5px 8px;min-height:44px;background:transparent;font-size:12px;font-weight:650}
+.palette-tabs button[aria-pressed=true] {background:var(--surface);color:var(--green);box-shadow:0 1px 5px #272d2814}
+#reserve-tray {max-height:min(48dvh,460px);padding:10px}
+#reserve-tray .tray-head {margin:0 0 6px}
+#reserve-tray .tray-head button {min-width:40px;min-height:40px;padding:4px}
+#reserve-tray .reserve {padding-top:6px;min-height:0}
+#reserve-tray .reserve button {flex-basis:80px;touch-action:pan-x;user-select:none;position:relative}
+#reserve-tray .reserve img {height:58px;pointer-events:none}
+#reserve-tray .reserve span {pointer-events:none}
+#reserve-title {margin:4px 0}
+#reserve-style {display:grid;gap:6px;padding:7px 0}
+#reserve-style label,#reserve-context,.kit-actions {display:flex;align-items:center;gap:6px;font-size:12px}
+#reserve-style input {flex:1}
+#reserve-context {flex-wrap:wrap;padding:6px;background:#ebe8e0;border-radius:8px}
+#reserve-context button {min-height:36px;font-size:12px;padding:4px 8px}
+#reserve-context-name {flex:1 1 100%;font-weight:600}
+#reserve-kits {margin-top:7px;font-size:13px}
+#reserve-kits summary {padding:6px 0;cursor:pointer}
+.kit-actions input {flex:1;min-width:0}
+#kit-list {display:grid;gap:4px;margin-top:5px}
+#kit-list div {display:flex;gap:4px}
+#kit-list div button:first-child {flex:1;text-align:left}
+#image-picker {width:min(94vw,540px);max-height:86dvh;overflow:hidden;padding:13px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+#image-picker[open] {display:flex;flex-direction:column;gap:8px}
+#image-picker::backdrop {background:#292c2570}
+#image-picker .sheet-head {margin:0}
+#picker-grid {min-height:0;max-height:60dvh;overflow:auto;overscroll-behavior:contain}
+#picker-grid h3 {font-size:13px;margin:9px 0 5px;color:var(--muted)}
+.material-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.material-tile {display:flex;flex-direction:column;min-width:0;gap:4px;padding:4px;position:relative;text-align:left;font-size:12px}
+.material-tile img {width:100%;aspect-ratio:1.2;object-fit:cover;background:#eae7df;border-radius:6px}
+.material-tile[aria-pressed=true] {outline:2px solid var(--green);outline-offset:-2px;background:#e3e9de}
+.material-tile[aria-pressed=true]::after {content:"✓";position:absolute;right:7px;top:7px;background:var(--green);color:white;border-radius:50%;width:21px;height:21px;text-align:center;line-height:21px}
+#picker-import {display:flex;gap:6px}
+#picker-import .file-action {flex:1}
+.picker-file {width:100%;text-align:left;margin-bottom:4px;font-size:12px;overflow-wrap:anywhere}
+.picker-footer {display:flex;align-items:center;justify-content:space-between;gap:5px;border-top:1px solid var(--line);padding-top:6px;font-size:12px}
+#shape-controls {justify-content:flex-start}
+#shape-controls input {width:90px}
+.drag-ghost {position:fixed;z-index:90;pointer-events:none;width:66px;height:66px;object-fit:contain;opacity:.85;border-radius:7px;background:#fffdf8;box-shadow:var(--shadow);transform:translate(-50%,-50%)}
+#reserve-tray:has(#palette-tabs:not([hidden])) .library-item {flex:0 0 106px}
+#reserve-tray:has(#palette-tabs:not([hidden])) .library-open img {height:60px}
+#reserve-tray:has(#palette-tabs:not([hidden])) .library-act {min-height:32px;padding:4px}
+#offline-status:empty {display:none}

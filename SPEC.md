@@ -3,6 +3,16 @@
 Matière photographique vivante : sélectionner, modeler, boucler, imbriquer. Un MoovClip est une pièce ou un
 groupe récursif, animé dans une boucle globale. Aucun serveur requis.
 
+## Mallette de photocollage (v0.15.0)
+
+- + Images ouvre une sélection multiple parmi six familles de six photos CC0 vérifiées, douze SVG et des fichiers locaux/appareil photo ; sélection sans placement dans la scène. Les sources CC0 optimisées sont dans public/materials et leur provenance dans src/materials/catalog.json.
+- La palette escamotable sépare Réserve (sources), Fragments (clips enregistrés) et Formes. Toucher une source ouvre Découper ; glissement vertical vers la scène ajoute l'acteur, appui long affiche l'action de retrait/placement. Une forme peut être un acteur ou un emporte-pièce.
+- Forme : placement direct sur la source, taille et rotation ; validation vers le masque de visibilité d'un clip indépendant réutilisant l'image d'origine. Le pivot automatique de l'insertion correspond au centre des pixels visibles.
+- Style des matières : original, photocopie, cartoon, pop art, aquarelle, gravure, intensité 0–100 %. Traitement local de la texture et de l'aperçu avec alpha inchangé ; cache par source, aperçu 480 px puis texture définitive jusqu'à 1600 px. Aucun filtre de matière par frame. FX/couleurs de réalisation conservés à part. Le montage préchauffe les textures enregistrées des scènes.
+- La réserve préparée locale (kind reserve, document vide de scène) contient uniquement ses sources, symboles disponibles et style. Le restaurer remplace la palette, pas les collages. Documents v5, migration v2–v4 vers Original et douze symboles disponibles.
+- Service worker généré au build : les fichiers locaux de l'atelier et les 36 WebP sont précachés après la première connexion. Les ressources lourdes de l'ancienne IA optionnelle ne sont pas incluses. Aucun média utilisateur n'est envoyé.
+- Les masques restent des textures de l'acteur, libérées avec son maillage ; les originaux normalisés ne sont jamais modifiés par les styles.
+
 ## Interface respirante (v0.14.1)
 
 - Les commandes flottantes restent lisibles sur la photographie. La scène conserve son cadrage et sa taille pendant tous les gestes et changements de panneaux.

@@ -1,12 +1,13 @@
 import {SCHEMA_VERSION, validateProject} from './project.js';
 import {validateActorTree} from './actor.js';
+import {MATERIAL_STYLES,normalizeMaterialStyle,normalizeSymbols,DEFAULT_SYMBOLS} from './materials.js';
 import {validateDream} from './director.js';
 
 // The document wraps a validated project with everything the editor needs to
 // reopen a session. Media pixels live outside this structure: the storage
 // layer keeps them as blobs and refers to them by mediaId, so this module
 // stays pure and testable in Node.
-export const DOCUMENT_VERSION = 4;
+export const DOCUMENT_VERSION = 5;
 export const DOCUMENT_APP = 'daliloop';
 export const EDIT_CADENCES = Object.freeze([4, 8, 12, 30]);
 export const HEALING_MODES = Object.freeze(['off', 'natural', 'dream', 'dynamic']);
@@ -72,7 +73,7 @@ function validateEditState(document, clipIds) {
   }
 }
 
-const ACCEPTED = Object.freeze([2, 3, DOCUMENT_VERSION]);
+const ACCEPTED = Object.freeze([2, 3, 4, DOCUMENT_VERSION]);
 
 export function validateDocument(document) {
   require(record(document) && ACCEPTED.includes(document.version) && document.app === DOCUMENT_APP, 'Unsupported document version');
@@ -89,6 +90,8 @@ export function validateDocument(document) {
   validateEditState(document, clipIds);
   require(document.selected === null || document.selected === undefined || clipIds.has(document.selected), 'Invalid selection');
   require(document.look === undefined || document.look === null || (typeof document.look === 'string' && document.look.trim()), 'Invalid look');
+  if(document.materialStyle!==undefined)require(record(document.materialStyle)&&MATERIAL_STYLES.includes(document.materialStyle.mode)&&finite(document.materialStyle.intensity)&&document.materialStyle.intensity>=0&&document.materialStyle.intensity<=1,'Invalid material style');
+  if(document.symbols!==undefined)require(Array.isArray(document.symbols)&&normalizeSymbols(document.symbols).length===document.symbols.length,'Invalid symbols');
   validateDream(document.dream);
   require(document.audio === null || document.audio === undefined
     || (record(document.audio) && typeof document.audio.mediaId === 'string'
@@ -109,12 +112,14 @@ export function createDocument({
   audio = null,
   look = null,
   dream = null,
+  materialStyle = normalizeMaterialStyle(),
+  symbols = [...DEFAULT_SYMBOLS],
 } = {}) {
   return validateDocument({
     version: DOCUMENT_VERSION,
     app: DOCUMENT_APP,
     project: project ?? {version: SCHEMA_VERSION, durationMs: 4000, roots: []},
-    assets, reserve, effects, shapes, binder, cadence, selected, audio, look, dream,
+    assets, reserve, effects, shapes, binder, cadence, selected, audio, look, dream, materialStyle, symbols,
   });
 }
 
@@ -123,7 +128,7 @@ export function createDocument({
 export function migrateDocument(value) {
   const parsed = typeof value === 'string' ? JSON.parse(value) : value;
   if (record(parsed) && ACCEPTED.includes(parsed.version) && parsed.app === DOCUMENT_APP) {
-    return validateDocument({...parsed, version: DOCUMENT_VERSION, dream: parsed.dream ?? null});
+    return validateDocument({...parsed, version: DOCUMENT_VERSION, dream: parsed.dream ?? null,materialStyle:parsed.materialStyle??normalizeMaterialStyle(),symbols:parsed.symbols??[...DEFAULT_SYMBOLS]});
   }
   const legacy = record(parsed) && parsed.version === 1 && parsed.project === undefined ? parsed : parsed?.project;
   if (record(legacy) && legacy.version === SCHEMA_VERSION) {

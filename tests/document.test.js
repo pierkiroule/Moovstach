@@ -107,12 +107,12 @@ test('document refuses an oversized or truncated mask payload', () => {
   assert.throws(() => createDocument({project: createProject([truncated], 4000), assets: [asset('a1')]}), /payload/);
 });
 
-test('a version 3 document without a dream migrates to version 4', () => {
+test('a version 3 document without a dream migrates to the current version', () => {
   const doc = createDocument({project: {version: 1, durationMs: 4000, roots: []}});
   const legacy = {...structuredClone(doc), version: 3, dream: undefined};
   delete legacy.dream;
   const migrated = deserializeDocument(JSON.stringify(legacy));
-  assert.equal(migrated.version, 4);
+  assert.equal(migrated.version, DOCUMENT_VERSION);
   assert.equal(migrated.dream ?? null, null);
   validateDocument(migrated);
 });

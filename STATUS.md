@@ -1,4 +1,10 @@
 # Statut — 2026-12-30
+## v0.15.0 — La mallette de photocollage
+- Sélecteur + Images : 36 photographies CC0 vérifiées via Commons, 6 familles, WebP locaux (1,81 Mo), 12 contours SVG originaux, import multiple et photo appareil. Aucun placement automatique.
+- Palette escamotable : sources, fragments, formes. Toucher pour découper, glisser pour coller, appui long pour retirer ; réserves indépendantes IndexedDB.
+- Découpe par forme déplacée, dimensionnée et tournée ; les fragments partagent l'original à travers des masques non destructifs. Style global des matières distinct du rendu de scène, cache par source et aperçus différés. Document v5 rétrocompatible v2–v4.
+- Rendu et film partagent la texture stylisée ; libération explicite des textures de cache et des masques à la sortie. Service worker du build pour interface et matériaux hors ligne (IA SAM facultative non précachée).
+- 148 tests Node réussis et build Vite réussi. Kernel 900 × 600 : environ 105–221 ms sur la machine de test. Vérifications tactiles, GPU et encodage vidéo long sur appareil réel à terminer ; déplacement indépendant de la texture après découpe non ajouté.
 ## v0.14.1 — Interface respirante
 - Commandes flottantes compactes, transparence légère, scène dégagée et calques repliés par défaut ; réglages de cadrage et pièces dans Projet.
 - Actions contextuelles indépendantes des menus ; pendant un geste réel, l'interface s'efface et revient au relâchement. Validation, erreurs et opérations en cours restent accessibles.

@@ -2,6 +2,11 @@ import {deserializeDocument, validateDocument} from '../core/index.js';
 import {donorCanvasOf} from '../renderer/assets.js';
 
 const IMAGE_TYPE = 'image/png';
+async function masterBlob(asset){
+  if(asset.masterBlob)return asset.masterBlob;
+  const source=asset.matter?.catalogId&&asset.original?.type==='image/webp'?asset.original:await canvasToBlob(asset.source);
+  asset.masterBlob=source;return source;
+}
 
 export function canvasToBlob(canvas, type = IMAGE_TYPE, quality) {
   return new Promise((resolve, reject) => {
@@ -47,7 +52,7 @@ export async function encodeMedia(document, assets, write) {
   for (const record of stored.assets) {
     const asset = assets.get(record.id);
     if (!asset) throw new Error('Média manquant : ' + record.name);
-    record.mediaId = await write(await canvasToBlob(asset.source), 'source');
+    record.mediaId = await write(await masterBlob(asset), 'source');
     const donorCanvas = donorCanvasOf(asset);
     if (donorCanvas) record.donorId = await write(await canvasToBlob(donorCanvas), 'donor');
     else delete record.donorId;
@@ -62,7 +67,7 @@ export async function decodeMedia(document, read, assets) {
     const source = record.mediaId ? await read(record.mediaId) : null;
     if (!source) throw new Error('Média introuvable : ' + record.name);
     const donor = record.donorId ? await read(record.donorId) : null;
-    assets.restore(record, await blobToCanvas(source), donor ? await blobToCanvas(donor) : null);
+    const asset=assets.restore(record, await blobToCanvas(source), donor ? await blobToCanvas(donor) : null);asset.masterBlob=source;
   }
   return document;
 }
@@ -83,7 +88,7 @@ export async function exportDocumentFile(document, assets, audio) {
   for (const record of portable.assets) {
     const asset = assets.get(record.id);
     if (!asset) throw new Error('Média manquant : ' + record.name);
-    record.media = await blobToDataURL(await canvasToBlob(asset.source));
+    record.media = await blobToDataURL(await masterBlob(asset));
     const donorCanvas = donorCanvasOf(asset);
     if (donorCanvas) record.donor = await blobToDataURL(await canvasToBlob(donorCanvas));
     delete record.mediaId;
@@ -96,9 +101,9 @@ export async function exportDocumentFile(document, assets, audio) {
 export async function restoreDocument(document, assets) {
   for (const record of document.assets) {
     if (!record.media) throw new Error('Média embarqué absent : ' + record.name);
-    const canvas = await blobToCanvas(dataURLToBlob(record.media));
+    const source=dataURLToBlob(record.media),canvas = await blobToCanvas(source);
     const donor = record.donor ? await blobToCanvas(dataURLToBlob(record.donor)) : null;
-    assets.restore(record, canvas, donor);
+    const asset=assets.restore(record, canvas, donor);asset.masterBlob=source;
   }
   return document;
 }

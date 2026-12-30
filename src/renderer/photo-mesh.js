@@ -204,11 +204,12 @@ export function photoSoftness(item,amount,grade=null){
     u.uHalo=wearsHalo(item.asset)&&donorCanvasOf(item.asset)?(grade.halo??1):0;
   }
 }
-const maskTextures=new WeakMap();
-function maskTexture(mask){
-  const version=mask.version??0,known=maskTextures.get(mask);
-  if(known&&known.version===version)return known.texture;
-  if(known)known.texture.destroy(true);
+function maskTexture(item,slot,mask){
+  const cache=item.maskSlots??=(new Map()),known=cache.get(slot);
+  const version=mask?.version??0;
+  if(known&&known.mask===mask&&known.version===version)return known.texture;
+  if(known){known.texture.destroy(true);cache.delete(slot);}
+  if(!mask)return null;
   let texture;
   const canvas=document.createElement('canvas');canvas.width=mask.w;canvas.height=mask.h;
   const bytes=maskBytes(mask),image=new ImageData(mask.w,mask.h);
@@ -216,7 +217,7 @@ function maskTexture(mask){
     image.data[i*4]=bytes[i];image.data[i*4+1]=bytes[i];image.data[i*4+2]=bytes[i];image.data[i*4+3]=255;
   }
   canvas.getContext('2d').putImageData(image,0,0);
-  texture=Texture.from(canvas);maskTextures.set(mask,{version,texture});return texture;
+  texture=Texture.from(canvas);cache.set(slot,{mask,version,texture});return texture;
 }
 // Masks live in the actor's own pixel space, so any depth of LiveCut can be
 // sampled from the same photograph without duplicating its pixels.
@@ -228,12 +229,12 @@ function holesFor(actor){
   const mask=unionMasks(a,b);combinedHoles.set(actor,{a,b,av:a.version??0,bv:b.version??0,mask});return mask;
 }
 export function photoMask(item,actor){
-  const visible=actor.mask?maskTexture(actor.mask):null;
+  const visible=maskTexture(item,'visible',actor.mask);
   // Holes and erasures both remove matter, so they add up; the visibility mask
   // must never be handed over as a hole, which would invert the whole actor.
   const holes=holesFor(actor);
   item.shader.resources.uMask=(visible??Texture.WHITE).source;
-  item.shader.resources.uHole=(holes?maskTexture(holes):Texture.WHITE).source;
+  item.shader.resources.uHole=(maskTexture(item,'holes',holes)??Texture.WHITE).source;
   item.uniforms.uMaskOn=visible?1:0;
   item.uniforms.uHoleOn=holes?1:0;
 }
@@ -258,4 +259,5 @@ export function photoFlow(item,actor,phase=0){
 }
 export function destroyPhotoMesh(item){
   item.mesh.destroy();item.geometry.destroy();item.shader.destroy();
+  for(const entry of item.maskSlots?.values()??[])entry.texture.destroy(true);item.maskSlots?.clear();
 }

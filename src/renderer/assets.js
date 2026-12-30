@@ -1,3 +1,5 @@
+import {normalizeMaterialStyle} from '../core/materials.js';
+import {styledCanvas} from './material-style.js';
 import {Texture} from 'pixi.js';
 import {imageFit} from './geometry.js';
 import {buildHealingPixels} from '../mosh/healing.js';
@@ -17,6 +19,29 @@ function attachHitTest(asset){
 
 export class ImageAssets {
   #items=new Map();
+  #style=normalizeMaterialStyle();#preview=false;#styled=new Map();
+  get style(){return {...this.#style};}
+  setStyle(style,preview=false){
+    const next=normalizeMaterialStyle(style);
+    if(next.mode===this.#style.mode&&next.intensity===this.#style.intensity&&preview===this.#preview)return;
+    for(const entry of this.#styled.values())entry.texture?.destroy(true);
+    this.#styled.clear();this.#style=next;this.#preview=preview;
+  }
+  #styleEntry(id,small){
+    const asset=this.get(id);if(!asset)return null;
+    if(asset.matter?.kind==='symbol'||this.#style.mode==='original'||!this.#style.intensity)return null;
+    const key=id+'|'+(small?'thumb':'scene');
+    let entry=this.#styled.get(key);
+    if(!entry){entry={canvas:styledCanvas(asset.source,this.#style,small?160:this.#preview?480:1600)};this.#styled.set(key,entry);}
+    return entry;
+  }
+  styleCanvas(id,small=false){return this.#styleEntry(id,small)?.canvas??this.get(id)?.source;}
+  styleTexture(id){
+    const entry=this.#styleEntry(id,false);
+    return entry?(entry.texture??=Texture.from(entry.canvas)):this.get(id)?.texture;
+  }
+  displayAsset(id,small=true){const a=this.get(id);return a?{...a,source:this.styleCanvas(id,small)}:null;}
+
   get(id){return this.#items.get(id);}
   ids(){return this.#items.keys();}
   async import(file){
@@ -40,6 +65,10 @@ export class ImageAssets {
       this.#items.set(asset.id,attachHitTest(asset));
       return asset;
     }finally{URL.revokeObjectURL(url);}
+  }
+  addCanvas(source,name,matter){
+    const asset={id:crypto.randomUUID(),name,source,texture:Texture.from(source),matter,...imageFit(source.width,source.height)};
+    this.#items.set(asset.id,attachHitTest(asset));return asset;
   }
   addGenerated({rgba,pixelWidth,pixelHeight,width,height,name,original}){
     const source=document.createElement('canvas');
@@ -92,6 +121,7 @@ export class ImageAssets {
     return asset.healing;
   }
   remove(id){
+    for(const key of [id+'|thumb',id+'|scene']){this.#styled.get(key)?.texture?.destroy(true);this.#styled.delete(key);}
     const asset=this.#items.get(id);
     if(asset){asset.feather?.destroy(true);asset.donorTexture?.destroy(true);asset.healing?.texture.destroy(true);asset.healing?.material.texture.destroy(true);asset.material?.texture.destroy(true);asset.texture.destroy(true);this.#items.delete(id);}
   }

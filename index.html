@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f5f2eb">
   <meta name="description" content="DaliLoop, atelier de photocollage surréaliste animé. Découper le réel. Animer l'imaginaire.">
-  <title>DaliLoop•° v0.14.1 — Découper le réel. Animer l'imaginaire.</title>
+  <title>DaliLoop•° v0.15.0 — Découper le réel. Animer l'imaginaire.</title>
   <link rel="stylesheet" href="./src/editor/style.css">
 </head>
 <body>
@@ -34,7 +34,7 @@
 
         </div>
         <div id="gesture-indicator" aria-hidden="true">● REC</div>
-        <div class="empty" id="empty"><strong>Composer un collage</strong><span>Importez une photo ou choisissez une matière.</span><button id="start-import" class="primary">+ Importer une photo</button></div>
+        <div class="empty" id="empty"><strong>Composer un collage</strong><span>Importez une photo ou choisissez une matière.</span><button id="start-import" class="primary">+ Images</button></div>
       </div>
       <div id="bottom-panel" class="bottom-panel">
       <div id="action-strip" class="action-strip">
@@ -51,7 +51,12 @@
       <section id="tool-drawer" class="tool-drawer" aria-label="Outils du niveau" hidden>
       <div class="tool-controls" id="tool-controls">      <div class="workshop-actions tool-sheet" id="cut-actions">
         <button id="cut-whole" hidden>Retour sans découpe</button>
-        <label>Méthode <select id="cut-method"><option value="lasso">Lasso</option><option value="magnetic">Magnétique</option><option value="ai">IA locale · 44 Mo</option></select></label>
+        <label>Méthode <select id="cut-method"><option value="lasso">Lasso</option><option value="shape">Forme</option><option value="magnetic">Magnétique</option><option value="ai">IA locale · 44 Mo</option></select></label>
+        <div id="shape-controls" class="cut-correction" hidden>
+          <label>Forme <select id="shape-choice"></select></label>
+          <label>Taille <input id="shape-size" type="range" min="10" max="140" value="60"></label>
+          <label>Rotation <input id="shape-angle" type="range" min="-180" max="180" value="0"></label>
+        </div>
         <div class="cut-correction" id="correction" hidden>
           <button data-correction="add" aria-pressed="true">+ Pinceau</button>
           <button data-correction="subtract" aria-pressed="false">− Gomme</button>
@@ -112,7 +117,7 @@
         <progress id="film-progress" value="0" max="1" hidden></progress><p id="film-format-note" class="note"></p>
       </section>
       <nav class="drawer-tabs" aria-label="Afficher les menus">
-        <button id="add-photo" class="primary" aria-label="Importer une photo"><span aria-hidden="true">＋</span> Photo</button>
+        <button id="add-photo" class="primary" aria-label="Ajouter des images"><span aria-hidden="true">＋</span> Images</button>
         <button id="reserve-toggle" class="primary" aria-expanded="false"><span aria-hidden="true">▤</span> Réserve</button>
         <button id="save-scene" class="primary" title="Enregistrer la scène" aria-label="Enregistrer la scène" hidden><span aria-hidden="true">✓</span> Sauver</button>
         <button id="tools-toggle" aria-expanded="false" aria-controls="tool-drawer">Outils ▴</button>
@@ -123,9 +128,18 @@
       </div>
     </section>
     <aside id="reserve-tray" hidden>
-      <div class="tray-head"><h2 id="library-title">Mes matières</h2><label class="primary file-action" id="reserve-import" hidden>+ Photo<input id="import" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp"></label><button id="reserve-close" aria-label="Fermer la réserve">✕</button></div>
-      <h3 id="reserve-title">Fragments</h3>
-      <div id="reserve" class="reserve" aria-label="Réserve de matières"></div>
+      <div class="tray-head"><h2 id="library-title">Mes matières</h2><button id="reserve-import" class="primary" aria-label="Ajouter des images">＋</button><button id="reserve-style-toggle" aria-label="Style des matières" aria-expanded="false">◐</button><button id="reserve-close" aria-label="Replier la réserve">⌄</button></div>
+      <nav id="palette-tabs" class="palette-tabs" aria-label="Matières">
+        <button data-palette="sources" aria-pressed="true">Réserve</button><button data-palette="fragments" aria-pressed="false">Fragments</button><button data-palette="forms" aria-pressed="false">Formes</button>
+      </nav>
+      <div id="reserve-style" hidden>
+        <label>Style des matières <select id="material-style"><option value="original">Original</option><option value="photocopy">Photocopie</option><option value="cartoon">Cartoon</option><option value="pop">Pop art</option><option value="watercolor">Aquarelle</option><option value="engraving">Gravure</option></select></label>
+        <label>Intensité <input id="material-intensity" type="range" min="0" max="100" value="100"><span id="material-percent">100 %</span></label>
+      </div>
+      <div id="reserve" class="reserve" aria-label="Miniatures de matières"></div>
+      <div id="reserve-context" hidden><span id="reserve-context-name"></span><button id="reserve-place">Ajouter au collage</button><button id="reserve-remove">Retirer</button><button id="reserve-context-close" aria-label="Fermer">✕</button></div>
+      <p id="reserve-title" class="note">Touchez pour découper, glissez pour coller.</p>
+      <details id="reserve-kits"><summary>Réserves préparées</summary><div class="kit-actions"><input id="kit-name" maxlength="60" placeholder="Nom de la réserve" aria-label="Nom de la réserve"><button id="kit-save">Enregistrer</button></div><div id="kit-list"></div></details>
       <section id="library-section">
         <h3 id="library-heading">Fragments et collages rangés</h3>
         <div class="library-save" hidden>
@@ -179,6 +193,7 @@
       <button id="fit-view" title="Recentrer la scène">⌖ Recentrer</button>
       <label class="file-action">Ouvrir un projet<input id="project-file" type="file" accept=".daliloop,application/json,text/plain"></label>
       <button id="project-new">Nouvelle scène</button>
+      <p class="note" id="offline-status"></p>
       <details id="look-toggle"><summary>Couleurs</summary>      <div class="workshop-actions binder-controls" id="binder-controls" hidden>
         <label>Ambiance <select id="preset" aria-label="Ambiance artistique"></select></label>
       </div>
@@ -193,6 +208,13 @@
     </section>
 
   </main>
+  <dialog id="image-picker" aria-labelledby="picker-title">
+    <div class="sheet-head"><h2 id="picker-title">Ajouter des images</h2><button id="picker-close" aria-label="Fermer">✕</button></div>
+    <nav class="palette-tabs" aria-label="Sources d'images"><button data-picker="photos" aria-pressed="true">Réserve</button><button data-picker="symbols" aria-pressed="false">Symboles</button><button data-picker="import" aria-pressed="false">Importer</button></nav>
+    <div id="picker-import" hidden><label class="file-action">Fichiers locaux<input id="import" type="file" accept="image/*" multiple></label><label class="file-action">Appareil photo<input id="camera-import" type="file" accept="image/*" capture="environment"></label></div>
+    <div id="picker-grid"></div>
+    <footer class="picker-footer"><span id="picker-count">0 sélectionné</span><button id="picker-add" class="primary" disabled>Ajouter à la réserve</button></footer>
+  </dialog>
   <dialog id="sheet" aria-labelledby="sheet-title">
     <div class="sheet-head">
       <h2 id="sheet-title">Exporter</h2>

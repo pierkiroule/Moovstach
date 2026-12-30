@@ -53,7 +53,7 @@ export class FilmStudio {
   async enter(){
     this.active=true;this.lastPose=null;this.previousView=this.renderer.view;this.renderer.resetView();this.shown=null;this.renderer.setAssets(new ImageAssets());
     this.busy=true;this.ui();this.draw();
-    try{this.scenes=(await projectStore.list()).filter(s=>s.kind!=='matter'&&s.clipCount>0);await this.prepare();}
+    try{this.scenes=(await projectStore.list()).filter(s=>s.kind!=='matter'&&s.kind!=='reserve'&&s.clipCount>0);await this.prepare();}
     catch(error){this.message(error.message);}
     finally{this.busy=false;this.seek(Math.min(this.time,filmDuration(this.shots)));this.ui();}
   }
@@ -70,8 +70,9 @@ export class FilmStudio {
     for(const id of new Set(this.shots.map(s=>s.sceneId))){
       if(this.cache.has(id))continue;
       const record=await projectStore.get(id);
-      if(!record||record.kind==='matter')throw new Error('Une scène manque à ce montage. Retirez-la ou restaurez-la.');
+      if(!record||['matter','reserve'].includes(record.kind))throw new Error('Une scène manque à ce montage. Retirez-la ou restaurez-la.');
       const doc=record.document,assets=new ImageAssets(),used=new Set();
+      assets.setStyle(doc.materialStyle);
       visit(doc.project.roots,c=>{if(c.assetId)used.add(c.assetId);});
       try{
         for(const a of doc.assets.filter(a=>used.has(a.id))){
@@ -80,7 +81,7 @@ export class FilmStudio {
           const canvas=await blobToCanvas(source),donor=a.donorId?await mediaStore.get(a.donorId):null;
           assets.restore(a,canvas,donor?await blobToCanvas(donor):a.rest?canvas:null);
         }
-        for(const key of used)if(!assets.get(key))throw new Error('Photo manquante dans '+record.name);
+        for(const key of used){if(!assets.get(key))throw new Error('Photo manquante dans '+record.name);assets.styleCanvas(key);}
         const shapes=new Map(doc.shapes.map(([key,s])=>[key,{...s,keys:s.keys.map(k=>({...k,field:Float32Array.from(k.field)}))}]));
         const frames=doc.dream?.frames??[];
         this.cache.set(id,{doc,assets,shapes,frames,plan:frames.length?planDream(frames):null,grade:gradeOf(doc.look??'neutre')});

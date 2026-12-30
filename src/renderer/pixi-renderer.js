@@ -100,6 +100,8 @@ export class MoovRenderer {
       let item=this.#sprites.get(frame.id);
       if(item&&item.asset!==asset){destroyPhotoMesh(item);this.#sprites.delete(frame.id);item=null;}
       if(!item){item=createPhotoMesh(asset,{clean:true});this.#art.addChild(item.mesh);this.#sprites.set(frame.id,item);}
+      const image=this.#assets.styleTexture?.(asset.id)??asset.texture;
+      if(image&&item.displayTexture!==image){item.shader.resources.uImage=image.source;item.displayTexture=image;}
       photoSoftness(item,0,options.grade??null);
       photoMask(item,frame.clip);
       const atRest=asset.material&&frame.parentId&&motionFromRest(frame,asset.material.rest,asset.width,asset.height).magnitude<.00001;
