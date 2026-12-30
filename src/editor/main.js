@@ -1,4 +1,4 @@
-import {createClip,createProject,createDocument,cloneClip,groupClips,offsetRoots,deserializeDocument,LoopClock,localMatrix,wrap,defaultTransform,maskSize,createMask,maskPolygon,cutActor,cutGroup,paintMask,flushMask,ungroupActor,createFlow,paintFlow,flushFlow} from '../core/index.js';
+import {createClip,createProject,createDocument,cloneClip,groupClips,offsetRoots,deserializeDocument,LoopClock,localMatrix,wrap,defaultTransform,maskSize,createMask,maskPolygon,cutActor,cutGroup,paintMask,flushMask,ungroupActor,createFlow,paintFlow,flushFlow,eraseActor,maskEmpty} from '../core/index.js';
 import {ImageAssets,assetRecord} from '../renderer/assets.js';
 import {encodeMedia,decodeMedia,restoreDocument,exportDocumentFile,dataURLToBlob,blobToCanvas} from '../storage/codec.js';
 import {projectStore,mediaStore} from '../storage/database.js';
@@ -19,13 +19,14 @@ import {DEFAULT_BINDER,BINDER_MODES} from '../mosh/binder.js';
 import {PRESETS,DEFAULT_PRESET,preset,gradeOf} from '../mosh/presets.js';
 import {HEAL_MODES} from '../mosh/healing.js';
 import {EditHistory} from './history.js';
+import {TEXT_FONTS,fontCss,textMask,fitFontSize} from '../mask/text.js';
 
 const $=id=>document.getElementById(id);
 const assets=new ImageAssets(),renderer=new MoovRenderer(assets);
 const project=createProject([],4000),clock=new LoopClock(project.durationMs),effects=new Map(),shapes=new Map();
 const cutProject=createProject([],4000),reserve=[],thumbs=new Map();
 let selected=null,tool='record',workshop='cut',gesture=null,pending=false,cutSource=null,proposal=null,correction='add',model=false,magnet=true,requestId=0;
-let cutter,sam,maskCanvas,maskPreview,importing=false,cadence=8,lastRenderedPhase=NaN,intensityBefore=null;
+let cutter,sam,maskCanvas,maskPreview,importing=false,cadence=8,lastRenderedPhase=NaN,intensityBefore=null,typo=null;
 const history=new EditHistory();
 let binder={...DEFAULT_BINDER},binderBefore=null;
 const audio=new AudioEngine();
@@ -59,6 +60,7 @@ function restore(s){
   shapes.clear();for(const [id,v] of s.shapes)shapes.set(id,v);
   effects.clear();for(const [id,v] of s.effects)effects.set(id,v);
   ({selected,cutSource,proposal,correction,workshop,tool,model,magnet,cadence}=s);look=s.look??DEFAULT_PRESET;
+  typo=null;
   const a=source();cutProject.roots.splice(0,cutProject.roots.length);
   if(a){const scale=sceneFit(a.width,a.height);cutProject.roots.push(instantiate(a,'cut-'+a.id,{x:SCENE.width/2,y:SCENE.height/2,scaleX:scale,scaleY:scale}));}
   const now=performance.now();clock.pause(now);project.durationMs=s.duration;clock.setDuration(s.duration,now);clock.seek(s.phase,now);if(s.playing&&workshop==='animate')clock.play(now);
@@ -72,6 +74,22 @@ function drawMask(){
     maskCanvas.width=Math.round(w*dpr);maskCanvas.height=Math.round(h*dpr);maskCanvas.style.width=w+'px';maskCanvas.style.height=h+'px';
   }
   const ctx=maskCanvas.getContext('2d');ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,maskCanvas.width,maskCanvas.height);
+  if(typo&&workshop!=='cut'){
+    const frame=typoFrame(),asset=frame&&assets.get(frame.clip.assetId);
+    if(frame&&asset){
+      const v=renderer.view,k=v.scale*dpr;
+      ctx.setTransform(k,0,0,k,v.x*dpr,v.y*dpr);
+      ctx.translate(typo.x,typo.y);ctx.rotate(typo.angle);
+      const lines=typo.text.split('\n');
+      const size=fitFontSize({text:typo.text,font:typo.font,size:typo.size*asset.height,width:asset.width,height:asset.height})*Math.hypot(frame.world[0],frame.world[1]);
+      ctx.font=fontCss(typo.font,size);ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillStyle='rgba(201,120,80,.32)';ctx.strokeStyle='rgba(120,60,40,.85)';ctx.lineWidth=Math.max(1,.8/k);
+      for(const [i,line] of lines.entries()){
+        const dy=(i-(lines.length-1)/2)*size*1.2;
+        ctx.fillText(line,0,dy);ctx.strokeText(line,0,dy);
+      }
+    }
+  }
   const a=source(),f=renderer.frames[0];if(workshop!=='cut'||!proposal||!a||!f)return;
   maskPreview.width=proposal.width;maskPreview.height=proposal.height;
   const pc=maskPreview.getContext('2d'),im=pc.createImageData(proposal.width,proposal.height);
@@ -88,7 +106,7 @@ const render=(now=performance.now())=>{
   musicPulse=reaction?.pulse??1;
   const settings=workshop!=='cut'?{...binder,intensity:Math.min(1,binder.intensity*(reaction?.binder??1))}:null;
   renderer.render(activeProject(),phase,workshop==='cut'?null:(gesture||workshop==='compose'||!selectedFrame()?.clip.tracks.length?selected:null),effects,lasso,shapes,{binder:settings,origin:gesture?.kind==='record'||gesture?.kind==='compose'?gesture.before:null,pulse:musicPulse,grade:gradeOf(look)});
-  if(workshop==='cut')drawMask();
+  drawMask();
 };
 function gradePixels(canvas,grade){
   const context=canvas.getContext('2d',{willReadFrequently:true});
@@ -177,6 +195,7 @@ function refresh(){
   $('reset-loop').disabled=!item?.clip.tracks.length;
   $('fx').hidden=!item;$('intensity').value=Math.round(effect().intensity*100);$('style').value=effect().mode;
   $('heal-controls').hidden=workshop==='cut'||assets.get(item?.clip.assetId)?.matter?.kind!=='negative';
+  $('typo-controls').hidden=workshop==='cut'||tool!=='typo';
   $('heal').value=effect().heal??'off';
   $('binder-controls').hidden=workshop==='cut';$('binder').value=binder.mode;
   $('preset').value=look;
@@ -187,10 +206,18 @@ function refresh(){
       ?'Gommez la matière : le masque reste modifiable, la photographie est intacte.'
       :workshop==='animate'&&tool==='flow'
         ?'Tracez un courant : la matière respire dans la boucle, les pixels ne changent pas.'
-        :hints[workshop];
+        :workshop==='animate'&&tool==='typo'
+          ?'Déplacez le mot sur la matière, réglez taille et angle, puis prélevez, évidez ou séparez.'
+          :hints[workshop];
   for(const b of document.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b.dataset.tool===tool));
 }
-function setTool(next){if(!gesture&&workshop==='animate'){tool=next;message('');refresh();}}
+function setTool(next){
+  if(gesture||workshop!=='animate')return;
+  tool=next;message('');
+  typo=next==='typo'?null:null;
+  if(next==='typo')openTypo();
+  refresh();render();
+}
 function reorder(delta){
   if(gesture)return;
   const item=selection();if(!item)return;
@@ -304,6 +331,64 @@ function beginFlow(frame,point,id,before){
   actor.flow=flow;
   const g={kind:'flow',id,frame,actor,asset,flow,before,last:null};
   paintFlowAt(g,point);return g;
+}
+// TypoCut: the word becomes an alpha mask in the actor's own space, exactly
+// like a lasso. Position, size and angle are plain matrix parameters.
+function typoFrame(){
+  if(!typo)return null;
+  return renderer.frames.find(f=>f.id===typo.actorId)??null;
+}
+function openTypo(){
+  const frame=containerFrame()??selectedFrame();
+  if(!frame||!frame.clip.assetId){message('Sélectionnez une matière photographique.');typo=null;return;}
+  const centre=frame.map({x:0,y:0});
+  typo={actorId:frame.clip.id,x:centre.x,y:centre.y,
+    size:(Number($('typo-size').value)||30)/100,angle:(Number($('typo-angle').value)||0)*Math.PI/180,
+    text:$('typo-text').value||'',font:$('typo-font').value||'serif'};
+  selected=frame.clip.id;
+}
+function typoMaskFor(actor,frame,{perGrapheme=false}={}){
+  const asset=assets.get(actor.assetId);
+  const {w,h}=actor.mask??maskSize(asset.width,asset.height);
+  const local=frame.unmap({x:typo.x,y:typo.y});
+  if(!local)throw new Error('Le découpoir est hors de la matière.');
+  const worldAngle=Math.atan2(frame.world[1],frame.world[0]);
+  const sx=w/asset.width;
+  return textMask({text:typo.text,font:typo.font,fontSize:Math.max(2,typo.size*asset.height*sx),
+    transform:{x:(local.x/asset.width+.5)*w,y:(local.y/asset.height+.5)*h,rotation:typo.angle-worldAngle,scale:1},
+    width:w,height:h,perGrapheme});
+}
+function applyTypo(kind){
+  if(pending||gesture||!typo)return;
+  const frame=typoFrame(),actor=frame?.clip;
+  if(!frame||!actor?.assetId){message('Sélectionnez une matière photographique.');return;}
+  const before=snapshot();
+  try{
+    if(kind==='hole'){
+      eraseActor(actor,typoMaskFor(actor,frame).mask);
+      message('Lettres évidées · la photographie reste intacte.');
+    }else if(kind==='split'){
+      const {pieces}=typoMaskFor(actor,frame,{perGrapheme:true});
+      const solid=pieces.filter(piece=>!maskEmpty(piece.mask));
+      if(!solid.length)throw new Error('Aucune lettre visible dans ce découpoir.');
+      const made=solid.map(piece=>{
+        const child=cutActor(actor,{id:crypto.randomUUID(),name:actor.name+' · '+piece.text,mask:piece.mask,mode:'duplicate'});
+        child.transform=defaultTransform();
+        actor.children.push(child);
+        return child;
+      });
+      effects.set(made.at(-1).id,{mode:3,intensity:.65});
+      selected=made.at(-1).id;
+      message('Lettres séparées · '+made.length+' acteurs indépendants.');
+    }else{
+      const child=cutActor(actor,{id:crypto.randomUUID(),name:actor.name+' · texte',mask:typoMaskFor(actor,frame).mask});
+      child.transform=defaultTransform();
+      actor.children.push(child);effects.set(child.id,{mode:3,intensity:.65});
+      selected=child.id;
+      message('Mot prélevé · masque typographique, même photographie.');
+    }
+    edited(before);refresh();render();
+  }catch(error){message(error.message);refresh();render();}
 }
 function brushRadius(asset,mask){
   const size=Number($('erase-size').value)||12;
@@ -667,6 +752,11 @@ async function start(){
     }
     if(!withinScene(point))return;
     const picked=renderer.pick(point);
+    if(workshop!=='cut'&&tool==='typo'&&typo){
+      selected=typo.actorId;typo.x=point.x;typo.y=point.y;
+      gesture={kind:'typo',id:e.pointerId};
+      canvas.setPointerCapture(e.pointerId);render();return;
+    }
     if(workshop!=='cut'&&tool==='flow'){
       const frame=containerFrame(picked)??picked??selectedFrame();
       if(!frame||!frame.clip.assetId){message('Le flux agit sur une matière photographique.');return;}
@@ -725,6 +815,8 @@ async function start(){
       if(g.id===e.pointerId){maskDab(g,point);render();}
     }else if(g.kind==='flow'){
       if(g.id===e.pointerId){paintFlowAt(g,point);render();}
+    }else if(g.kind==='typo'){
+      if(g.id===e.pointerId&&typo){typo.x=point.x;typo.y=point.y;render();}
     }else if(g.kind!=='lasso'&&g.pointers.has(e.pointerId)){
       g.pointers.set(e.pointerId,point);updateRecord(g);
     }
@@ -735,6 +827,7 @@ async function start(){
       maskDab(g,renderer.scenePoint(e));flushMask(g.mask);edited(g.before);gesture=null;
       refresh();render();message('Gomme appliquée · la photographie reste intacte.');return;
     }
+    if(g.kind==='typo'&&g.id===e.pointerId){gesture=null;refresh();render();return;}
     if(g.kind==='flow'&&g.id===e.pointerId){
       paintFlowAt(g,renderer.scenePoint(e));flushFlow(g.flow);edited(g.before);gesture=null;
       refresh();render();message('Flux insufflé · la matière respire dans la boucle.');return;
@@ -787,6 +880,17 @@ async function start(){
     const value=Number(e.target.value);if(gesture||!CADENCES.includes(value)){e.target.value=String(cadence);return;}
     const before=snapshot();cadence=value;edited(before);refresh();render();
   };
+  $('typo-font').replaceChildren(...TEXT_FONTS.map(font=>{const option=document.createElement('option');option.value=font.id;option.textContent=font.label;return option;}));
+  const syncTypo=()=>{
+    if(!typo)return;
+    typo.text=$('typo-text').value;typo.font=$('typo-font').value;
+    typo.size=(Number($('typo-size').value)||30)/100;typo.angle=(Number($('typo-angle').value)||0)*Math.PI/180;
+    render();
+  };
+  for(const id of ['typo-text','typo-font','typo-size','typo-angle'])$(id).addEventListener('input',syncTypo);
+  $('typo-cut').onclick=()=>applyTypo('cut');
+  $('typo-hole').onclick=()=>applyTypo('hole');
+  $('typo-split').onclick=()=>applyTypo('split');
   $('preset').replaceChildren(...Object.entries(PRESETS).map(([key,value])=>{const option=document.createElement('option');option.value=key;option.textContent=value.label;return option;}));
   $('preset').onchange=e=>{
     if(pending||gesture||!PRESETS[e.target.value]){refresh();return;}

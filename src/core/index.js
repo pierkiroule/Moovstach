@@ -8,3 +8,4 @@ export * from './library.js';
 export * from './actor.js';
 export * from './base64.js';
 export * from './flow.js';
+export * from './typography.js';

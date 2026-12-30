@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f2eb">
   <meta name="description" content="DaliLoop, atelier de photocollage surréaliste animé. Découper le réel. Animer l'imaginaire.">
-  <title>DaliLoop•° v0.10.2 — Découper le réel. Animer l'imaginaire.</title>
+  <title>DaliLoop•° v0.10.3 — Découper le réel. Animer l'imaginaire.</title>
   <link rel="stylesheet" href="./src/editor/style.css">
 </head>
 <body>
   <header>
-    <a class="brand" href="./">DaliLoop<span>•°</span><small class="version">0.10.2</small></a>
+    <a class="brand" href="./">DaliLoop<span>•°</span><small class="version">0.10.3</small></a>
     <div class="top-actions">
       <label class="primary file-action">+ Importer<input id="import" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" multiple></label>
       <button id="sound-open" aria-haspopup="dialog">Son</button>
@@ -46,8 +46,16 @@
         <button data-tool="subclip" aria-pressed="false">Prélever</button>
         <button data-tool="erase" aria-pressed="false">Gomme</button>
         <button data-tool="flow" aria-pressed="false">Insuffler</button>
-        <label class="brush">Taille <input id="erase-size" type="range" min="2" max="40" value="12" aria-label="Taille du pinceau"></label>
+        <button data-tool="typo" aria-pressed="false">Texte</button>
+        <label class="brush">Pinceau <input id="erase-size" type="range" min="2" max="40" value="12" aria-label="Taille du pinceau"></label>
         <label class="cadence">Cadence <select id="cadence" aria-label="Cadence stop-motion"><option value="4">4 i/s</option><option value="8" selected>8 i/s</option><option value="12">12 i/s</option><option value="30">30 i/s</option></select></label>
+      </div>
+      <div class="workshop-actions" id="typo-controls" hidden>
+        <label>Mot <input id="typo-text" type="text" value="RÊVE" maxlength="48" aria-label="Texte du découpoir"></label>
+        <label>Police <select id="typo-font" aria-label="Police"></select></label>
+        <label>Taille <input id="typo-size" type="range" min="8" max="70" value="30" aria-label="Taille du mot"></label>
+        <label>Angle <input id="typo-angle" type="range" min="-45" max="45" value="0" aria-label="Rotation du mot"></label>
+        <button id="typo-cut">Prélever</button><button id="typo-hole">Évider</button><button id="typo-split">Séparer</button>
       </div>
       <div class="workshop-actions" id="heal-controls" hidden><label>Cicatrisation <select id="heal"><option value="off">Sans</option><option value="natural">Naturelle</option><option value="dream">Onirique</option><option value="dynamic">Dynamique</option></select></label></div>
       <div class="workshop-actions binder-controls" id="binder-controls" hidden>

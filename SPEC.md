@@ -42,9 +42,14 @@ groupe récursif, animé dans une boucle globale. Aucun serveur requis.
   encodé en base64, versionné. Le shader décale les UV de
   `champ × amplitude × sin(2π·phase)` : déplacement périodique, local, sans
   particules ni solveur. L'offset est exactement nul en phase 0 et 1.
-- Limites assumées : TypoCut, ShapeCut et les FX universels ne sont pas encore
-  implémentés ; l'ancien découpage photo (paire positive/négative) coexiste
-  encore avec LiveCut.
+- **Découpoir typographique** : le mot est rastérisé une fois en masque alpha
+  (Canvas 2D, `fillText`), puis traité comme n'importe quelle découpe. Le
+  découpoir se déplace, tourne et se redimensionne par matrice, sans
+  rastérisation. Trois issues : prélever, évider, séparer par graphème.
+  `fitFontSize` rapetisse le mot plutôt que de le tronquer.
+- Limites assumées : ShapeCut, SymbolCut et les FX universels ne sont pas
+  encore implémentés ; l'ancien découpage photo (paire positive/négative)
+  coexiste encore avec LiveCut.
 
 ## Couche 1 (MoovCore)
 
