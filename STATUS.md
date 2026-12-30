@@ -1,4 +1,8 @@
 # Statut — 2026-12-30
+## v0.11.1 — Geste fractal
+- Prélèvement d'une composition photographique avec ses descendants ; rejet des contours vides, pose figée pendant le lasso, retour à la manipulation directe.
+- Sélection bornée au niveau actif, annuler/rétablir conserve le contexte ; ouverture d'une matière enregistrée sans écraser sa fiche.
+- 125 tests Node et build Vite réussis. Test Chromium non exécuté : binaire local absent. Validation tactile et esthétique sur appareil réel à faire. Aucun changement de format ni de shader.
 ## v0.11.0 — Table fractale
 - Un seul écran, réserve escamotable, menu de matière au toucher prolongé ou via bouton, projection sans outils. Les modes historiques restent internes.
 - Ranger une branche conserve les ancêtres invisibles, les transformations, masques et champs de déformation ; insertion avec identifiants renouvelés. Bibliothèque IndexedDB existante, document v4 préservé.

@@ -62,9 +62,11 @@ export class MoovRenderer {
     const rect=this.canvas.getBoundingClientRect();
     return screenToScene({x:event.clientX-rect.left,y:event.clientY-rect.top},this.#view);
   }
-  pick(point){
+  pick(point,allowedIds=null){
     for(let i=this.#frames.length-1;i>=0;i--){
-      const frame=this.#frames[i],asset=this.#assets.get(frame.clip.assetId),local=frame.unmap(point);
+      const frame=this.#frames[i];
+      if(allowedIds&&!allowedIds.has(frame.id))continue;
+      const asset=this.#assets.get(frame.clip.assetId),local=frame.unmap(point);
       if(asset&&local&&Math.abs(local.x)<=asset.width/2&&Math.abs(local.y)<=asset.height/2&&asset.hitTest(local)){
         const mask=effectiveMask(frame.clip);
         if(mask&&maskAt(mask,local.x/asset.width+.5,local.y/asset.height+.5)<8)continue;

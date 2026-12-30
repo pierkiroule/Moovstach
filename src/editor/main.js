@@ -1,4 +1,4 @@
-import {createClip,createProject,captureBranch,evaluateScene,createDocument,cloneClip,groupClips,offsetRoots,deserializeDocument,LoopClock,localMatrix,wrap,defaultTransform,maskSize,createMask,maskPolygon,cutActor,cutGroup,paintMask,flushMask,ungroupActor,createFlow,paintFlow,flushFlow,eraseActor,maskEmpty,planDream,cameraAt,createDreamFrame,moveDreamFrame,styleMixAt,STYLES} from '../core/index.js';
+import {createClip,createProject,captureBranch,evaluateScene,createDocument,cloneClip,groupClips,offsetRoots,deserializeDocument,LoopClock,localMatrix,wrap,defaultTransform,maskSize,createMask,maskPolygon,composeMasks,effectiveMask,cutActor,cutGroup,paintMask,flushMask,ungroupActor,createFlow,paintFlow,flushFlow,eraseActor,maskEmpty,planDream,cameraAt,createDreamFrame,moveDreamFrame,styleMixAt,STYLES} from '../core/index.js';
 import {ImageAssets,assetRecord} from '../renderer/assets.js';
 import {encodeMedia,decodeMedia,restoreDocument,exportDocumentFile,dataURLToBlob,blobToCanvas} from '../storage/codec.js';
 import {projectStore,mediaStore} from '../storage/database.js';
@@ -19,6 +19,7 @@ import {DEFAULT_BINDER,BINDER_MODES} from '../mosh/binder.js';
 import {PRESETS,DEFAULT_PRESET,preset,gradeOf} from '../mosh/presets.js';
 import {HEAL_MODES} from '../mosh/healing.js';
 import {EditHistory} from './history.js';
+import {scopeFrame,scopeIds} from './scope.js';
 import {TEXT_FONTS,fontCss,textMask,fitFontSize} from '../mask/text.js';
 
 const $=id=>document.getElementById(id);
@@ -47,12 +48,11 @@ const selection=()=>walk().find(x=>x.clip.id===selected);
 const selectedFrame=()=>renderer.frames.find(f=>f.id===selected);
 const level=()=>focusId?walk().find(x=>x.clip.id===focusId)?.clip:null;
 const levelRoots=()=>level()?.children??project.roots;
-function scopePick(frame){
-  while(frame&&frame.parentId!==focusId){
-    if(!frame.parentId)return null;
-    frame=renderer.frames.find(f=>f.id===frame.parentId);
-  }
-  return frame;
+const scopePick=frame=>scopeFrame(renderer.frames,frame,focusId);
+const pickMatter=point=>scopePick(renderer.pick(point,scopeIds(renderer.frames,focusId)));
+function syncFocus(){
+  if(focusId&&!level())focusId=null;
+  if(selected&&!levelRoots().some(clip=>clip.id===selected))selected=null;
 }
 function closePanels(){
   for(const [panel,button] of [['reserve-tray','reserve-toggle'],['matter-menu','matter-toggle'],['project-menu','project-toggle']]){
@@ -67,10 +67,12 @@ function openMatter(){
   closePanels();$('matter-menu').hidden=false;$('matter-toggle').setAttribute('aria-expanded','true');refresh();
 }
 function enterMatter(){
+  if(gesture||pending)return;lastTap=null;
   const item=selection();if(!item?.clip.children.length)return;
   focusId=item.clip.id;let carrier=item.clip;while(carrier.children.length===1&&carrier.children[0].mask&&maskEmpty(carrier.children[0].mask)&&carrier.children[0].children.length){carrier=carrier.children[0];focusId=carrier.id;}selected=null;closePanels();setWorkshop('compose');refresh();render();
 }
 function leaveMatter(){
+  if(gesture||pending)return;lastTap=null;
   const frame=renderer.frames.find(f=>f.id===focusId);
   selected=focusId;focusId=frame?.parentId??null;closePanels();refresh();render();
 }
@@ -82,7 +84,7 @@ function centerForLevel(){
 const effect=()=>effects.get(selected)??{mode:3,intensity:.65,heal:'off'};
 const viewPhase=(now=performance.now())=>stopMotionPhase(clock.phase(now),project.durationMs,cadence);
 function snapshot(){
-  return structuredClone({roots:project.roots,reserve,shapes,effects,selected,cutSource,proposal,correction,workshop,tool,model,magnet,cadence,binder,look,dream,duration:project.durationMs,phase:clock.phase(performance.now()),playing:clock.playing});
+  return structuredClone({roots:project.roots,reserve,shapes,effects,selected,focusId,cutSource,proposal,correction,workshop,tool,model,magnet,cadence,binder,look,dream,duration:project.durationMs,phase:clock.phase(performance.now()),playing:clock.playing});
 }
 function pruneAssets(){
   const retained=new Set(),retain=id=>{
@@ -96,7 +98,7 @@ function pruneAssets(){
 }
 function edited(before){if(before){history.commit(before);pruneAssets();}}
 function restore(s){
-  if(!s)return;focusId=null;closePanels();
+  if(!s)return;focusId=s.focusId??null;closePanels();
   project.roots.splice(0,project.roots.length,...s.roots);reserve.splice(0,reserve.length,...s.reserve);
   shapes.clear();for(const [id,v] of s.shapes)shapes.set(id,v);
   effects.clear();for(const [id,v] of s.effects)effects.set(id,v);
@@ -104,7 +106,7 @@ function restore(s){
   typo=null;dream=s.dream?structuredClone(s.dream):{frames:[],selectedId:null,voyage:false,tool:'draw'};invalidateDream();
   const a=source();cutProject.roots.splice(0,cutProject.roots.length);
   if(a){const scale=sceneFit(a.width,a.height);cutProject.roots.push(instantiate(a,'cut-'+a.id,{x:SCENE.width/2,y:SCENE.height/2,scaleX:scale,scaleY:scale}));}
-  const now=performance.now();clock.pause(now);project.durationMs=s.duration;clock.setDuration(s.duration,now);clock.seek(s.phase,now);if(s.playing&&workshop==='animate')clock.play(now);
+  const now=performance.now();clock.pause(now);project.durationMs=s.duration;clock.setDuration(s.duration,now);clock.seek(s.phase,now);if(s.playing&&workshop!=='cut')clock.play(now);
   $('play').textContent=clock.playing?'Pause':'Lire';$('play').ariaLabel=clock.playing?'Mettre en pause':'Lire';
   binder=s.binder??{...DEFAULT_BINDER};binderBefore=null;intensityBefore=null;refresh();render();if(workshop!=='cut')drawMask();pruneAssets();
 }
@@ -163,7 +165,7 @@ const render=(now=performance.now())=>{
   const lasso=gesture?.kind==='lasso'&&!gesture.correcting?gesture.points:[];
   const phase=workshop==='cut'?0:viewPhase(now);lastRenderedPhase=phase;
   const reaction=audioState&&audioState.reactivity>0?reactivityGain(audio.sample(),audioState.reactivity):null;
-  musicPulse=reaction?.pulse??1;
+  musicPulse=gesture?.frames?gesture.pulse:(reaction?.pulse??1);
   const dreamPhase=lensOn()||exporting?clock.phase(performance.now()):phase;
   const camera=dreamCamera(dreamPhase);
   const focusIds=focusId&&!preview&&!exporting&&workshop!=='cut'&&level()?new Set(walk([level()]).map(({clip})=>clip.id)):null;
@@ -302,18 +304,19 @@ function refresh(){
     b.onclick=()=>{if(pending||gesture)return;if(workshop==='cut'){showSource(asset);closePanels();}else addToScene(asset);};b.oncontextmenu=e=>{e.preventDefault();if(pending||gesture)return;setWorkshop('cut');showSource(asset);closePanels();};$('reserve').append(b);
   }
   $('clips').replaceChildren();
-  for(const {clip,depth} of walk().reverse()){
+  syncFocus();
+  for(const clip of [...levelRoots()].reverse()){
     const b=document.createElement('button');
-    b.textContent=(clip.tracks.length?'↻ ':'')+clip.name;b.title=clip.name;
-    b.style.paddingLeft=(12+depth*14)+'px';b.setAttribute('aria-pressed',String(clip.id===selected));
-    b.onclick=()=>{if(gesture)return;selected=clip.id;refresh();render();};
+    b.textContent=(walk([clip]).some(({clip:c})=>c.tracks.length||c.flow||shapes.get(c.id)?.keys?.length)?'↻ ':'')+clip.name+(clip.children.length?' · '+clip.children.length:'');b.title=clip.name;
+    b.setAttribute('aria-pressed',String(clip.id===selected));
+    b.onclick=()=>{if(gesture)return;selected=clip.id;closePanels();refresh();render();};
     $('clips').append(b);
   }
-  if(focusId&&!level())focusId=null;
   const item=selection(),i=item?.clips.indexOf(item.clip)??-1;
   $('matter-toggle').disabled=!item||workshop==='cut'||pending;
   $('matter-name').textContent=item?.clip.name??'Matière';
   $('matter-enter').disabled=!item?.clip.children.length;
+  $('play').disabled=gesture?.kind==='lasso';
   for(const id of ['matter-cut','matter-move','matter-animate','matter-stash','matter-copy','matter-erase','matter-flow','matter-text'])$(id).disabled=!item||pending;
   for(const id of ['matter-erase','matter-flow','matter-text'])$(id).disabled=!item?.clip.assetId||pending;
   $('level-back').hidden=!focusId||workshop==='cut';$('level-name').textContent=workshop==='cut'?'':level()?.name??'';
@@ -322,11 +325,11 @@ function refresh(){
   $('navigate-toggle').setAttribute('aria-pressed',String(navigating));
   $('frames-toggle').setAttribute('aria-pressed',String(lensOn()));
   $('done-tool').hidden=workshop==='compose'&&!navigating;
-  $('active-tool').textContent=navigating?'Glissez ou pincez pour naviguer':workshop==='cut'?'Entourez une zone':workshop==='compose'?(item?'Appui long : outils':'Touchez une matière'):{record:'Animez avec le doigt',subclip:'Entourez la matière',erase:'Gommez',flow:'Tracez un courant',typo:'Placez le mot',frames:'Cadrez votre rêve'}[tool]??'';
+  $('active-tool').textContent=navigating?'Glissez ou pincez pour naviguer':workshop==='cut'?'Entourez une zone':workshop==='compose'?(item?item.clip.name+(item.clip.children.length?' · '+item.clip.children.length+' matières':''):'Touchez une matière'):{record:'Animez avec le doigt',subclip:'Entourez la matière',erase:'Gommez',flow:'Tracez un courant',typo:'Placez le mot',frames:'Cadrez votre rêve'}[tool]??'';
   if(!item||workshop==='cut'){$('matter-menu').hidden=true;$('matter-toggle').setAttribute('aria-expanded','false');}
   $('up').disabled=i<0||i===item.clips.length-1;
   $('down').disabled=i<=0;$('remove').disabled=!item;$('duplicate').disabled=!item;
-  $('group').disabled=!item||item.clips.length<2;$('ungroup').disabled=!item||!item.clip.children.length;
+  $('group').disabled=!item||item.clips.length<2;$('ungroup').disabled=!item||!!item.clip.assetId||!item.clip.children.length;
   $('clear-flow').disabled=!item?.clip.flow;
   $('reset-loop').disabled=!item?.clip.tracks.length;
   $('fx').hidden=!item;$('intensity').value=Math.round(effect().intensity*100);$('style').value=effect().mode;
@@ -379,7 +382,7 @@ function removeSelected(){
   const before=snapshot(),removed=walk([item.clip]);
   item.clips.splice(item.clips.indexOf(item.clip),1);
   for(const {clip} of removed){effects.delete(clip.id);shapes.delete(clip.id);}
-  const kept=walk();selected=kept.at(-1)?.clip.id??null;
+  selected=item.clips.at(-1)?.id??null;
   edited(before);refresh();render();
 }
 async function importFiles(files){
@@ -431,13 +434,14 @@ async function validateCut(){
 function liveCutActor(g){
   const actor=g.frame.clip,asset=assets.get(actor.assetId);
   if(!asset)throw new Error('Choisissez une matière photographique.');
-  if(!g.local.length)return;
-  const {w,h}=maskSize(asset.width,asset.height);
-  if(actor.mask&&(actor.mask.w!==w||actor.mask.h!==h))throw new Error('Masque incompatible avec cette matière.');
+  if(g.local.length<3)throw new Error('Entourez une zone pour la prélever.');
+  const {w,h}=actor.mask??maskSize(asset.width,asset.height);
   const mask=maskPolygon(w,h,g.local.map(p=>({x:p.x/asset.width,y:p.y/asset.height})));
+  const visible=effectiveMask(actor);
+  if(maskEmpty(visible?composeMasks(visible,mask):mask))throw new Error('Aucune matière dans ce contour.');
   const child=cutActor(actor,{id:crypto.randomUUID(),name:actor.name+' · prélevé',mask});
   child.transform=defaultTransform();
-  actor.children.push(child);selected=child.id;effects.set(child.id,{mode:3,intensity:.65});
+  actor.children.push(child);focusId=actor.id;selected=child.id;workshop='compose';tool='record';effects.set(child.id,{mode:3,intensity:.65});
   edited(g.before);refresh();render();
   message('Prélèvement vivant · même photographie, masque indépendant.');
 }
@@ -447,20 +451,30 @@ function liveCutActor(g){
 // what to move, cut or animate.
 function containerFrame(picked){
   const chosen=selection()?.clip;
-  if(!chosen||chosen.assetId||!chosen.children.length)return null;
-  const contains=(node,id)=>node.children.some(c=>c.id===id||contains(c,id));
+  if(!chosen?.children.length)return null;
+  const contains=(node,id)=>node.id===id||node.children.some(c=>contains(c,id));
   if(picked&&!contains(chosen,picked.id))return null;
   return renderer.frames.find(f=>f.id===chosen.id)??null;
 }
 function cutGroupActor(g){
-  const group=selection()?.clip;
-  if(!group||group.assetId||!group.children.length)throw new Error('Sélectionnez un groupe dans la liste.');
-  const rootFrame=renderer.frames.find(f=>f.id===group.id);
-  const frames=new Map(renderer.frames.map(f=>[f.id,f]));
-  const sub=cutGroup(group,{points:g.local,newId:()=>crypto.randomUUID(),dims:id=>assets.get(id),unmap:(actor,p)=>frames.get(actor.id)?.unmap(rootFrame.map(p))});
+  const group=g.frame.clip;
+  const rootFrame=g.frame;
+  const sub=cutGroup(group,{points:g.local,newId:()=>crypto.randomUUID(),dims:id=>assets.get(id),unmap:(actor,p)=>g.frames.get(actor.id)?.unmap(rootFrame.map(p))});
   for(const {clip} of walk([sub])){if(effects.has(clip.originId))effects.set(clip.id,structuredClone(effects.get(clip.originId)));if(shapes.has(clip.originId))shapes.set(clip.id,structuredClone(shapes.get(clip.originId)));}
-  selected=sub.id;edited(g.before);refresh();render();
-  message('Prélèvement de groupe · masques projetés, aucune image intermédiaire.');
+  focusId=group.id;selected=sub.id;workshop='compose';tool='record';edited(g.before);refresh();render();
+  message('Prélèvement vivant · la composition et ses boucles sont conservées.');
+}
+function beginLiveLasso(frame,point,id){
+  const local=frame.unmap(point);if(!local)return null;
+  const before=snapshot(),now=performance.now();
+  // Lock the animation to the rendered pose during the whole contour.
+  clock.seek(lastRenderedPhase,now);clock.pause(now);
+  selected=frame.id;
+  return {kind:'lasso',id,frame,frames:new Map(renderer.frames.map(f=>[f.id,f])),
+    points:[point],local:[local],correcting:false,before,pulse:musicPulse,add:true,group:!!frame.clip.children.length};
+}
+function endLiveLasso(g){
+  if(g.frames&&g.before.playing)clock.play(performance.now());
 }
 // The flow brush writes into a 64x64 vector field, never into the photograph.
 // The shader turns it into a periodic offset, so the loop closes on itself.
@@ -520,7 +534,8 @@ function applyTypo(kind){
       message('Lettres évidées · la photographie reste intacte.');
     }else if(kind==='split'){
       const {pieces}=typoMaskFor(actor,frame,{perGrapheme:true});
-      const solid=pieces.filter(piece=>!maskEmpty(piece.mask));
+      const visible=effectiveMask(actor);
+      const solid=pieces.filter(piece=>!maskEmpty(visible?composeMasks(visible,piece.mask):piece.mask));
       if(!solid.length)throw new Error('Aucune lettre visible dans ce découpoir.');
       const made=solid.map(piece=>{
         const child=cutActor(actor,{id:crypto.randomUUID(),name:actor.name+' · '+piece.text,mask:piece.mask,mode:'duplicate'});
@@ -529,15 +544,18 @@ function applyTypo(kind){
         return child;
       });
       effects.set(made.at(-1).id,{mode:3,intensity:.65});
-      selected=made.at(-1).id;
+      focusId=actor.id;selected=made.at(-1).id;
       message('Lettres séparées · '+made.length+' acteurs indépendants.');
     }else{
-      const child=cutActor(actor,{id:crypto.randomUUID(),name:actor.name+' · texte',mask:typoMaskFor(actor,frame).mask});
+      const visible=effectiveMask(actor),mask=typoMaskFor(actor,frame).mask;
+      if(maskEmpty(visible?composeMasks(visible,mask):mask))throw new Error('Aucune matière dans ce contour.');
+      const child=cutActor(actor,{id:crypto.randomUUID(),name:actor.name+' · texte',mask});
       child.transform=defaultTransform();
       actor.children.push(child);effects.set(child.id,{mode:3,intensity:.65});
-      selected=child.id;
+      focusId=actor.id;selected=child.id;
       message('Mot prélevé · masque typographique, même photographie.');
     }
+    if(kind!=='hole'){typo=null;tool='record';workshop='compose';}
     edited(before);refresh();render();
   }catch(error){message(error.message);refresh();render();}
 }
@@ -574,7 +592,7 @@ function groupSiblings(){
 function ungroupSelected(){
   if(gesture)return;
   const item=selection();
-  if(!item||!item.clip.children.length){message('Sélectionnez un groupe.');return;}
+  if(!item||item.clip.assetId||!item.clip.children.length){message('Sélectionnez un groupe sans photographie propre.');return;}
   const before=snapshot(),group=item.clip,i=item.clips.indexOf(group);
   const children=ungroupActor(group,{newId:()=>crypto.randomUUID()});
   item.clips.splice(i,1,...children);
@@ -714,7 +732,9 @@ function applyDocument(document){
   }
   binder={...document.binder};cadence=document.cadence;selected=document.selected??null;look=document.look??DEFAULT_PRESET;
   dream={frames:structuredClone(document.dream?.frames??[]),selectedId:null,voyage:false,tool:'draw'};invalidateDream();
-  workshop='compose';tool='record';focusId=null;renderer.resetView();
+  workshop='compose';tool='record';focusId=null;
+  if(selected){const frames=evaluateScene(project.roots,0);focusId=frames.find(f=>f.id===selected)?.parentId??null;}
+  renderer.resetView();
   const now=performance.now();clock.setDuration(project.durationMs,now);clock.seek(0,now);clock.pause(now);
   $('play').textContent='Lire';$('play').ariaLabel='Lire';
   pending=false;refresh();render();
@@ -822,7 +842,7 @@ async function openDocument(id){
     await decodeMedia(record.document,mediaId=>mediaStore.get(mediaId),assets);
     await applyAudio(record.document.audio);
     applyDocument(record.document);
-    currentId=id;$('project-name').value=record.name;
+    currentId=record.kind==='matter'?null:id;$('project-name').value=record.name;
     message('Scène « '+record.name+' » ouverte.');
   }catch(error){pending=false;refresh();throw error;}
 }
@@ -929,7 +949,7 @@ async function start(){
   maskCanvas=document.createElement('canvas');maskCanvas.className='cut-mask-overlay';maskCanvas.setAttribute('aria-hidden','true');host.append(maskCanvas);maskPreview=document.createElement('canvas');
   new ResizeObserver(()=>{renderer.resize(host.clientWidth,host.clientHeight);render();}).observe(host);
   const canvas=renderer.canvas;
-  canvas.addEventListener('contextmenu',e=>{e.preventDefault();if(workshop==='compose'&&!gesture){const frame=scopePick(renderer.pick(renderer.scenePoint(e)));if(frame){selected=frame.id;openMatter();render();}}});
+  canvas.addEventListener('contextmenu',e=>{e.preventDefault();if(workshop==='compose'&&!gesture){const frame=pickMatter(renderer.scenePoint(e));if(frame){selected=frame.id;openMatter();render();}}});
   canvas.addEventListener('wheel',e=>{if(workshop==='cut'||gesture||preview)return;e.preventDefault();const p=renderer.scenePoint(e),v=renderer.view,scale=Math.max(.08,Math.min(8,v.scale*Math.exp(-e.deltaY*.001)));renderer.setView({scale,x:v.x+p.x*(v.scale-scale),y:v.y+p.y*(v.scale-scale)});render();},{passive:false});
   canvas.addEventListener('pointerdown',e=>{
     if(e.button!==0||pending||preview||exporting)return;
@@ -945,7 +965,7 @@ async function start(){
     }
     if(workshop==='cut'&&!withinScene(point))return;
     if(navigating){gesture={kind:'nav',points:new Map([[e.pointerId,{x:e.clientX,y:e.clientY}]])};navRebase(gesture);canvas.setPointerCapture(e.pointerId);return;}
-    const raw=renderer.pick(point),picked=workshop==='cut'?raw:(scopePick(raw)??(focusId?null:raw));
+    const raw=renderer.pick(point,workshop==='cut'?null:scopeIds(renderer.frames,focusId)),picked=workshop==='cut'?raw:scopePick(raw);
     closePanels();
     if(workshop==='animate'&&tool==='frames'){
       if(dream.voyage)return;
@@ -970,14 +990,14 @@ async function start(){
       canvas.setPointerCapture(e.pointerId);render();return;
     }
     if(workshop!=='cut'&&tool==='flow'){
-      const frame=selectedFrame()?.clip.assetId?selectedFrame():(raw??picked);
+      const frame=selectedFrame()?.clip.assetId?selectedFrame():picked;
       if(!frame||!frame.clip.assetId){message('Le flux agit sur une matière photographique.');return;}
       const before=snapshot();selected=frame.id;
       gesture=beginFlow(frame,point,e.pointerId,before);
       canvas.setPointerCapture(e.pointerId);refresh();render();return;
     }
     if(workshop!=='cut'&&tool==='erase'){
-      const frame=selectedFrame()?.clip.assetId?selectedFrame():(raw??picked);
+      const frame=selectedFrame()?.clip.assetId?selectedFrame():picked;
       if(!frame)return;
       if(!frame.clip.assetId){message('La gomme agit sur une matière photographique.');return;}
       const before=snapshot();selected=frame.id;gesture=beginErase(frame,point,e.pointerId,before);
@@ -986,26 +1006,23 @@ async function start(){
     // The selection commands the target: a selected container is cut as a
     // container (contour projected into its leaves); a selected photograph or
     // fragment is cut as matter. Tapping a descendant selects it for the lasso.
-    if(tool==='subclip'){
-      const frame=containerFrame(raw);
-      const local=frame?.unmap(point);
-      if(frame&&local){
-        gesture={kind:'lasso',id:e.pointerId,frame,points:[point],local:[local],correcting:false,before:snapshot(),add:true,group:true};
-        canvas.setPointerCapture(e.pointerId);return;
-      }
-    }
-    if(workshop==='cut'||tool==='subclip'){
-      const target=workshop==='cut'?picked:raw;if(!target)return;
+    if(workshop!=='cut'&&tool==='subclip'){
+      // The selected matter is the target, even when the lasso starts just
+      // outside its visible pixels. Enter the matter to target a child.
+      const target=selectedFrame()??picked;
+      if(!target)return;
+      gesture=beginLiveLasso(target,point,e.pointerId);
+      if(!gesture)return;
+    }else if(workshop==='cut'){
+      const target=picked;if(!target)return;
       const local=target.unmap(point);if(!local)return;
-      const before=snapshot();
-      if(workshop!=='cut')selected=target.id;
-      const correcting=workshop==='cut'&&!!proposal;
+      const before=snapshot(),correcting=!!proposal;
       gesture={kind:'lasso',id:e.pointerId,frame:target,points:[point],local:[local],correcting,before,add:correction==='add'};
       if(correcting)correctProposal(proposal,source(),[local],gesture.add);
     }else{
       // Record the touched matter, not the entire scene.
       const chosen=selectedFrame();
-      const direct=chosen&&raw?.id===chosen.id?chosen:null;
+      const direct=chosen&&picked?.id===chosen.id?chosen:null;
       const frame=direct??(workshop==='compose'?picked:containerFrame(raw)??picked);if(!frame){selected=null;refresh();render();return;}
       const before=snapshot();selected=frame.id;
       const clip=frame.clip,oldTracks=clip.tracks,oldTransform=clip.transform,oldShape=shapes.get(clip.id),field=currentField(clip.id);
@@ -1025,7 +1042,7 @@ async function start(){
     if(g.screenStart&&Math.hypot(e.clientX-g.screenStart.x,e.clientY-g.screenStart.y)>7){g.moved=true;stopHold();}
     if(g.kind==='lasso'&&g.id===e.pointerId){
       if(g.points.length<2000&&Math.hypot(point.x-g.points.at(-1).x,point.y-g.points.at(-1).y)>1){
-        const local=renderer.frames.find(f=>f.id===g.frame.id)?.unmap(point);if(local){if(g.correcting)correctProposal(proposal,source(),[g.local.at(-1),local],g.add);g.points.push(point);g.local.push(local);}
+        const local=(g.frames?g.frame:renderer.frames.find(f=>f.id===g.frame.id))?.unmap(point);if(local){if(g.correcting)correctProposal(proposal,source(),[g.local.at(-1),local],g.add);g.points.push(point);g.local.push(local);}
       }
       render();
     }else if(g.kind==='erase'){
@@ -1080,7 +1097,7 @@ async function start(){
       refresh();render();message('Flux insufflé · la matière respire dans la boucle.');return;
     }
     if(g.kind==='lasso'&&g.id===e.pointerId){
-      const p=renderer.scenePoint(e),local=renderer.frames.find(f=>f.id===g.frame.id)?.unmap(p);
+      const p=renderer.scenePoint(e),local=(g.frames?g.frame:renderer.frames.find(f=>f.id===g.frame.id))?.unmap(p);
       if(local){if(g.correcting)correctProposal(proposal,source(),[g.local.at(-1),local],g.add);g.points.push(p);g.local.push(local);}gesture=null;
       try{
         if(g.correcting){edited(g.before);refresh();render();}
@@ -1088,6 +1105,7 @@ async function start(){
         else if(g.group)cutGroupActor(g);
         else liveCutActor(g);
       }catch(err){message(err.message);refresh();render();}
+      finally{endLiveLasso(g);refresh();render();}
     }else if(g.pointers?.has(e.pointerId)){
       g.pointers.set(e.pointerId,renderer.scenePoint(e));updateRecord(g,true);
       g.pointers.delete(e.pointerId);
@@ -1099,7 +1117,7 @@ async function start(){
     stopHold();const g=gesture;if(!g)return;
     if(g.kind==='nav'){gesture=null;refresh();render();return;}
     if((g.kind==='erase'||g.kind==='flow')&&g.id===e.pointerId){restore(g.before);gesture=null;}
-    else if(g.kind==='lasso'&&g.id===e.pointerId){if(g.correcting)proposal=g.before.proposal;gesture=null;}
+    else if(g.kind==='lasso'&&g.id===e.pointerId){if(g.correcting)proposal=g.before.proposal;gesture=null;endLiveLasso(g);}
     else if(g.pointers?.has(e.pointerId)){
       restoreRecord(g);gesture=null;$('rec').classList.remove('recording');
     }else return;
@@ -1230,6 +1248,7 @@ async function start(){
   $('intensity').oninput=e=>{if(selected&&!gesture){intensityBefore??=snapshot();effects.set(selected,{...effect(),intensity:Number(e.target.value)/100});render();}};
   $('intensity').onchange=()=>{edited(intensityBefore);intensityBefore=null;refresh();};
   $('play').onclick=()=>{
+    if(gesture?.kind==='lasso')return;
     if(clock.playing){clock.pause(performance.now());$('play').textContent='Lire';$('play').ariaLabel='Lire';}
     else{clock.play(performance.now());$('play').textContent='Pause';$('play').ariaLabel='Mettre en pause';}
   };

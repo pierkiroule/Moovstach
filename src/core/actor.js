@@ -228,14 +228,13 @@ export function cutGroup(group, {points, mode = 'extract', newId, dims, unmap} =
   if (typeof dims !== 'function') throw new TypeError('Asset dimensions required');
 
   const leaves = [];
-  const ancestry = (node, matrix, chain) => {
-    for (const child of node.children) {
-      const acc = multiply(matrix, localMatrix(child.transform, child.pivot));
-      if (child.assetId && (!child.mask || !maskEmpty(child.mask))) leaves.push({actor: child, matrix: acc, chain: [...chain, child]});
-      ancestry(child, acc, [...chain, child]);
-    }
+  const ancestry = (node, matrix) => {
+    if (node.assetId && (!node.mask || !maskEmpty(node.mask))) leaves.push({actor: node, matrix});
+    for (const child of node.children) ancestry(child, multiply(matrix, localMatrix(child.transform, child.pivot)));
   };
-  ancestry(group, identity(), []);
+  // A photographic actor can itself be a composition. Its own pixels are
+  // in the group's local coordinates, exactly like an identity child.
+  ancestry(group, identity());
 
   const masks = new Map();
   for (const leaf of leaves) {
@@ -276,6 +275,16 @@ export function cutGroup(group, {points, mode = 'extract', newId, dims, unmap} =
     return copy;
   };
   const copies=group.children.map(copyOf).filter(Boolean);
+  const ownCut=masks.get(group);
+  if(ownCut){
+    // Inherit the root's pose and geometric deformation through the parent
+    // chain, rather than copying its transform or shape a second time.
+    const own=createActor({id:newId(),name:group.name+' · matière',assetId:group.assetId,
+      sourceId:group.id,sourceMode:mode,mask:ownCut,phase:group.phase,flow:group.flow?structuredClone(group.flow):null});
+    if(group.speed!==undefined)own.speed=group.speed;
+    if(mode==='extract')group.holes=unionMasks(group.holes,dilateMask(ownCut,seamRadius(ownCut)));
+    copies.unshift(own);
+  }
   if(!copies.length)throw new Error('Aucune matière photographique dans ce contour.');
   const relink=node=>{if(node.sourceId&&mapping.has(node.sourceId))node.sourceId=mapping.get(node.sourceId);node.children.forEach(relink);};
   copies.forEach(relink);

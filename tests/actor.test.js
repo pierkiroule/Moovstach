@@ -220,3 +220,37 @@ test('group cut recurses through an invisible photographic carrier without cloni
   assert.equal(carrier.children[1].holes,undefined);
   validateActorTree([group]);
 });
+
+test('a photographic composition cuts its own pixels and its moving descendants',()=>{
+  const moving=createActor({id:'m',assetId:'child',transform:{x:50,y:0},
+    tracks:[{channel:'x',keys:[{phase:0,value:50},{phase:.5,value:60}]}]});
+  const parent=createActor({id:'p',assetId:'parent',transform:{x:90,y:100},children:[moving]});
+  const group=cutGroup(parent,{points:box(-25,-20,80,20),newId:ids(),dims:()=>({width:100,height:100})});
+  assert.equal(group.children.length,2);
+  const [own,child]=group.children;
+  assert.equal(own.assetId,'parent');
+  assert.equal(own.sourceId,'p');
+  assert.equal(own.transform.x,0,'root transform inherited, not repeated');
+  assert.deepEqual(own.tracks,[]);
+  assert.equal(maskAt(own.mask,.5,.5),255);
+  assert.equal(maskAt(effectiveMask(parent),.5,.5),0);
+  assert.equal(child.assetId,'child');
+  assert.deepEqual(child.tracks,moving.tracks);
+  validateActorTree([parent]);
+});
+
+test('a missed composite contour does not change originals',()=>{
+  const parent=createActor({id:'p',assetId:'a',children:[createActor({id:'c',assetId:'a'})]});
+  const before=structuredClone(parent);
+  assert.throws(()=>cutGroup(parent,{points:box(500,500,600,600),newId:ids(),dims:()=>({width:100,height:100})}),/Aucune matière/);
+  assert.deepEqual(parent,before);
+});
+
+test('a duplicate cut of photographic composition leaves source and child intact',()=>{
+  const parent=createActor({id:'p',assetId:'a',children:[createActor({id:'c',assetId:'a',sourceId:'p'})]});
+  const sub=cutGroup(parent,{points:box(-30,-30,30,30),mode:'duplicate',newId:ids(),dims:()=>({width:100,height:100})});
+  assert.equal(parent.holes,undefined);
+  assert.equal(parent.children[0].holes,undefined);
+  assert.equal(sub.children[0].sourceMode,'duplicate');
+  validateActorTree([parent]);
+});

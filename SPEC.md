@@ -3,6 +3,21 @@
 Matière photographique vivante : sélectionner, modeler, boucler, imbriquer. Un MoovClip est une pièce ou un
 groupe récursif, animé dans une boucle globale. Aucun serveur requis.
 
+## Consolidation du geste fractal (v0.11.1)
+
+- Le prélèvement s'applique à une matière complète, même si elle possède
+  à la fois ses pixels propres et des enfants animés. La pose et les
+  déformations géométriques du parent sont héritées, jamais doublées.
+- Le lasso mémorise la pose affichée et suspend la boucle pendant son tracé.
+  Un contour vide ne crée pas de matière. Au relâchement, le clip prélevé
+  est sélectionné à son niveau et prêt à être manipulé ; la lecture reprend
+  si elle était active.
+- La sélection et la liste sont limitées aux enfants directs du niveau
+  ouvert. Le contexte extérieur reste visible mais ne capte plus le
+  toucher. Annuler/rétablir restaure aussi le niveau d'édition.
+- Les masques, la photographie et le format du document v4 restent
+  compatibles. Aucun nouveau shader ni aucune dépendance.
+
 ## Table fractale (v0.11)
 
 - Un seul espace de montage ; outils contextuels Découper, Animer, Ranger, Entrer, puis retour au parent.

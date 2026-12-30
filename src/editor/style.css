@@ -159,3 +159,7 @@ body.preview .dock button:not(#preview-toggle){display:none}
 #start-import{pointer-events:auto;font-size:14px;padding:12px 16px}
 .empty{gap:14px}
 .transport #play{min-width:55px}
+
+/* Keep long imported photo names from pushing the action buttons out of view. */
+#active-tool,#level-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.action-strip button{flex-shrink:0}
