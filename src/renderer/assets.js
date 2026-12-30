@@ -75,6 +75,6 @@ export class ImageAssets {
   }
   remove(id){
     const asset=this.#items.get(id);
-    if(asset){asset.healing?.texture.destroy(true);asset.healing?.material.texture.destroy(true);asset.material?.texture.destroy(true);asset.texture.destroy(true);this.#items.delete(id);}
+    if(asset){asset.feather?.destroy(true);asset.healing?.texture.destroy(true);asset.healing?.material.texture.destroy(true);asset.material?.texture.destroy(true);asset.texture.destroy(true);this.#items.delete(id);}
   }
 }

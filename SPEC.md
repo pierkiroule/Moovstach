@@ -171,3 +171,24 @@ dérivé ; un MoovClip est une instance réutilisable dans la composition.
 - Le liant conserve toutes ses passes : textures 180 × 320 et carte
   donneuse 90 × 160. Réserve tactile au-dessus de la scène, options sous
   la composition sur mobile ; cadre adapté à la hauteur de l'écran.
+
+## v0.8.3 — Diffusion onirique frugale
+
+- Remplace le Jump Flooding et les 48 recherches radiales par une pyramide
+  de six moyennes RGBA prémultipliées, de 45 × 80 à 1 × 3. Le rendu du
+  liant, la capture et la mémoire passent de 180 × 320 à 90 × 160.
+  La contribution de chaque échelle est normalisée par son alpha et
+  mélangée progressivement ; pas de frontière de région tranchée.
+- Mélange de cinq échelles, détails de pixels, dérive périodique et deux
+  échantillons de mémoire. Environ neuf lectures de texture par pixel de
+  sortie au lieu d'au moins 48 dans le moteur antérieur ; aucune promesse
+  de facteur d'accélération réel sans mesure sur téléphone.
+- Fondu non destructif dans Composer/Animer quand le liant est actif :
+  masque de distance interne calculé une fois par matière (≤192 px) ;
+  marge large (14 % du petit côté) pour une photo rectangulaire, plus
+  faible pour les positifs/sous-clips, fondu de contour alpha. Le shader
+  multiplie le RGBA original, conserve le centre et la transparence.
+  Le même masque nourrit la capture du liant. Découper et Sans utilisent
+  le RGBA non modifié. Les ressources sont libérées avec la matière.
+- Les contours de sélection rectangulaires deviennent quatre repères
+  courts. Boucles déterministes, cadence, histoire et matériaux conservés.

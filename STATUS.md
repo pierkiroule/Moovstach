@@ -1,13 +1,14 @@
 # Statut — 2026-12-30
 
-- v0.8.2 : cadre portrait 9:16 (360 × 640), découpage et composition
-  proportionnels, masquage hors cadre, réserve au-dessus sur mobile.
-  Liant intégral : textures 180 × 320, carte GPU 90 × 160.
-- Préserve DreamHeal, Mosh / Sillage / Aquarelle, rencontres locales,
-  mémoire cyclique, Looper et trois ateliers. Mode Sans conserve le papier.
+- v0.8.3 : liant ultra fondu, diffusion multirésolution 90 × 160.
+  Remplace Jump Flooding et rayons par six réductions GPU, neuf lectures
+  par pixel final. Masque progressif précalculé par matière ≤192 px.
+- Préserve portrait 9:16, source intacte, trois ateliers, Looper,
+  cicatrisation et mode Sans (bords originaux).
 - MoovCore et schéma JSON inchangés. Aucun export ni dépendance ajoutés.
-- Validation : 58 tests Node, compilation Vite, navigateur mobile émulé.
-  Cadre 9:16, aucune barre horizontale, réserve accessible avant la scène,
-  255 150 pixels vérifiés par style (aucun papier), pièces opaques et
-  boucles intactes. Hors cadre masqué, intensité zéro et mode Sans testés.
-- Reste : validation artistique et performances sur smartphone physique.
+- Validation : 61 tests Node, compilation Vite, navigateur mobile émulé.
+  Les trois styles couvrent le cadre sans blanc, centre des pièces et
+  source inchangés, réelle fusion des bords au chevauchement,
+  phases p/p+1 identiques et mode Sans réversible.
+- Reste : validation esthétique sur photos réelles et mesure de
+  performance sur smartphone physique.

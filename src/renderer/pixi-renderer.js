@@ -1,12 +1,14 @@
-import {Application,Container,Graphics,Mesh,MeshGeometry} from 'pixi.js';
+import {Application,Container,Graphics} from 'pixi.js';
 import {evaluateScene,transformPoint,localMatrix} from '../core/index.js';
 import {healingMotion} from '../mosh/healing.js';
 import {motionFromRest} from '../mosh/material.js';
 import {createMoshPatch} from '../mosh/shader.js';
-import {materialFrames,meshGrid,bridgePoint} from '../mosh/deform.js';
+import {materialFrames,bridgePoint} from '../mosh/deform.js';
 import {sampleShape} from '../mosh/loop-record.js';
 import {fitViewport,screenToScene,SCENE,withinScene} from './geometry.js';
 import {BinderRenderer} from './binder-renderer.js';
+import {createPhotoMesh,photoSoftness,destroyPhotoMesh} from './photo-mesh.js';
+import {binderParameters} from '../mosh/binder.js';
 
 function updateMesh(item,map){
   const pos=item.geometry.positions;
@@ -16,10 +18,7 @@ function updateMesh(item,map){
   }
   item.geometry.getBuffer('aPosition').update();
 }
-function materialMesh(asset){
-  const grid=meshGrid(asset.width,asset.height),base=grid.positions.slice(),geometry=new MeshGeometry(grid);
-  return {mesh:new Mesh({geometry,texture:asset.texture}),geometry,base};
-}
+
 
 export class MoovRenderer {
   #app; #binder; #viewport; #art; #overlay; #assets; #sprites=new Map(); #patches=new Map(); #bridges=new Map(); #heals=new Map(); #frames=[];
@@ -75,6 +74,7 @@ export class MoovRenderer {
     const origin=options.origin?solids(evaluate(options.origin.roots,options.origin.shapes,phase)):null;
     this.#binder.render(options.binder,solids(this.#frames),phase,project.durationMs,p=>solids(evaluate(project.roots,shapes,p)),
       this.#frames.some(f=>f.clip.tracks.length||shapes.get(f.id)?.keys?.length),origin);
+    const softness=binderParameters(options.binder).enabled?1:0;
     const live=new Set();
     let index=0;
     const byId=new Map(this.#frames.map(f=>[f.id,f]));
@@ -130,14 +130,15 @@ export class MoovRenderer {
       }
       let item=this.#sprites.get(frame.id);
       if(!item){
-        item=materialMesh(asset);this.#art.addChild(item.mesh);this.#sprites.set(frame.id,item);
+        item=createPhotoMesh(asset);this.#art.addChild(item.mesh);this.#sprites.set(frame.id,item);
       }
+      photoSoftness(item,softness);
       item.mesh.visible=!atRest;
       if(!atRest)updateMesh(item,frame.map);
       this.#art.setChildIndex(item.mesh,index++);
     }
     for(const [id,item] of this.#sprites){
-      if(!live.has(id)){item.mesh.destroy();item.geometry.destroy();this.#sprites.delete(id);}
+      if(!live.has(id)){destroyPhotoMesh(item);this.#sprites.delete(id);}
     }
     for(const map of [this.#patches,this.#bridges])for(const [id,p] of map){
       if(!live.has(id)){p.mesh.destroy();p.geometry.destroy();p.shader.destroy();map.delete(id);}
@@ -148,9 +149,21 @@ export class MoovRenderer {
       const asset=this.#assets.get(frame.clip.assetId);
       if(asset){
         const {width:w,height:h}=asset;
-        const outline=asset.material?.outline??[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([x,y])=>({x,y}));
-        const points=outline.map(frame.map);
-        this.#overlay.poly(points.flatMap(p=>[p.x,p.y]),true).stroke({color:0xb45f45,alpha:.75,width:1.2/this.#view.scale});
+        if(asset.material?.outline){
+          const points=asset.material.outline.map(frame.map);
+          this.#overlay.poly(points.flatMap(p=>[p.x,p.y]),true).stroke({color:0xb45f45,alpha:.65,width:1.2/this.#view.scale});
+        }else{
+          // A complete box makes a soft-edged photo look square again.
+          // Indicate selection only by four small corners.
+          const corners=[[-1,-1],[1,-1],[1,1],[-1,1]];
+          const leg=Math.min(w,h)*.08;
+          for(const [sx,sy] of corners){
+            const x=sx*w/2,y=sy*h/2;
+            const a=frame.map({x:x-sx*leg,y}),b=frame.map({x,y}),c=frame.map({x,y:y-sy*leg});
+            this.#overlay.moveTo(a.x,a.y).lineTo(b.x,b.y).lineTo(c.x,c.y);
+          }
+          this.#overlay.stroke({color:0xb45f45,alpha:.65,width:1.4/this.#view.scale});
+        }
       }
     }
     if(lasso.length>1){
