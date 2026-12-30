@@ -1,11 +1,15 @@
 # Statut — 2026-12-30
 
-- Couche 1 : MoovCore v0.1. Graphe récursif, pivots, matrices héritées, horloge,
-  pistes cycliques et JSON versionné implémentés.
-- Tests : 9 tests Node passés (npm test). Interface de validation sans dépendance
-  (npm run dev, http://127.0.0.1:5173).
-- Choix : ES modules JavaScript, noyau indépendant du futur React/PixiJS.
-  Les pistes sont absolues et uniques par canal; l'overdub viendra en couche 3.
-- Limites : démo de formes, pas d'import photo, découpe, capture gestuelle,
-  stockage des médias, export vidéo ou déploiement. Serveur HTTP vérifié; navigateur Chromium indisponible dans cet environnement, interface non testée visuellement.
-- Prochaine couche : renderer, branché sur evaluateScene sans réécrire MoovCore.
+- Couche 1 : MoovCore v0.1 inchangé (graphe, pivots, matrices, boucle, pistes, JSON).
+- Couche 2 : MoovRenderer v0.2. PixiJS 8 + Vite, import local de photos,
+  rendu récursif, sélection, déplacement, rotation, taille uniforme, pivot
+  sans saut, duplication, profondeur et suppression. Interface mobile.
+- Tests : 17 tests Node passés; compilation Vite réussie. Test Chromium
+  en viewport mobile : import PNG, gestes souris, pivot, rotation, duplication,
+  suppression, pause, pas d'erreur JS.
+- Démarrer : npm ci, npm run dev. Ancien laboratoire : /core-lab.html.
+- Limites : images et projet en mémoire uniquement; hit test rectangulaire,
+  GIF importé en image fixe, aperçu réduit à 2048 px, original conservé en mémoire.
+  Pas de test sur smartphone physique.
+- Pas de découpe, de capture gestuelle, d'overdub, de stockage, d'export
+  ni de déploiement. Prochaine couche : MoovLooper (capture cyclique).

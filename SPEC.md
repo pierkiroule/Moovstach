@@ -22,8 +22,20 @@ groupe récursif, animé dans une boucle globale. Aucun serveur requis.
 - API publique via src/core/index.js. Les futurs moteurs consomment cette API.
 - Interface de validation native, distincte du futur éditeur.
 
+## Couche 2 (MoovRenderer)
+
+- PixiJS 8 consomme evaluateScene; matrices mondiales, rendu ordonné et
+  redimensionnement de la vue sans modifier MoovCore.
+- ImageAssets : import local, texture de prévisualisation (2048 px maximum),
+  fichier original conservé en mémoire et référence assetId stable.
+- Manipulations statiques : déplacement, rotation, échelle uniforme et pivot
+  déplaçable sans saut visuel; coordonnées converties dans le repère parent.
+- Sélection par boîte englobante, ordre des fragments, duplication, suppression.
+- Atelier tactile et souris, horloge toujours active; pas de capture de gestes.
+- Vite pour le développement et la compilation; core-lab.html reste accessible.
+
 ## Couches suivantes (hors périmètre actuel)
 
-2. Rendu final (PixiJS, import et manipulation); 3. MoovLooper (capture du
+3. MoovLooper (capture du
 geste et overdub); 4. MoovCutter (sélection magnétique, inpainting);
 5. Bibliothèque, UI et caméra; 6. Exports, persistance et PWA.

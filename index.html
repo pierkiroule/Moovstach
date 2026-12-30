@@ -3,36 +3,46 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Moovstach•° — MoovCore</title>
-  <style>
-    *{box-sizing:border-box}body{margin:0;background:#f4efe6;color:#242b28;font:16px system-ui}
-    main{max-width:780px;margin:auto;padding:20px}h1{font-size:26px;margin:0}p{line-height:1.5}
-    canvas{display:block;width:100%;height:auto;background:#fffdf6;border:1px solid #d5cdbc;border-radius:12px}
-    .controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:15px 0}
-    button,input,textarea{font:inherit}button{padding:9px 13px;border:1px solid #b5b4a9;border-radius:8px;background:#fffdf6;color:inherit;cursor:pointer}
-    label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}input[type=range]{max-width:100%;accent-color:#536b59}
-    textarea{width:100%;min-height:180px;padding:12px;border:1px solid #d5cdbc;border-radius:8px;font:13px monospace}
-    #phase{font-variant-numeric:tabular-nums}#message{min-height:1.5em}
-  </style>
+  <meta name="theme-color" content="#f5f2eb">
+  <title>Moovstach•° — Atelier</title>
+  <link rel="stylesheet" href="./src/editor/style.css">
 </head>
-<body><main>
-  <h1>Moovstach•°</h1>
-  <p>MoovCore · Validation du moteur récursif</p>
-  <canvas id="scene" width="640" height="360" aria-label="Automate de démonstration animé"></canvas>
-  <div class="controls">
-    <button id="play">Pause</button>
-    <label>Phase <input id="seek" type="range" min="0" max="0.999" step=".001" value="0"></label>
-    <output id="phase">0 %</output>
-    <label>Cycle <input id="duration" type="number" min="1" max="60" step="1" value="8" style="width:65px"> s</label>
-  </div>
-  <div class="controls">
-    <label>Pivot de la moustache <input id="pivot" type="range" min="-60" max="60" value="0"></label>
-    <button id="reset">Réinitialiser</button>
-  </div>
-  <details>
-    <summary>Projet JSON</summary>
-    <div class="controls"><button id="snapshot">Copier dans le champ</button><button id="restore">Charger le JSON</button></div>
-    <textarea id="json" aria-label="Projet JSON"></textarea>
-  </details>
-  <p id="message" role="status"></p>
-</main><script type="module" src="./src/demo.js"></script></body></html>
+<body>
+  <header>
+    <a class="brand" href="./">Moovstach<span>•°</span></a>
+    <div class="top-actions">
+      <label class="primary file-action">+ Importer<input id="import" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" multiple></label>
+      <a class="lab" href="./core-lab.html">Laboratoire</a>
+    </div>
+  </header>
+  <main>
+    <section class="workspace" aria-label="Atelier">
+      <div class="toolbar" role="group" aria-label="Outil de manipulation">
+        <button data-tool="move" aria-pressed="true">Déplacer</button>
+        <button data-tool="pivot" aria-pressed="false">Pivot</button>
+        <button data-tool="rotate" aria-pressed="false">Tourner</button>
+        <button data-tool="scale" aria-pressed="false">Taille</button>
+      </div>
+      <div class="stage" id="stage">
+        <div class="empty" id="empty"><strong>Une image, mille possibles.</strong><span>Importez une photo pour commencer.</span></div>
+      </div>
+      <div class="transport">
+        <button id="play" aria-label="Mettre en pause">Ⅱ</button>
+        <div class="progress" role="progressbar" aria-label="Progression de la boucle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress"><div id="bar"></div></div>
+        <label><input id="duration" type="number" min="1" max="60" step="1" value="8" aria-label="Durée du cycle"> s</label>
+      </div>
+      <p class="hint" id="hint">Touchez une image et faites-la glisser.</p>
+    </section>
+    <aside>
+      <h2>Fragments</h2>
+      <div id="clips" class="clips"></div>
+      <div class="clip-actions">
+        <button id="up" disabled>Monter</button><button id="down" disabled>Descendre</button>
+        <button id="duplicate" disabled>Dupliquer</button><button id="remove" disabled>Supprimer</button>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+    </aside>
+  </main>
+  <script type="module" src="./src/editor/main.js"></script>
+</body>
+</html>
