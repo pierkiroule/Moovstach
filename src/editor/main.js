@@ -1,4 +1,4 @@
-import {createClip,createProject,createDocument,cloneClip,groupClips,offsetRoots,deserializeDocument,LoopClock,localMatrix,wrap} from '../core/index.js';
+import {createClip,createProject,createDocument,cloneClip,groupClips,offsetRoots,deserializeDocument,LoopClock,localMatrix,wrap,defaultTransform,maskSize,createMask,maskPolygon,cutActor,paintMask,flushMask,ungroupActor} from '../core/index.js';
 import {ImageAssets,assetRecord} from '../renderer/assets.js';
 import {encodeMedia,decodeMedia,restoreDocument,exportDocumentFile,dataURLToBlob,blobToCanvas} from '../storage/codec.js';
 import {projectStore,mediaStore} from '../storage/database.js';
@@ -172,6 +172,7 @@ function refresh(){
   const item=selection(),i=item?.clips.indexOf(item.clip)??-1;
   $('up').disabled=i<0||i===item.clips.length-1;
   $('down').disabled=i<=0;$('remove').disabled=!item;$('duplicate').disabled=!item;
+  $('group').disabled=!item||item.clips.length<2;$('ungroup').disabled=!item||!item.clip.children.length;
   $('reset-loop').disabled=!item?.clip.tracks.length;
   $('fx').hidden=!item;$('intensity').value=Math.round(effect().intensity*100);$('style').value=effect().mode;
   $('heal-controls').hidden=workshop==='cut'||assets.get(item?.clip.assetId)?.matter?.kind!=='negative';
@@ -179,7 +180,11 @@ function refresh(){
   $('binder-controls').hidden=workshop==='cut';$('binder').value=binder.mode;
   $('preset').value=look;
   $('binder-intensity').value=Math.round(binder.intensity*100);$('binder-intensity').disabled=binder.mode==='off';
-  $('hint').textContent=workshop==='animate'&&tool==='subclip'?'Entourez une matière pour créer un sous-clip animé.':hints[workshop];
+  $('hint').textContent=workshop==='animate'&&tool==='subclip'
+    ?'Entourez une matière pour la prélever : elle garde sa photographie et son animation.'
+    :workshop==='animate'&&tool==='erase'
+      ?'Gommez la matière : le masque reste modifiable, la photographie est intacte.'
+      :hints[workshop];
   for(const b of document.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b.dataset.tool===tool));
 }
 function setTool(next){if(!gesture&&workshop==='animate'){tool=next;message('');refresh();}}
@@ -242,15 +247,62 @@ async function validateCut(){
   }catch(e){if(token===requestId)message(e.message);}
   finally{if(token===requestId){pending=false;refresh();render();}}
 }
-function createSelection(g){
-  const {frame}=g,asset=assets.get(frame.clip.assetId);
-  const local=g.local;
-  if(!local.length)return;
-  const poly=selectionPolygon(local,Math.min(asset.width,asset.height)*.14);
-  const data=makeMaterial(asset,poly),fragment=assets.addMaterial(data,'Matière '+(walk().length),asset.original);
-  const clip=createClip({id:crypto.randomUUID(),assetId:fragment.id,name:fragment.name,transform:data.rest});
-  frame.clip.children.push(clip);selected=clip.id;effects.set(clip.id,{mode:3,intensity:.65});edited(g.before);
-  tool='record';refresh();render();message('Matière prête. Animez-la avec les doigts.');
+// LiveCut: the region becomes a child actor sharing the same photograph and
+// mask space. No pixels are copied, the parent is punched with a hole, and the
+// child inherits the animation of its source because it lives inside it.
+function liveCutActor(g){
+  const actor=g.frame.clip,asset=assets.get(actor.assetId);
+  if(!asset)throw new Error('Choisissez une matière photographique.');
+  if(!g.local.length)return;
+  const {w,h}=maskSize(asset.width,asset.height);
+  if(actor.mask&&(actor.mask.w!==w||actor.mask.h!==h))throw new Error('Masque incompatible avec cette matière.');
+  const mask=maskPolygon(w,h,g.local.map(p=>({x:p.x/asset.width,y:p.y/asset.height})));
+  const child=cutActor(actor,{id:crypto.randomUUID(),name:actor.name+' · prélevé',mask});
+  child.transform=defaultTransform();
+  actor.children.push(child);selected=child.id;effects.set(child.id,{mode:3,intensity:.65});
+  edited(g.before);refresh();render();
+  message('Prélèvement vivant · même photographie, masque indépendant.');
+}
+function brushRadius(asset,mask){
+  const size=Number($('erase-size').value)||12;
+  return Math.max(1,size/100*Math.min(asset.width,asset.height)/2)*mask.w/asset.width;
+}
+function maskDab(g,point){
+  const local=g.frame.unmap(point);if(!local)return;
+  const mask=g.mask;
+  paintMask(mask,[{x:(local.x/g.asset.width+.5)*mask.w,y:(local.y/g.asset.height+.5)*mask.h,r:brushRadius(g.asset,mask)}]);
+}
+function beginErase(frame,point,id,before){
+  const asset=assets.get(frame.clip.assetId);
+  const {w,h}=maskSize(asset.width,asset.height);
+  const mask=frame.clip.erase??createMask(w,h,0);
+  frame.clip.erase=mask;
+  const g={kind:'erase',id,frame,asset,mask,before};
+  maskDab(g,point);return g;
+}
+function groupSiblings(){
+  if(gesture)return;
+  const item=selection();
+  if(!item||item.clips.length<2){message('Il faut au moins deux acteurs au même niveau pour grouper.');return;}
+  const before=snapshot();
+  const {clip:group,map}=groupClips(item.clips,{name:'Groupe'});
+  item.clips.splice(0,item.clips.length,group);
+  for(const [old,next] of map){
+    if(effects.has(old))effects.set(next,{...effects.get(old)});
+    if(shapes.has(old))shapes.set(next,structuredClone(shapes.get(old)));
+  }
+  selected=group.id;edited(before);refresh();render();message('Groupe créé · les boucles internes continuent.');
+}
+function ungroupSelected(){
+  if(gesture)return;
+  const item=selection();
+  if(!item||!item.clip.children.length){message('Sélectionnez un groupe.');return;}
+  const before=snapshot(),group=item.clip,i=item.clips.indexOf(group);
+  const children=ungroupActor(group,{newId:()=>crypto.randomUUID()});
+  item.clips.splice(i,1,...children);
+  effects.delete(group.id);shapes.delete(group.id);
+  selected=children[0]?.id??null;edited(before);refresh();render();
+  message('Groupe défait · transformations et boucles conservées.');
 }
 function currentField(id){return sampleShape(shapes.get(id),viewPhase());}
 function updateRecord(g,force=false){
@@ -486,7 +538,7 @@ async function insertDocument(id){
       const donor=asset.donorId?await mediaStore.get(asset.donorId):null;
       assets.restore(asset,await blobToCanvas(blob),donor?await blobToCanvas(donor):null);
     }
-    const {clip,map}=groupClips(record.document.project.roots,{name:record.name});
+    const {clip,map}=groupClips(record.document.project.roots,{name:record.name,keepExternal:false});
     for(const [old,effect] of record.document.effects){const next=map.get(old);if(next)effects.set(next,{...effect});}
     for(const [old,shape] of record.document.shapes){
       const next=map.get(old);
@@ -573,6 +625,13 @@ async function start(){
     }
     if(!withinScene(point))return;
     const picked=renderer.pick(point);
+    if(workshop!=='cut'&&tool==='erase'){
+      const frame=picked??selectedFrame();
+      if(!frame)return;
+      if(!frame.clip.assetId){message('La gomme agit sur une matière photographique.');return;}
+      const before=snapshot();selected=frame.id;gesture=beginErase(frame,point,e.pointerId,before);
+      canvas.setPointerCapture(e.pointerId);refresh();render();return;
+    }
     if(workshop==='cut'||tool==='subclip'){
       if(!picked)return;
       const local=picked.unmap(point);if(!local)return;
@@ -602,16 +661,22 @@ async function start(){
         const local=renderer.frames.find(f=>f.id===g.frame.id)?.unmap(point);if(local){if(g.correcting)correctProposal(proposal,source(),[g.local.at(-1),local],g.add);g.points.push(point);g.local.push(local);}
       }
       render();
+    }else if(g.kind==='erase'){
+      if(g.id===e.pointerId){maskDab(g,point);render();}
     }else if(g.kind!=='lasso'&&g.pointers.has(e.pointerId)){
       g.pointers.set(e.pointerId,point);updateRecord(g);
     }
   });
   canvas.addEventListener('pointerup',e=>{
     const g=gesture;if(!g)return;
+    if(g.kind==='erase'&&g.id===e.pointerId){
+      maskDab(g,renderer.scenePoint(e));flushMask(g.mask);edited(g.before);gesture=null;
+      refresh();render();message('Gomme appliquée · la photographie reste intacte.');return;
+    }
     if(g.kind==='lasso'&&g.id===e.pointerId){
       const p=renderer.scenePoint(e),local=renderer.frames.find(f=>f.id===g.frame.id)?.unmap(p);
       if(local){if(g.correcting)correctProposal(proposal,source(),[g.local.at(-1),local],g.add);g.points.push(p);g.local.push(local);}gesture=null;
-      try{if(g.correcting){edited(g.before);refresh();render();}else if(workshop==='cut')propose(g);else createSelection(g);}catch(err){message(err.message);refresh();render();}
+      try{if(g.correcting){edited(g.before);refresh();render();}else if(workshop==='cut')propose(g);else liveCutActor(g);}catch(err){message(err.message);refresh();render();}
     }else if(g.kind!=='lasso'&&g.pointers.has(e.pointerId)){
       g.pointers.set(e.pointerId,renderer.scenePoint(e));updateRecord(g,true);
       g.pointers.delete(e.pointerId);
@@ -621,7 +686,8 @@ async function start(){
   });
   const cancel=e=>{
     const g=gesture;if(!g)return;
-    if(g.kind==='lasso'&&g.id===e.pointerId){if(g.correcting)proposal=g.before.proposal;gesture=null;}
+    if(g.kind==='erase'&&g.id===e.pointerId){restore(g.before);gesture=null;}
+    else if(g.kind==='lasso'&&g.id===e.pointerId){if(g.correcting)proposal=g.before.proposal;gesture=null;}
     else if(g.kind!=='lasso'&&g.pointers.has(e.pointerId)){
       restoreRecord(g);gesture=null;$('rec').classList.remove('recording');
     }else return;
@@ -638,6 +704,7 @@ async function start(){
   $('model').onclick=()=>{model=!model;$('model').setAttribute('aria-pressed',String(model));};
   $('magnet').onclick=()=>{magnet=!magnet;$('magnet').setAttribute('aria-pressed',String(magnet));};
   $('duplicate').onclick=duplicateSelected;
+  $('group').onclick=groupSiblings;$('ungroup').onclick=ungroupSelected;
   $('undo').onclick=()=>{if(!pending&&!gesture){restore(history.undo(snapshot()));message('Action annulée.');}};
   $('redo').onclick=()=>{if(!pending&&!gesture){restore(history.redo(snapshot()));message('Action rétablie.');}};
   $('cadence').onchange=e=>{

@@ -7,7 +7,8 @@ import {materialFrames,bridgePoint} from '../mosh/deform.js';
 import {sampleShape} from '../mosh/loop-record.js';
 import {fitViewport,screenToScene,SCENE,withinScene} from './geometry.js';
 import {BinderRenderer} from './binder-renderer.js';
-import {createPhotoMesh,photoSoftness,destroyPhotoMesh} from './photo-mesh.js';
+import {createPhotoMesh,photoSoftness,photoMask,destroyPhotoMesh} from './photo-mesh.js';
+import {effectiveMask,maskAt} from '../core/actor.js';
 import {binderParameters} from '../mosh/binder.js';
 
 function updateMesh(item,map){
@@ -61,7 +62,11 @@ export class MoovRenderer {
     if(!withinScene(point))return null;
     for(let i=this.#frames.length-1;i>=0;i--){
       const frame=this.#frames[i],asset=this.#assets.get(frame.clip.assetId),local=frame.unmap(point);
-      if(asset&&local&&Math.abs(local.x)<=asset.width/2&&Math.abs(local.y)<=asset.height/2&&asset.hitTest(local))return frame;
+      if(asset&&local&&Math.abs(local.x)<=asset.width/2&&Math.abs(local.y)<=asset.height/2&&asset.hitTest(local)){
+        const mask=effectiveMask(frame.clip);
+        if(mask&&maskAt(mask,local.x/asset.width+.5,local.y/asset.height+.5)<8)continue;
+        return frame;
+      }
     }return null;
   }
   render(project,phase,selectedId,effects=new Map(),lasso=[],shapes=new Map(),options={}){
@@ -135,6 +140,7 @@ export class MoovRenderer {
         item=createPhotoMesh(asset);this.#art.addChild(item.mesh);this.#sprites.set(frame.id,item);
       }
       photoSoftness(item,softness,options.grade??null);
+      photoMask(item,frame.clip);
       item.mesh.visible=!atRest;
       if(!atRest)updateMesh(item,frame.map);
       this.#art.setChildIndex(item.mesh,index++);

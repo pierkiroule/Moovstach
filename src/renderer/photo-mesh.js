@@ -3,6 +3,7 @@ import {meshGrid} from '../mosh/deform.js';
 import {matterField} from '../mosh/feather.js';
 import {isCutMatter,wearsHalo} from '../mosh/material.js';
 import {donorCanvasOf} from './assets.js';
+import {maskBytes, unionMasks} from '../core/actor.js';
 
 const vertex=`
 in vec2 aPosition; in vec2 aUV;
@@ -20,6 +21,8 @@ void main(){
 const fragment=`
 in vec2 vUV;
 uniform sampler2D uImage; uniform sampler2D uMatter; uniform sampler2D uDonor;
+uniform sampler2D uMask; uniform sampler2D uHole;
+uniform float uMaskOn; uniform float uHoleOn;
 uniform vec2 uPixels;
 uniform float uSoftness; uniform float uHalo; uniform float uRoughness;
 uniform float uSaturation; uniform vec3 uTint; uniform vec4 uColor;
@@ -44,6 +47,11 @@ vec3 grade(vec3 c){
 }
 void main(){
   vec4 c=texture(uImage,vUV);
+  // Non-destructive actor mask: the photograph itself is never rewritten.
+  float vis=1.;
+  if(uMaskOn>.5)vis*=texture(uMask,vUV).r;
+  if(uHoleOn>.5)vis*=1.-texture(uHole,vUV).r;
+  c.a*=vis;
   vec4 edge=texture(uMatter,vUV);
   vec2 cells=vUV*uPixels/2.6;
   float n=valueNoise(cells)*.62+valueNoise(cells*2.7+17.3)*.38;
@@ -80,9 +88,10 @@ void main(){
   // highlights stay clean.
   float fleck=fract(sin(dot(floor(vUV*pixel),vec2(12.9898,78.233)))*43758.5453)-.5;
   graded=clamp(graded+fleck*uGrain*(.5+.5*(1.-abs(2.*luma(graded)-1.))),0.,1.);
-  vec3 donor=grade(texture(uDonor,vUV).rgb);
+  vec4 donorSample=texture(uDonor,vUV);
+  vec3 donor=grade(donorSample.rgb);
   float a=aCore+aHalo*(1.-aCore);
-  vec3 rgb=a>.002?(graded*aCore+donor*aHalo*(1.-aCore))/a:c.rgb;
+  vec3 rgb=a>.002?(graded*aCore+donor*aHalo*(1.-aCore)*(donorSample.a))/a:c.rgb;
   // Pixi v8 blends premultiplied alpha, so the colour carries its own alpha.
   finalColor=vec4(rgb*a*uColor.rgb,a*uColor.a);
 }`;
@@ -126,8 +135,10 @@ export function createPhotoMesh(asset){
     uImage:asset.texture.source,
     uMatter:prepareFeather(asset).source,
     uDonor:(prepareDonor(asset)??asset.texture).source,
+    uMask:Texture.WHITE.source,uHole:Texture.WHITE.source,
     photo:{
       uSoftness:{value:0,type:'f32'},
+      uMaskOn:{value:0,type:'f32'},uHoleOn:{value:0,type:'f32'},
       uHalo:{value:wearsHalo(asset)&&donorCanvasOf(asset)?1:0,type:'f32'},
       uRoughness:{value:isCutMatter(asset)?.58:.32,type:'f32'},
       uSaturation:{value:1,type:'f32'},
@@ -161,6 +172,32 @@ export function photoSoftness(item,amount,grade=null){
     if(grade.roughness!==undefined)u.uRoughness=grade.roughness;
     u.uHalo=wearsHalo(item.asset)&&donorCanvasOf(item.asset)?(grade.halo??1):0;
   }
+}
+const maskTextures=new WeakMap();
+function maskTexture(mask){
+  const version=mask.version??0,known=maskTextures.get(mask);
+  if(known&&known.version===version)return known.texture;
+  if(known)known.texture.destroy(true);
+  let texture;
+  const canvas=document.createElement('canvas');canvas.width=mask.w;canvas.height=mask.h;
+  const bytes=maskBytes(mask),image=new ImageData(mask.w,mask.h);
+  for(let i=0;i<bytes.length;i++){
+    image.data[i*4]=bytes[i];image.data[i*4+1]=bytes[i];image.data[i*4+2]=bytes[i];image.data[i*4+3]=255;
+  }
+  canvas.getContext('2d').putImageData(image,0,0);
+  texture=Texture.from(canvas);maskTextures.set(mask,{version,texture});return texture;
+}
+// Masks live in the actor's own pixel space, so any depth of LiveCut can be
+// sampled from the same photograph without duplicating its pixels.
+export function photoMask(item,actor){
+  const visible=actor.mask?maskTexture(actor.mask):null;
+  // Holes and erasures both remove matter, so they add up; the visibility mask
+  // must never be handed over as a hole, which would invert the whole actor.
+  const holes=actor.holes?(actor.erase?unionMasks(actor.holes,actor.erase):actor.holes):actor.erase??null;
+  item.shader.resources.uMask=(visible??Texture.WHITE).source;
+  item.shader.resources.uHole=(holes?maskTexture(holes):Texture.WHITE).source;
+  item.uniforms.uMaskOn=visible?1:0;
+  item.uniforms.uHoleOn=holes?1:0;
 }
 export function destroyPhotoMesh(item){
   item.mesh.destroy();item.geometry.destroy();item.shader.destroy();

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   createClip, createProject, createDocument, validateDocument, migrateDocument,
   serializeDocument, deserializeDocument, DOCUMENT_VERSION,
+  createActor, createMask, cutActor, maskPolygon, maskAt, effectiveMask,
 } from '../src/core/index.js';
 
 const clip = (id, extra = {}) => createClip({id, transform: {x: 12, y: 24}, assetId: 'a1', ...extra});
@@ -66,4 +67,42 @@ test('a bare v1 project migrates without inventing media', () => {
   assert.equal(document.binder.mode, 'mosh');
   // Already-migrated documents pass through untouched.
   assert.deepEqual(migrateDocument(document), document);
+});
+
+test('document v3 accepts actor masks, holes and cut lineage', () => {
+  const root = createActor({id: 'root', assetId: 'a1', mask: createMask(16, 16, 255)});
+  const cut = cutActor(root, {id: 'cut', mask: maskPolygon(16, 16, [{x: -.5, y: -.5}, {x: 0, y: -.5}, {x: 0, y: .5}, {x: -.5, y: .5}])});
+  root.children.push(cut);
+  const document = createDocument({project: createProject([root], 4000), assets: [asset('a1')], reserve: ['a1']});
+  const round = deserializeDocument(serializeDocument(document));
+  const restored = round.project.roots[0];
+  assert.equal(restored.children[0].sourceId, 'root');
+  assert.equal(maskAt(effectiveMask(restored), .1, .5), 0);
+  assert.equal(maskAt(restored.children[0].mask, .1, .5), 255);
+});
+
+test('document v2 stays readable and is lifted to v3 without touching the scene', () => {
+  const legacy = base();
+  legacy.version = 2;
+  const migrated = migrateDocument(structuredClone(legacy));
+  assert.equal(migrated.version, 3);
+  assert.equal(migrated.project.roots[0].id, 'c1');
+  assert.equal(migrated.look, 'mirage');
+});
+
+test('document refuses a cut that does not belong to its tree', () => {
+  const root = createActor({id: 'root', assetId: 'a1'});
+  const stray = createActor({id: 'stray', assetId: 'a1'});
+  const document = createDocument({project: createProject([root, stray], 4000), assets: [asset('a1')]});
+  document.project.roots[1].sourceId = 'nowhere';
+  assert.throws(() => validateDocument(document), /ancestor/);
+});
+
+test('document refuses an oversized or truncated mask payload', () => {
+  const root = createActor({id: 'root', assetId: 'a1'});
+  root.mask = {w: 500, h: 500, data: 'AAAA'};
+  assert.throws(() => createDocument({project: createProject([root], 4000), assets: [asset('a1')]}), /size/);
+  const truncated = createActor({id: 'root', assetId: 'a1'});
+  truncated.mask = {w: 4, h: 4, data: 'AAAA'};
+  assert.throws(() => createDocument({project: createProject([truncated], 4000), assets: [asset('a1')]}), /payload/);
 });

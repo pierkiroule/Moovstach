@@ -5,3 +5,5 @@ export * from './scene.js';
 export * from './project.js';
 export * from './document.js';
 export * from './library.js';
+export * from './actor.js';
+export * from './base64.js';

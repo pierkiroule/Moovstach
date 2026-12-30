@@ -1,7 +1,36 @@
-# DreamMosh•° — Le photocollage vivant
+# DaliLoop•° — Le photocollage vivant
 
 Matière photographique vivante : sélectionner, modeler, boucler, imbriquer. Un MoovClip est une pièce ou un
 groupe récursif, animé dans une boucle globale. Aucun serveur requis.
+
+## Couche 0 — LoopActor et LiveCut (v0.10)
+
+- Un seul objet universel : le **LoopActor**. C'est un MoovClip enrichi de champs
+  optionnels : phase locale, sourceId (filiation LiveCut), sourceMode
+  (extract ou duplicate), mask, holes, erase, matter. Photographie, fragment,
+  fragment animé, groupe, région prélevée, clone et composition sont des acteurs.
+- Les masques sont **non destructifs** : bitmap 8 bits de 192 px au maximum,
+  encodé en base64 pur (identique en Node et dans le navigateur), exprimé dans
+  l'espace pixel de la ressource photographique. Aucune copie de pixels.
+- `mask` = matière visible, `holes` = découpe (extract), `erase` = gomme.
+  La visibilité effective vaut mask ∧ ¬holes ∧ ¬erase. La gomme et la découpe
+  s'additionnent ; le masque visible n'est jamais confondu avec un trou.
+- **LiveCut** : prélever une région crée un acteur enfant qui partage la même
+  photographie et le même espace de masque, composé avec ce que la source montre
+  encore. `extract` perce la source, `duplicate` la laisse intacte. L'enfant
+  hérite de l'animation de sa source par la hiérarchie, et peut être prélevé à
+  nouveau : la chaîne est récursive et bornée par la taille des masques.
+- `sourceId` ne peut désigner qu'un ancêtre : le graphe reste acyclique par
+  construction. Groupement, dégroupement et clonage remappent les identifiants ;
+  une source interne suit le clone, une source externe est conservée quand le
+  parent reste ancêtre, et retirée lors de l'insertion d'une scène étrangère.
+- **Dégrouper** recompose la matrice du groupe dans chaque enfant (translation,
+  rotation, échelle, miroir) et replie les pistes du groupe : translation et
+  rotation s'ajoutent, échelle se multiplie, la phase se décale.
+- Document v3 : validation explicite de la phase, de la filiation et des masques ;
+  migration v2 → v3 et v1 → v3 sans perte de scène.
+- Limites assumées : le prélèvement d'un groupe animé (rendu de sous-arbre en
+  texture) et le pinceau de flux ne sont pas encore implémentés.
 
 ## Couche 1 (MoovCore)
 

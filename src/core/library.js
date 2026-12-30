@@ -2,7 +2,7 @@ import {createClip} from './scene.js';
 
 // Deep copy of a clip tree with fresh identifiers. The map records every
 // old → new correspondence so companion data (effects, shapes) follows.
-export function cloneClip(clip, newId = () => crypto.randomUUID(), map = new Map()) {
+export function cloneClip(clip, newId = () => crypto.randomUUID(), map = new Map(), {relink = true, keepExternal = true} = {}) {
   const copy = structuredClone(clip);
   const rewrite = node => {
     const next = newId();
@@ -11,15 +11,27 @@ export function cloneClip(clip, newId = () => crypto.randomUUID(), map = new Map
     node.children.forEach(rewrite);
   };
   rewrite(copy);
+  if (relink) relinkSources(copy, map, {keepExternal});
   return copy;
+}
+
+// LiveCut lineage must follow a clone; a source outside the copied tree is
+// dropped so the copy never depends on a scene it does not contain.
+export function relinkSources(node, map, {keepExternal = true} = {}) {
+  if (node.sourceId) node.sourceId = map.get(node.sourceId) ?? (keepExternal ? node.sourceId : null);
+  if (!node.sourceId) delete node.sourceMode;
+  for (const child of node.children) relinkSources(child, map, {keepExternal});
+  return node;
 }
 
 // A saved composition becomes one reusable act. Children keep their world
 // placement because the group itself sits at the origin.
-export function groupClips(clips, {name = 'Composition', id = crypto.randomUUID(), newId} = {}) {
+export function groupClips(clips, {name = 'Composition', id = crypto.randomUUID(), newId, keepExternal = true} = {}) {
   if (!Array.isArray(clips) || !clips.length) throw new TypeError('Composition vide');
   const map = new Map();
-  const children = clips.map(clip => cloneClip(clip, newId, map));
+  // Clone everything first: sources may point at a sibling cloned later.
+  const children = clips.map(clip => cloneClip(clip, newId, map, {relink: false}));
+  for (const child of children) relinkSources(child, map, {keepExternal});
   return {clip: createClip({id, name, children}), map};
 }
 

@@ -1,10 +1,11 @@
 import {SCHEMA_VERSION, validateProject} from './project.js';
+import {validateActorTree} from './actor.js';
 
 // The document wraps a validated project with everything the editor needs to
 // reopen a session. Media pixels live outside this structure: the storage
 // layer keeps them as blobs and refers to them by mediaId, so this module
 // stays pure and testable in Node.
-export const DOCUMENT_VERSION = 2;
+export const DOCUMENT_VERSION = 3;
 export const DOCUMENT_APP = 'daliloop';
 export const EDIT_CADENCES = Object.freeze([4, 8, 12, 30]);
 export const HEALING_MODES = Object.freeze(['off', 'natural', 'dream', 'dynamic']);
@@ -70,9 +71,12 @@ function validateEditState(document, clipIds) {
   }
 }
 
+const ACCEPTED = Object.freeze([2, DOCUMENT_VERSION]);
+
 export function validateDocument(document) {
-  require(record(document) && document.version === DOCUMENT_VERSION && document.app === DOCUMENT_APP, 'Unsupported document version');
+  require(record(document) && ACCEPTED.includes(document.version) && document.app === DOCUMENT_APP, 'Unsupported document version');
   validateProject(document.project);
+  validateActorTree(document.project.roots);
   require(EDIT_CADENCES.includes(document.cadence), 'Invalid cadence');
   require(record(document.binder) && typeof document.binder.mode === 'string' && document.binder.mode.trim(), 'Invalid binder mode');
   require(finite(document.binder.intensity) && document.binder.intensity >= 0 && document.binder.intensity <= 1, 'Invalid binder intensity');
@@ -115,8 +119,8 @@ export function createDocument({
 // the scene and asks the artist to re-import photographs.
 export function migrateDocument(value) {
   const parsed = typeof value === 'string' ? JSON.parse(value) : value;
-  if (record(parsed) && parsed.version === DOCUMENT_VERSION && parsed.app === DOCUMENT_APP) {
-    return validateDocument(parsed);
+  if (record(parsed) && ACCEPTED.includes(parsed.version) && parsed.app === DOCUMENT_APP) {
+    return validateDocument({...parsed, version: DOCUMENT_VERSION});
   }
   const legacy = record(parsed) && parsed.version === 1 && parsed.project === undefined ? parsed : parsed?.project;
   if (record(legacy) && legacy.version === SCHEMA_VERSION) {
