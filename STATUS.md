@@ -19,10 +19,14 @@
 - **Boucle et format** : tout repose sur la phase universelle ; le dernier
   trajet ramène au premier cadre. Document v4 (`dream`), migration automatique
   depuis v2 et v3, validée par tests.
-- Vérifié en Chromium réel : 3 cadres (zooms 1,43 / 6,55 / 3,67) posés puis
-  parcourus, mouvement inter-images 79,7 puis 70,3 (0 à l'arrêt), 60,5 img/s
-  en rendu logiciel headless, export image 1080 × 1920 sans aucun pixel de
-  guide, enregistrement puis rechargement conservant les 3 cadres.
+- Vérifié en Chromium réel (dev puis production GitHub Pages) : 3 cadres
+  (zooms 1,43 / 6,55 / 3,67) posés au doigt puis parcourus, mouvement
+  inter-images 95,2 puis 73,4 (0 à l'arrêt), 60,5 img/s en rendu logiciel
+  headless, export image 1080 × 1920 sans aucun pixel de guide, vidéo webm
+  de 201 Ko, enregistrement puis rechargement conservant les 3 cadres.
+- Export fidèle : l'image exportée pendant le voyage reprend la caméra du
+  dernier rendu — cadrage sur la voiture pendant le voyage, photo entière à
+  l'arrêt (deux fichiers comparés).
 - 118 tests Node.
 - Limites : pas de rotation de caméra (la vue n'a pas de canal d'angle), pas
   de redimensionnement/rotation d'un cadre existant, pas d'interpolation
