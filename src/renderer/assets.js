@@ -48,7 +48,7 @@ export class ImageAssets {
   }
   addMaterial(data,name,original){
     const asset=this.addGenerated({...data,name,original});
-    asset.material={rest:data.rest,texture:Texture.from(data.donor)};
+    asset.material={rest:data.rest,outline:data.outline,texture:Texture.from(data.donor)};
     return asset;
   }
   remove(id){

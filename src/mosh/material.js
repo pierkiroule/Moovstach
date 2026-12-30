@@ -1,4 +1,5 @@
 import {localMatrix,transformPoint} from '../core/index.js';
+import {deformPoint} from './deform.js';
 
 // Nearest available photographic matter, calculated once on a small preview.
 // All seeds are outside the selection and opaque; no invented image content.
@@ -19,10 +20,10 @@ export function donorField(rgba, mask, width, height){
 export function motionFromRest(frame,rest,width,height){
   const base=localMatrix(rest,{x:0,y:0}), current=frame.local;
   const sample=(x,y)=>{
-    const a=transformPoint(base,{x,y}),b=transformPoint(current,{x,y});
+    const a=transformPoint(base,{x,y}),b=transformPoint(current,deformPoint(frame.field,{x,y},width,height));
     return [(b.x-a.x)/Math.max(1,width),(b.y-a.y)/Math.max(1,height)];
   };
-  const center=sample(0,0), probes=[center,...[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>sample(x*width/2,y*height/2))];
+  const center=sample(0,0), probes=[center,...[[-1,-1],[1,-1],[1,1],[-1,1],[-1,0],[1,0],[0,-1],[0,1]].map(([x,y])=>sample(x*width/2,y*height/2))];
   const strongest=probes.reduce((a,b)=>Math.hypot(...b)>Math.hypot(...a)?b:a);
   const magnitude=Math.hypot(...strongest);
   const direction=Math.hypot(...center)>magnitude*.2?center:strongest;
@@ -48,13 +49,16 @@ export function selectionPolygon(points,radius){
 export function makeMaterial(asset,localPoints){
   const sw=asset.source.width,sh=asset.source.height;
   const points=localPoints.map(p=>({x:(p.x/asset.width+.5)*sw,y:(p.y/asset.height+.5)*sh}));
-  const minX=Math.max(0,Math.floor(Math.min(...points.map(p=>p.x)))),minY=Math.max(0,Math.floor(Math.min(...points.map(p=>p.y))));
-  const maxX=Math.min(sw,Math.ceil(Math.max(...points.map(p=>p.x)))),maxY=Math.min(sh,Math.ceil(Math.max(...points.map(p=>p.y))));
+  const bx=Math.min(...points.map(p=>p.x)),by=Math.min(...points.map(p=>p.y)),ex=Math.max(...points.map(p=>p.x)),ey=Math.max(...points.map(p=>p.y));
+  const feather=Math.max(1,Math.min(9,Math.min(ex-bx,ey-by)*.025)),pad=Math.ceil(feather*3);
+  const minX=Math.max(0,Math.floor(bx)-pad),minY=Math.max(0,Math.floor(by)-pad);
+  const maxX=Math.min(sw,Math.ceil(ex)+pad),maxY=Math.min(sh,Math.ceil(ey)+pad);
   const w=maxX-minX,h=maxY-minY;if(w<2||h<2)throw new Error('Zone trop petite.');
   const fragment=canvas(w,h),fc=fragment.getContext('2d',{willReadFrequently:true});
   fc.save();fc.translate(-minX,-minY);fc.drawImage(asset.source,0,0);
   fc.globalCompositeOperation='destination-in';
-  const mask=canvas(w,h),mc=mask.getContext('2d');paintMask(mc,points.map(p=>({x:p.x-minX,y:p.y-minY})));
+  const hardMask=canvas(w,h),mc=hardMask.getContext('2d');paintMask(mc,points.map(p=>({x:p.x-minX,y:p.y-minY})));
+  const mask=canvas(w,h),soft=mask.getContext('2d');soft.filter='blur('+feather+'px)';soft.drawImage(hardMask,0,0);
   fc.drawImage(mask,minX,minY);fc.restore();
   const frag=fc.getImageData(0,0,w,h);
   if(!frag.data.some((v,i)=>i%4===3&&v>16))throw new Error('Aucune matière visible dans la zone.');
@@ -83,5 +87,5 @@ export function makeMaterial(asset,localPoints){
   dc.putImageData(image,0,0);
   const width=w/sw*asset.width,height=h/sh*asset.height;
   const rest={x:(minX+w/2)/sw*asset.width-asset.width/2,y:(minY+h/2)/sh*asset.height-asset.height/2,rotation:0,scaleX:1,scaleY:1};
-  return {rgba:frag.data,pixelWidth:w,pixelHeight:h,width,height,rest,donor};
+  return {rgba:frag.data,pixelWidth:w,pixelHeight:h,width,height,rest,donor,outline:localPoints.map(p=>({x:p.x-rest.x,y:p.y-rest.y}))};
 }

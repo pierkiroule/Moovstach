@@ -1,12 +1,12 @@
 # Statut — 2026-12-30
 
-- v0.4 : nouvelle direction « La photo à modeler ». MoovCore conservé sans
-  changement de schéma ; MoovRenderer adapté au rendu WebGL MoovMosh.
-- Lasso/toucher, clips enfants, REC gestuel, pistes cycliques, pincement,
-  rotation, étirement, 4 styles GPU et intensité par clip.
-- Ancien cutter/IA retiré du parcours actif ; pas de modèle IA téléchargé.
-  Fond original intact ; matière voisine diffusée dans l'empreinte révélée.
-- Tests : 38 tests Node, compilation Vite et essai navigateur mobile émulé.
-  Pas encore testé sur téléphone physique ; pas de restauration sémantique,
-  de maillage libre, ni de persistance/export.
-- Prochaine étape : évaluer la matière et le geste sur smartphone.
+- v0.5 : interface Sélectionner / REC, pivot interne. Bord de sélection souple.
+- Maillage déformable : traction locale, translation résiduelle, pincement,
+  étirement ; déformation héritée par les clips enfants et picking inversé.
+- Sillage MoovMosh : étirement directionnel de la matière photographique,
+  quatre styles et intensité. Source intacte, aucun modèle IA actif.
+- Looper : échantillonnage régulier, lissage et fermeture progressive ;
+  formes synchronisées avec les pistes existantes, sans changement MoovCore.
+- Tests : 43 tests Node, compilation Vite et navigateur mobile émulé.
+  Pas encore testé sur téléphone physique ; rendu artistique à affiner.
+- Pas de restauration sémantique ni de persistance/export.

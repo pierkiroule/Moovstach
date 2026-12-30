@@ -34,27 +34,34 @@ groupe récursif, animé dans une boucle globale. Aucun serveur requis.
 - Atelier tactile et souris, horloge indépendante du rendu.
 - Vite pour le développement et la compilation; core-lab.html reste accessible.
 
-## Couche 3 — MoovMosh et looper (v0.4, remplace le parcours MoovCutter)
+## Couche 3 — MoovMosh et looper (v0.5, remplace le parcours MoovCutter)
 
 - Lasso libre ou sélection circulaire au toucher, sans segmentation IA.
-  Masque antialiasé et source intacte. La sélection devient un enfant MoovClip.
-- REC automatique après sélection : un doigt pour déplacer, deux doigts pour
-  tourner et redimensionner. Élastique/Liquide : étirement non uniforme.
-  Pivot modifiable sur un clip fixe, avant enregistrement.
-- Capture en pistes MoovCore existantes, interpolation circulaire, retour
-  progressif au début. Période proche de la durée du geste, quantifiée en
+  Masque antialiasé à bord progressif et source intacte. La sélection devient un enfant MoovClip.
+- REC automatique après sélection : un doigt tire localement la matière
+  (Papier : déplacement rigide), deux doigts tournent et redimensionnent.
+  Élastique/Liquide : étirement non uniforme. Pivot interne uniquement.
+- Champ de déplacement 5×5 à interpolation douce, maillage 12×12.
+  Gradient borné (<1) pour éviter le repli et conserver l’inversion tactile.
+  L’excédent du geste devient translation ; le point saisi suit le doigt.
+  Déformation héritée récursivement et inversée pour le lasso/picking.
+- Capture en pistes MoovCore existantes + champ de forme externe,
+  rééchantillonnage ~30 Hz, lissage et fermeture progressive. Période proche de la durée du geste, quantifiée en
   subdivisions entières de la scène ; les autres clips continuent à jouer.
 - MoovMosh : champ donneur calculé une fois sur une prévisualisation ≤480 px
   par propagation de la texture visible hors masque. Patch ancré dans le repère
   parent et limité à l'empreinte originale. Shader GPU WebGL, décalage UV
   directionnel selon la transformation, diffusion et variantes Papier,
-  Élastique, Liquide, Mosh. À la pose d'origine, le patch disparaît.
+  Élastique, Liquide, Mosh. Un maillage de sillage étire aussi la matière
+  entre l’origine et le fragment déplacé. À la pose initiale, les patches
+  disparaissent.
 - Pas de feedback cumulatif ni de modification des images originales ; le
   rendu est déterministe pour chaque phase. Pas de modèle ML actif.
 - Les effets sont propres au clip et en mémoire ; schéma MoovCore inchangé.
   Ancienne couche Cutter conservée hors du bundle actif pour réutilisation.
 - Limites : lasso manuel, texture étirée plutôt que fond réel reconstitué,
-  pas de maillage libre ni de persistance des médias/FX, WebGL requis.
+  modelage limité par la stabilité du champ, pas de persistance des
+  médias/FX/formes, WebGL requis.
 
 ## Suite
 

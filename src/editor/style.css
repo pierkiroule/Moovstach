@@ -36,3 +36,7 @@ button:disabled{opacity:.42;cursor:default}
 .mosh-options select{font:inherit;border:1px solid var(--line);background:#fffdf7;border-radius:6px;padding:7px}
 .mosh-options input{width:55%;accent-color:var(--accent)}
 @media(max-width:720px){.clip-actions{grid-template-columns:repeat(2,1fr)}.stage{height:clamp(240px,75vw,440px)}}
+
+.toolbar button{flex:1;min-height:46px}
+
+.brand .version{font:10px system-ui,sans-serif;letter-spacing:0;color:#7a776d;margin-left:6px;vertical-align:middle}

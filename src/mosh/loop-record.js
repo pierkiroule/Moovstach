@@ -1,17 +1,50 @@
 import {CHANNELS,wrap} from '../core/index.js';
+import {interpolateField} from './deform.js';
 
-// Each recorded clip repeats an integer number of times in the scene cycle.
-// This makes nested clips exactly periodic; the tail interpolates to key zero.
-export function recordTracks(samples,durationMs,phase){
-  if(samples.length<2)return [];
-  const elapsed=Math.max(1,samples.at(-1).time);
-  const desired=elapsed+Math.max(250,Math.min(1000,elapsed*.3));
-  const cycles=Math.max(1,Math.min(60,Math.round(durationMs/desired)));
-  const end=Math.min(.85,elapsed/(durationMs/cycles));
+const mix=(a,b,t)=>Object.fromEntries(CHANNELS.map(k=>[k,a[k]+(k==='rotation'?wrap(b[k]-a[k]+Math.PI,2*Math.PI)-Math.PI:b[k]-a[k])*t]));
+const smoothStep=t=>t*t*(3-2*t);
+function between(a,b,t){return {transform:mix(a.transform,b.transform,t),field:interpolateField(a.field,b.field,t)};}
+
+// Uniform temporal sampling, gentle 3-point smoothing, separately eased
+// closure. Dense linear tracks do not introduce a stop at every recorded key.
+export function recordTimeline(samples,durationMs){
   const distinct=samples.filter((s,i)=>i===0||s.time>samples[i-1].time);
-  if(distinct.length<2)return [];
-  return CHANNELS.map(channel=>({channel,cycles,offset:wrap(-phase*cycles),easing:'smooth',
-    keys:distinct.map(s=>({phase:s.time/elapsed*end,value:s.transform[channel]}))}));
+  if(distinct.length<2)return null;
+  const elapsed=Math.max(1,distinct.at(-1).time);
+  const desired=Math.max(1000,elapsed+Math.max(300,Math.min(1200,elapsed*.4)));
+  const cycles=Math.max(1,Math.min(60,Math.round(durationMs/desired)));
+  const end=Math.min(.82,elapsed/(durationMs/cycles));
+  const count=Math.max(2,Math.min(1800,Math.ceil(elapsed/33)));
+  const raw=[];let cursor=0;
+  for(let i=0;i<=count;i++){
+    const time=elapsed*i/count;
+    while(cursor<distinct.length-2&&distinct[cursor+1].time<time)cursor++;
+    const a=distinct[cursor],b=distinct[cursor+1],t=(time-a.time)/(b.time-a.time);
+    raw.push({...between(a,b,t),phase:i/count*end});
+  }
+  const keys=raw.map((k,i)=>i===0||i===raw.length-1?k:{...between(k,between(raw[i-1],raw[i+1],.5),.35),phase:k.phase});
+  const steps=Math.max(5,Math.min(45,Math.ceil((durationMs/cycles)*(1-end)/33)));
+  for(let i=1;i<steps;i++)keys.push({...between(keys[count],keys[0],smoothStep(i/steps)),phase:end+(1-end)*i/steps});
+  return {cycles,end,keys};
+}
+export function timelineTracks(timeline,offset){
+  if(!timeline)return [];
+  return CHANNELS.map(channel=>({channel,cycles:timeline.cycles,offset,easing:'linear',
+    keys:timeline.keys.map(k=>({phase:k.phase,value:k.transform[channel]}))}));
+}
+export function recordTracks(samples,durationMs,phase){
+  const t=recordTimeline(samples,durationMs);
+  return t?timelineTracks(t,wrap(-phase*t.cycles)):[];
+}
+
+export function sampleShape(shape,phase){
+  if(!shape)return null;
+  if(shape.live)return shape.field;
+  const {keys,cycles,offset}=shape,p=wrap(phase*cycles+offset);
+  let lo=0,hi=keys.length;
+  while(lo<hi){const m=(lo+hi)>>1;if(keys[m].phase<=p)lo=m+1;else hi=m;}
+  const a=keys[(lo+keys.length-1)%keys.length],b=keys[lo%keys.length];
+  const span=wrap(b.phase-a.phase);return interpolateField(a.field,b.field,span?wrap(p-a.phase)/span:0);
 }
 
 // Similarity transform of two touch points around their midpoint.
