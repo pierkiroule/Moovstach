@@ -3,6 +3,17 @@
 Matière photographique vivante : sélectionner, modeler, boucler, imbriquer. Un MoovClip est une pièce ou un
 groupe récursif, animé dans une boucle globale. Aucun serveur requis.
 
+## Atelier en deux temps (v0.12.0)
+
+- Composer : photos directement sur la table, découpe, assemblage tactile,
+  réserve et imbrication. La lecture des boucles est suspendue.
+- Animer : toucher une pièce, enregistrer un geste, relâcher pour boucler ;
+  lire, mettre en pause, contempler ou exporter. Ranger une pièce animée
+  reste possible. Le retour à Composer conserve les boucles.
+- Un seul canvas et un seul document. Les outils secondaires sont
+  contextuels ; les réglages globaux restent dans Projet. Le noyau,
+  les shaders et le format du document restent inchangés.
+
 ## Consolidation du geste fractal (v0.11.1)
 
 - Le prélèvement s'applique à une matière complète, même si elle possède

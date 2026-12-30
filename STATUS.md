@@ -1,4 +1,9 @@
 # Statut — 2026-12-30
+## v0.12.0 — Atelier en deux temps
+- Composer : import direct, découpe, assemblage tactile, réserve et groupes ; lecture suspendue.
+- Animer : sélectionner, enregistrer un geste, boucler, ranger, contempler. Retour libre à Composer sans perdre les boucles.
+- Interface mobile allégée, outils secondaires contextuels. Noyau, shaders, stockage et format v4 préservés.
+- 129 tests Node et build Vite réussis ; validation tactile sur smartphone à faire (Chromium local indisponible).
 ## v0.11.1 — Geste fractal
 - Prélèvement d'une composition photographique avec ses descendants ; rejet des contours vides, pose figée pendant le lasso, retour à la manipulation directe.
 - Sélection bornée au niveau actif, annuler/rétablir conserve le contexte ; ouverture d'une matière enregistrée sans écraser sa fiche.

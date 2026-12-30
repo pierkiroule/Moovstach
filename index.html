@@ -5,27 +5,45 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f2eb">
   <meta name="description" content="DaliLoop, atelier de photocollage surréaliste animé. Découper le réel. Animer l'imaginaire.">
-  <title>DaliLoop•° v0.11.1 — Découper le réel. Animer l'imaginaire.</title>
+  <title>DaliLoop•° v0.12.0 — Découper le réel. Animer l'imaginaire.</title>
   <link rel="stylesheet" href="./src/editor/style.css">
 </head>
 <body>
   <header>
-    <span class="brand">DaliLoop<span>•°</span><small class="version">0.11.1</small></span>
+    <span class="brand">DaliLoop<span>•°</span><small class="version">0.12.0</small></span>
     <div class="top-actions">
       <button id="undo-top" aria-label="Annuler">↶</button>
       <button id="redo-top" aria-label="Rétablir">↷</button>
-      <button id="project-toggle" aria-label="Projet" aria-expanded="false">•••</button>
+      <button id="project-toggle" aria-label="Projet" aria-expanded="false">Projet</button>
     </div>
   </header>
   <main>
     <section class="workspace" aria-label="Atelier">
-      <nav hidden class="toolbar workshops" aria-label="Ateliers">
-        <button data-workshop="cut" aria-pressed="true">Découper</button>
-        <button data-workshop="compose" aria-pressed="false">Composer</button>
-        <button data-workshop="animate" aria-pressed="false">Animer</button>
+      <nav class="phase-tabs" aria-label="Étapes de création">
+        <button id="phase-compose" aria-pressed="true"><span>✂</span> Composer</button>
+        <button id="phase-animate" aria-pressed="false"><span>▷</span> Animer</button>
       </nav>
-      <div class="workshop-actions tool-sheet" id="cut-actions">
-        <button id="cut-whole" class="primary">Utiliser entière</button>
+      <div class="stage" id="stage">
+        <div class="stage-chrome">
+          <button id="level-back" hidden>‹ Retour</button>
+          <span id="level-name"></span>
+          <button id="pieces-toggle" aria-expanded="false">Pièces</button><button id="fit-view" title="Recentrer" aria-label="Recentrer">⌖</button>
+        </div>
+        <div class="empty" id="empty"><strong>Composer un collage</strong><span>Importez une photo ou choisissez une matière.</span><button id="start-import" class="primary">+ Importer une photo</button></div>
+      </div>
+      <div id="action-strip" class="action-strip">
+        <div class="selection-line"><strong id="selection-name"></strong><span id="active-tool"></span></div>
+        <div id="selection-actions" class="selection-actions">
+          <button id="matter-cut"><span>✂</span> Découper</button>
+          <button id="matter-animate" class="primary"><span>●</span> Enregistrer</button>
+          <button id="matter-stash"><span>↓</span> Ranger</button>
+          <button id="matter-enter"><span>▣</span> Entrer</button>
+          <button id="matter-toggle" aria-label="Autres outils de la pièce" aria-expanded="false"><span>•••</span> Plus</button>
+        </div>
+        <button id="done-tool" hidden>Terminer</button>
+      </div>
+      <div class="tool-controls" id="tool-controls">      <div class="workshop-actions tool-sheet" id="cut-actions">
+        <button id="cut-whole">Retour sans découpe</button>
         <label>Méthode <select id="cut-method"><option value="lasso">Lasso</option><option value="magnetic">Magnétique</option><option value="ai">IA locale · 44 Mo</option></select></label>
         <div class="cut-correction" id="correction" hidden>
           <button data-correction="add" aria-pressed="true">+ Pinceau</button>
@@ -33,22 +51,6 @@
           <button id="validate-cut" class="primary">Valider la découpe</button>
         </div>
         <button id="cancel-cut" hidden>Annuler</button>
-      </div>
-      <div class="workshop-actions advanced-only" id="compose-actions" hidden>
-        <button id="model" aria-pressed="false">Modeler</button>
-        <button id="magnet" aria-pressed="true">Magnétisme</button>
-        <button id="flip-h">Symétrie ↔</button>
-        <button id="flip-v">Symétrie ↕</button>
-      </div>
-      <div class="workshop-actions advanced-only" id="animate-actions" hidden>
-        <button id="rec" data-tool="record" aria-pressed="true"><span class="rec-dot"></span> REC</button>
-        <button data-tool="subclip" aria-pressed="false">Prélever</button>
-        <button data-tool="erase" aria-pressed="false">Gomme</button>
-        <button data-tool="flow" aria-pressed="false">Insuffler</button>
-        <button data-tool="typo" aria-pressed="false">Texte</button>
-        <button data-tool="frames" aria-pressed="false">Cadres</button>
-        <label class="brush">Pinceau <input id="erase-size" type="range" min="2" max="40" value="12" aria-label="Taille du pinceau"></label>
-        <label class="cadence">Cadence <select id="cadence" aria-label="Cadence stop-motion"><option value="4">4 i/s</option><option value="8" selected>8 i/s</option><option value="12">12 i/s</option><option value="30">30 i/s</option></select></label>
       </div>
       <div class="workshop-actions" id="dream-controls" hidden>
         <button id="dream-draw" aria-pressed="true">Dessiner</button>
@@ -68,42 +70,21 @@
         <label>Angle <input id="typo-angle" type="range" min="-45" max="45" value="0" aria-label="Rotation du mot"></label>
         <button id="typo-cut">Prélever</button><button id="typo-hole">Évider</button><button id="typo-split">Séparer</button>
       </div>
-      <div class="workshop-actions" id="heal-controls" hidden><label>Cicatrisation <select id="heal"><option value="off">Sans</option><option value="natural">Naturelle</option><option value="dream">Onirique</option><option value="dynamic">Dynamique</option></select></label></div>
-      <div class="workshop-actions binder-controls" id="binder-controls" hidden>
-        <label>Ambiance <select id="preset" aria-label="Ambiance artistique"></select></label>
-        <label>Liant <select id="binder"><option value="mosh">Mosh</option><option value="wake">Sillage</option><option value="watercolor">Aquarelle</option><option value="off">Sans</option></select></label>
-        <label>Intensité <input id="binder-intensity" type="range" min="0" max="100" value="70" aria-label="Intensité du liant"></label>
+
+        <div id="brush-controls" class="workshop-actions" hidden>        <label class="brush">Pinceau <input id="erase-size" type="range" min="2" max="40" value="12" aria-label="Taille du pinceau"></label></div>
       </div>
-      <div class="stage" id="stage">
-        <div class="stage-chrome">
-          <button id="level-back" hidden>‹ Retour</button>
-          <span id="level-name"></span>
-          <button id="fit-view" title="Recentrer" aria-label="Recentrer">⌖</button>
-        </div>
-        <div class="empty" id="empty"><strong>Découper le réel. Animer l'imaginaire.</strong><span>Importez une photo ou choisissez une matière.</span><button id="start-import" class="primary">+ Importer une photo</button></div>
-      </div>
-      <div id="action-strip" class="action-strip">
-        <button id="matter-toggle" aria-expanded="false" disabled>◆ Matière</button>
-        <span id="active-tool"></span>
-        <button id="done-tool" hidden>✓ Terminer</button>
-      </div>
-      <div class="feedback">
-        <p id="status" role="status" aria-live="polite"></p>
-        <div class="history-actions"><button id="undo" aria-label="Annuler la dernière action" title="Annuler" disabled>↶</button><button id="redo" aria-label="Rétablir la dernière action" title="Rétablir" disabled>↷</button></div>
-      </div>
+      <p class="feedback" id="status" role="status" aria-live="polite"></p>
       <div class="transport" id="transport" hidden>
         <button id="play" aria-label="Lire">Lire</button>
         <div class="progress" role="progressbar" aria-label="Progression de la boucle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress"><div id="bar"></div></div>
-        <label><input id="duration" type="number" min="1" max="60" step="1" value="4" aria-label="Durée du cycle"> s</label>
       </div>
-      <p class="hint" id="hint">Entourez une zone ou touchez-la pour la modeler.</p>
     </section>
     <aside id="reserve-tray" hidden>
       <div class="tray-head"><h2>Mes matières</h2><label class="primary file-action">+ Photo<input id="import" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" multiple></label><button id="reserve-close" aria-label="Fermer la réserve">✕</button></div>
-      <h3 id="reserve-title">Photos et découpes</h3>
+      <h3 id="reserve-title">Photos</h3>
       <div id="reserve" class="reserve" aria-label="Réserve de matières"></div>
       <section id="library-section">
-        <h3>Matières vivantes</h3>
+        <h3>Collages et matières animées</h3>
         <div class="library-save" hidden>
           <input id="project-name" type="text" maxlength="60" placeholder="Nom de la scène" aria-label="Nom de la scène">
           <button id="save-project" class="primary">Enregistrer</button>
@@ -115,51 +96,63 @@
     <section id="matter-menu" class="floating-panel" hidden aria-label="Actions de la matière">
       <div class="tray-head"><strong id="matter-name">Matière</strong><button id="matter-close" aria-label="Fermer le menu">✕</button></div>
       <div class="matter-grid">
-        <button id="matter-cut">✂ Découper</button>
-        <button id="matter-animate">● Animer</button>
-        <button id="matter-stash" class="primary">↓ Ranger</button>
-        <button id="matter-move">↔ Déplacer</button>
-        <button id="matter-enter">▣ Entrer</button>
-        <button id="matter-copy">＋ Dupliquer</button>
-        <button id="matter-erase">◩ Gomme</button>
-        <button id="matter-flow">≈ Insuffler</button>
-        <button id="matter-text">T Texte</button>
+        <button id="matter-copy">Dupliquer</button>
+        <button id="matter-erase">Gomme</button>
+        <button id="matter-flow">Mouvement de matière</button>
+        <button id="matter-text">Découpe texte</button>
+        <button id="assisted-cut">Détourage assisté</button>
+        <button id="remove" class="danger">Supprimer</button>
       </div>
-      <details id="matter-more"><summary>Plus d’outils</summary>
-      <section id="scene-controls" hidden>
-      <h2>Composition</h2>
-      <div id="clips" class="clips"></div>
-      <div class="mosh-options" id="fx" hidden>
-        <label>Matière <select id="style"><option value="0">Papier</option><option value="1">Élastique</option><option value="2">Liquide</option><option value="3" selected>Mosh</option></select></label>
-        <label>Intensité <input id="intensity" type="range" min="0" max="100" value="65"></label>
+      <section id="scene-controls">
+        <div class="mosh-options" id="fx" hidden>
+          <label>Style du mouvement <select id="style"><option value="0">Papier</option><option value="1">Élastique</option><option value="2">Liquide</option><option value="3" selected>Mosh</option></select></label>
+          <label>Intensité <input id="intensity" type="range" min="0" max="100" value="65"></label>
+        </div>
+              <div class="workshop-actions" id="heal-controls" hidden><label>Cicatrisation <select id="heal"><option value="off">Sans</option><option value="natural">Naturelle</option><option value="dream">Onirique</option><option value="dynamic">Dynamique</option></select></label></div>
 
+        <div class="clip-actions">
+          <button id="up" disabled>Vers l’avant</button><button id="down" disabled>Vers l’arrière</button>
+          <button id="ungroup" disabled>Dégrouper</button><button id="reset-loop" disabled>Effacer la boucle</button>
+          <button id="clear-flow" disabled>Effacer le flux</button>
+        </div>
+              <div class="workshop-actions advanced-only" id="compose-actions" hidden>
+        <button id="model" aria-pressed="false">Modeler</button>
+        <button id="magnet" aria-pressed="true">Magnétisme</button>
+        <button id="flip-h">Symétrie ↔</button>
+        <button id="flip-v">Symétrie ↕</button>
       </div>
-      <div class="clip-actions">
-        <button id="up" disabled>Monter</button><button id="down" disabled>Descendre</button>
-        <button id="duplicate" disabled>Dupliquer</button>
-        <button id="group" disabled>Grouper</button><button id="ungroup" disabled>Dégrouper</button>
-        <button id="reset-loop" disabled>Effacer la boucle</button><button id="clear-flow" disabled>Effacer le flux</button><button id="remove" disabled>Supprimer</button>
 
-      </div>
       </section>
-      </details>
+    </section>
+    <section id="pieces-panel" class="floating-panel" hidden aria-label="Pièces du niveau">
+      <div class="tray-head"><strong>Pièces du niveau</strong><button id="pieces-close" aria-label="Fermer">✕</button></div>
+      <div id="clips" class="clips"></div>
+      <button id="group" disabled>Grouper toutes les pièces du niveau</button>
     </section>
     <section id="project-menu" class="floating-panel" hidden aria-label="Projet">
       <div class="tray-head"><strong>Mon rêve</strong><button id="project-close" aria-label="Fermer">✕</button></div>
       <button id="save-shortcut" class="primary">Enregistrer la composition</button>
       <label class="file-action">Ouvrir un projet<input id="project-file" type="file" accept=".daliloop,application/json,text/plain"></label>
       <button id="project-new">Nouvelle composition</button>
-      <button id="look-toggle">Ambiance et liant</button>
-      <button id="project-settings">Cadence et durée</button>
-      <a class="lab" href="./core-lab.html">Laboratoire</a>
+      <details id="look-toggle"><summary>Ambiance et liant</summary>      <div class="workshop-actions binder-controls" id="binder-controls" hidden>
+        <label>Ambiance <select id="preset" aria-label="Ambiance artistique"></select></label>
+        <label>Liant <select id="binder"><option value="mosh">Mosh</option><option value="wake">Sillage</option><option value="watercolor">Aquarelle</option><option value="off">Sans</option></select></label>
+        <label>Intensité <input id="binder-intensity" type="range" min="0" max="100" value="70" aria-label="Intensité du liant"></label>
+      </div>
+</details>
+      <details id="project-settings"><summary>Durée et cadence</summary>
+        <label class="row">Durée de la boucle <span><input id="duration" type="number" min="1" max="60" step="1" value="4" aria-label="Durée du cycle"> s</span></label>
+                <label class="cadence">Cadence <select id="cadence" aria-label="Cadence stop-motion"><option value="4">4 i/s</option><option value="8" selected>8 i/s</option><option value="12">12 i/s</option><option value="30">30 i/s</option></select></label>
+      </details>
+      <button id="navigate-toggle" aria-pressed="false">Naviguer sur la table</button>
+      <button id="frames-toggle" aria-pressed="false">Cadres du voyage</button>
+      <button id="sound-open" aria-haspopup="dialog">Son et micro</button>
     </section>
-    <nav class="dock" aria-label="Outils de création">
-      <button id="reserve-toggle" aria-expanded="false"><span>▤</span>Réserve</button>
-      <button id="navigate-toggle" aria-pressed="false"><span>✥</span>Naviguer</button>
-      <button id="sound-open" aria-haspopup="dialog"><span>♪</span>Son</button>
-      <button id="frames-toggle" aria-pressed="false"><span>▣</span>Cadres</button>
+    <nav class="dock" aria-label="Actions globales">
+      <button id="add-photo"><span>＋</span> Photo</button>
+      <button id="reserve-toggle" aria-expanded="false"><span>▤</span> Réserve</button>
       <button id="preview-toggle" aria-pressed="false"><span>▷</span>Voir</button>
-      <button id="export-open" aria-haspopup="dialog"><span>↑</span>Exporter</button>
+      <button id="export-open" aria-haspopup="dialog"><span>↑</span> Exporter</button>
     </nav>
   </main>
   <dialog id="sheet" aria-labelledby="sheet-title">
