@@ -57,3 +57,19 @@ test('bridge stays anchored at the back and extends in the direction of the gest
   near(bridgePoint({x:50,y:0},100,80,40,0,1),{x:90,y:0});
   near(bridgePoint({x:10,y:15},100,80,0,0,1),{x:10,y:15});
 });
+
+test('audio pulse scales a clip about its origin and stays invertible',()=>{
+  const parent=createClip({id:'p',assetId:'a',transform:{x:100,y:40}});
+  const child=createClip({id:'c',assetId:'b',transform:{x:20,y:0}});
+  parent.children.push(child);
+  const roots=[parent];
+  const flat=materialFrames(evaluateScene(roots,0),()=>({width:100,height:100}),()=>null);
+  const pulsed=materialFrames(evaluateScene(roots,0),()=>({width:100,height:100}),()=>null,()=>1.2);
+  const plain=flat[0].map({x:10,y:0}),grown=pulsed[0].map({x:10,y:0});
+  near(grown,{x:100+1.2*10,y:40});
+  near(plain,{x:110,y:40});
+  near(pulsed[0].unmap(grown),{x:10,y:0});
+  // The child inherits the parent's breath through the transform chain.
+  const childGrown=pulsed[1].map({x:0,y:0}),childPlain=flat[1].map({x:0,y:0});
+  assert.ok(Math.abs(childGrown.x-childPlain.x)>1);
+});

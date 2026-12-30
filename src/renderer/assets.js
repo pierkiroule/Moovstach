@@ -50,7 +50,19 @@ export class ImageAssets {
   }
   addMaterial(data,name,original){
     const asset=this.addGenerated({...data,name,original});
-    asset.material={rest:data.rest,outline:data.outline,texture:Texture.from(data.donor)};
+    asset.material={rest:data.rest,outline:data.outline,donor:data.donor,texture:Texture.from(data.donor)};
+    return asset;
+  }
+  // Recreate a stored asset without touching its pixels or identity. Used by
+  // project loading; the caches (feather, healing) rebuild on demand.
+  restore(record,source,donor){
+    const asset={id:record.id,name:record.name,source,texture:Texture.from(source),
+      width:record.width,height:record.height,original:record.original??null};
+    if(record.origin)asset.origin={...record.origin};
+    if(record.matter)asset.matter={...record.matter};
+    if(record.rest)asset.material={rest:{...record.rest},
+      outline:record.outline?.map(p=>({...p}))??null,donor,texture:Texture.from(donor)};
+    this.#items.set(asset.id,attachHitTest(asset));
     return asset;
   }
   prepareHealing(id){
@@ -77,4 +89,18 @@ export class ImageAssets {
     const asset=this.#items.get(id);
     if(asset){asset.feather?.destroy(true);asset.healing?.texture.destroy(true);asset.healing?.material.texture.destroy(true);asset.material?.texture.destroy(true);asset.texture.destroy(true);this.#items.delete(id);}
   }
+}
+
+// Plain description of an asset for the document format. Pixels are handled
+// separately by the storage layer, so this stays JSON-safe.
+export function assetRecord(asset){
+  const record={id:asset.id,name:asset.name,width:asset.width,height:asset.height,
+    sourceWidth:asset.source.width,sourceHeight:asset.source.height};
+  if(asset.matter)record.matter={...asset.matter};
+  if(asset.origin)record.origin={...asset.origin};
+  if(asset.material){
+    record.rest={...asset.material.rest};
+    if(asset.material.outline)record.outline=asset.material.outline.map(({x,y})=>({x,y}));
+  }
+  return record;
 }

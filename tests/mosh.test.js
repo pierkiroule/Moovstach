@@ -43,3 +43,14 @@ test('two fingers rotate and scale around their midpoint, single finger translat
   assert.equal(touchTransform(base,[a[0]],[b[0]]).x,4);
   const stretch=touchTransform(base,a,b,true);assert.equal(stretch.scaleX,2);assert.equal(stretch.scaleY,1);
 });
+
+test('a mirrored fragment keeps its sign while pinching',()=>{
+  const base={x:0,y:0,rotation:0,scaleX:-1,scaleY:1};
+  const a=[{x:-10,y:0}],b=[{x:-10,y:0},{x:10,y:0}];
+  const c=[{x:-20,y:0}],d=[{x:-20,y:0},{x:20,y:0}];
+  const next=touchTransform(base,b,d);
+  assert.equal(next.scaleX,-2);
+  assert.equal(touchTransform(base,a,c).scaleX,-1);
+  const clamped=touchTransform({...base,scaleX:-1},b,[{x:-10,y:0},{x:10000,y:0}]);
+  assert.ok(clamped.scaleX<0&&Math.abs(clamped.scaleX)<=20);
+});

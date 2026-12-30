@@ -22,7 +22,7 @@ function updateMesh(item,map){
 
 export class MoovRenderer {
   #app; #binder; #viewport; #art; #overlay; #assets; #sprites=new Map(); #patches=new Map(); #bridges=new Map(); #heals=new Map(); #frames=[];
-  #view={scale:1,x:0,y:0};
+  #view={scale:1,x:0,y:0}; #last=null; #lastPhase=0;
   constructor(assets){this.#assets=assets;}
   get canvas(){return this.#app.canvas;}
   get frames(){return this.#frames;}
@@ -65,7 +65,9 @@ export class MoovRenderer {
     }return null;
   }
   render(project,phase,selectedId,effects=new Map(),lasso=[],shapes=new Map(),options={}){
-    const evaluate=(roots,shapeMap,p)=>materialFrames(evaluateScene(roots,p),id=>this.#assets.get(id),id=>sampleShape(shapeMap.get(id),p));
+    this.#last=[project,phase,selectedId,effects,lasso,shapes,options];this.#lastPhase=phase;
+    const pulse=options.pulse??1;
+    const evaluate=(roots,shapeMap,p)=>materialFrames(evaluateScene(roots,p),id=>this.#assets.get(id),id=>sampleShape(shapeMap.get(id),p),()=>pulse);
     this.#frames=evaluate(project.roots,shapes,phase);
     const solids=frames=>frames.filter(f=>{
       const a=this.#assets.get(f.clip.assetId);
@@ -170,5 +172,20 @@ export class MoovRenderer {
       this.#overlay.poly(lasso.flatMap(p=>[p.x,p.y]),true).fill({color:0xb45f45,alpha:.15}).stroke({color:0xb45f45,width:2/this.#view.scale});
     }
     this.#app.render();
+  }
+  // Full-resolution still of the current scene, without editor overlay.
+  async capture({width=1080}={}){
+    if(!this.#last)throw new Error('Aucune scène à exporter.');
+    const last=this.#last,viewport=this.#viewport;
+    const saved={x:viewport.x,y:viewport.y,sx:viewport.scale.x,sy:viewport.scale.y};
+    viewport.position.set(0,0);viewport.scale.set(1);
+    try{
+      this.render(last[0],this.#lastPhase,null,last[3],[],last[5],{...last[6],pulse:1});
+      const canvas=this.#app.renderer.extract.canvas({target:viewport,resolution:width/SCENE.width});
+      return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Capture impossible.')),'image/png'));
+    }finally{
+      viewport.position.set(saved.x,saved.y);viewport.scale.set(saved.sx,saved.sy);
+      this.render(...last);
+    }
   }
 }

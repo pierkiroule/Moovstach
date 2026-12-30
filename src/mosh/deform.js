@@ -70,15 +70,20 @@ export function interpolateField(a,b,t){
 
 // Recursively propagate the same soft deformation to descendants; inverse
 // mapping is also used for lasso and touch, not just for rendering.
-export function materialFrames(frames,getAsset,getField){
+// `scaleOf` optionally breathes a clip around its local origin (audio
+// reactivity). The factor is applied inside the inherited chain, so children
+// follow their parent and touch picking stays exact.
+export function materialFrames(frames,getAsset,getField,scaleOf=null){
   const byId=new Map();
   return frames.map(frame=>{
     const asset=getAsset(frame.clip.assetId),parent=byId.get(frame.parentId),raw=getField(frame.id);
     const field=asset&&fieldActive(raw)?raw:null,w=asset?.width??1,h=asset?.height??1;
+    const k=scaleOf?scaleOf(frame):1;
+    const magnify=p=>k===1?p:{x:p.x*k,y:p.y*k},shrink=p=>k===1?p:{x:p.x/k,y:p.y/k};
     const fromParent=p=>parent?parent.unmap(p):p;
     const toParent=p=>parent?parent.map(p):p;
-    const result={...frame,field,map:p=>toParent(transformPoint(frame.local,deformPoint(field,p,w,h))),
-      unmap:p=>{const q=fromParent(p),r=q&&toLocal(frame.local,q);return r?undeformPoint(field,r,w,h):null;},
+    const result={...frame,field,scale:k,map:p=>toParent(transformPoint(frame.local,deformPoint(field,magnify(p),w,h))),
+      unmap:p=>{const q=fromParent(p),r=q&&toLocal(frame.local,q);return r?shrink(undeformPoint(field,r,w,h)):null;},
       fromParent,toParent};
     byId.set(frame.id,result);return result;
   });

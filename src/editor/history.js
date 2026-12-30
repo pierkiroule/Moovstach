@@ -9,4 +9,5 @@ export class EditHistory {
   undo(current){if(!this.canUndo)return null;this.#future.push(current);return this.#past.pop();}
   redo(current){if(!this.canRedo)return null;this.#past.push(current);return this.#future.pop();}
   states(){return [...this.#past,...this.#future];}
+  clear(){this.#past.length=0;this.#future.length=0;}
 }

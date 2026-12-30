@@ -65,6 +65,9 @@ export function touchTransform(base,initial,current,elastic=false){
     const lx=(x*c0+y*s0)*sx,ly=(-x*s0+y*c0)*sy;
     px=lx*c0-ly*s0;py=lx*s0+ly*c0;
   }
+  // Mirroring is a negative scale: clamp the magnitude but keep the sign so a
+  // flipped fragment stays flipped while it is pinched.
+  const bounded=(value,reference)=>Math.sign(reference||1)*Math.max(.02,Math.min(20,Math.abs(value)));
   return {...base,x:(b.x+d.x)/2+px*cos-py*sin,y:(b.y+d.y)/2+px*sin+py*cos,
-    rotation:base.rotation+angle,scaleX:Math.max(.02,Math.min(20,base.scaleX*sx)),scaleY:Math.max(.02,Math.min(20,base.scaleY*sy))};
+    rotation:base.rotation+angle,scaleX:bounded(base.scaleX*sx,base.scaleX),scaleY:bounded(base.scaleY*sy,base.scaleY)};
 }
