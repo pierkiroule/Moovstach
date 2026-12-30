@@ -33,7 +33,7 @@ export class MoovRenderer {
       resolution:Math.min(devicePixelRatio||1,2),autoDensity:true,antialias:true,
       background:0xe8e5de,preference:'webgl',autoStart:false});
     host.appendChild(this.canvas);
-    this.canvas.setAttribute('aria-label','Surface de composition DreamMosh, portrait 9:16');
+    this.canvas.setAttribute('aria-label','Surface de composition DaliLoop, portrait 9:16');
     this.#viewport=new Container();
     const paper=new Graphics().rect(0,0,SCENE.width,SCENE.height).fill(0xfffcf4);
     this.#art=new Container();this.#overlay=new Graphics();
