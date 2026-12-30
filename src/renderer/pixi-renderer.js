@@ -5,7 +5,7 @@ import {motionFromRest} from '../mosh/material.js';
 import {createMoshPatch} from '../mosh/shader.js';
 import {materialFrames,meshGrid,bridgePoint} from '../mosh/deform.js';
 import {sampleShape} from '../mosh/loop-record.js';
-import {fitViewport,screenToScene,SCENE} from './geometry.js';
+import {fitViewport,screenToScene,SCENE,withinScene} from './geometry.js';
 import {BinderRenderer} from './binder-renderer.js';
 
 function updateMesh(item,map){
@@ -34,12 +34,16 @@ export class MoovRenderer {
       resolution:Math.min(devicePixelRatio||1,2),autoDensity:true,antialias:true,
       background:0xe8e5de,preference:'webgl',autoStart:false});
     host.appendChild(this.canvas);
-    this.canvas.setAttribute('aria-label','Surface de composition DreamMosh');
+    this.canvas.setAttribute('aria-label','Surface de composition DreamMosh, portrait 9:16');
     this.#viewport=new Container();
     const paper=new Graphics().rect(0,0,SCENE.width,SCENE.height).fill(0xfffcf4);
     this.#art=new Container();this.#overlay=new Graphics();
     this.#binder=new BinderRenderer(this.#app.renderer,id=>this.#assets.get(id));
-    this.#viewport.addChild(paper,this.#binder.view,this.#art,this.#overlay);
+    const scene=new Container();
+    const crop=new Graphics().rect(0,0,SCENE.width,SCENE.height).fill(0xffffff);
+    scene.addChild(paper,this.#binder.view,this.#art,this.#overlay);
+    this.#viewport.addChild(scene,crop);
+    scene.mask=crop;
     this.#app.stage.addChild(this.#viewport);
     this.resize(host.clientWidth,host.clientHeight);
   }
@@ -55,6 +59,7 @@ export class MoovRenderer {
     return screenToScene({x:event.clientX-rect.left,y:event.clientY-rect.top},this.#view);
   }
   pick(point){
+    if(!withinScene(point))return null;
     for(let i=this.#frames.length-1;i>=0;i--){
       const frame=this.#frames[i],asset=this.#assets.get(frame.clip.assetId),local=frame.unmap(point);
       if(asset&&local&&Math.abs(local.x)<=asset.width/2&&Math.abs(local.y)<=asset.height/2&&asset.hitTest(local))return frame;

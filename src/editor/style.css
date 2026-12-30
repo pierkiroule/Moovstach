@@ -8,7 +8,7 @@ button,input{font:inherit;color:inherit}button,.primary{border:1px solid var(--l
 .file-action input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}.file-action:focus-within,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 main{max-width:1400px;margin:auto;padding:20px;display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:18px}
 .workspace{min-width:0}.toolbar{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}.toolbar button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
-.stage{height:clamp(300px,64vh,720px);position:relative;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:#e8e5de;touch-action:none}
+.stage{width:min(100%,42svh,440px);aspect-ratio:9/16;margin-inline:auto;position:relative;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:#e8e5de;touch-action:none}
 .stage canvas{position:absolute;inset:0;display:block;touch-action:none;user-select:none;max-width:100%;max-height:100%}
 .empty{position:absolute;z-index:1;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;text-align:center;padding:20px;pointer-events:none}
 .empty strong{font:clamp(20px,4vw,36px) Georgia,serif}.empty span,.hint,#status{font-size:13px;color:#625f58}
@@ -22,7 +22,7 @@ aside{border-left:1px solid var(--line);padding-left:16px;min-width:0}h2{font-si
 .clips button{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%}.clips button[aria-pressed=true]{border-color:var(--accent);background:#fbeee5}
 .clip-actions{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:6px}.clip-actions button{font-size:12px;padding:7px 5px}
 button:disabled{opacity:.42;cursor:default}
-@media(max-width:720px){header{padding:0 12px}.brand{font-size:24px}.lab{display:none}main{display:block;padding:10px}.toolbar{gap:5px}.toolbar button{flex:1;padding:8px 4px;font-size:13px}.stage{height:clamp(280px,48vh,520px)}aside{border-left:0;border-top:1px solid var(--line);padding:10px 0}.clips{max-height:155px}.clip-actions{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:720px){header{padding:0 12px}.brand{font-size:24px}.lab{display:none}main{display:block;padding:10px}.toolbar{gap:5px}.toolbar button{flex:1;padding:8px 4px;font-size:13px}aside{border-left:0;border-top:1px solid var(--line);padding:10px 0}.clips{max-height:155px}.clip-actions{grid-template-columns:repeat(4,1fr)}}
 
 #status{margin:0 0 8px;overflow-wrap:anywhere}#status:empty{display:none}
 .rec-dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:#c04540;margin-right:5px}
@@ -35,7 +35,7 @@ button:disabled{opacity:.42;cursor:default}
 .mosh-options label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
 .mosh-options select{font:inherit;border:1px solid var(--line);background:#fffdf7;border-radius:6px;padding:7px}
 .mosh-options input{width:55%;accent-color:var(--accent)}
-@media(max-width:720px){.clip-actions{grid-template-columns:repeat(2,1fr)}.stage{height:clamp(240px,75vw,440px)}}
+@media(max-width:720px){.clip-actions{grid-template-columns:repeat(2,1fr)}}
 
 .toolbar button{flex:1;min-height:46px}
 
@@ -65,3 +65,22 @@ button:disabled{opacity:.42;cursor:default}
 @media(max-width:720px){.brand{font-size:23px}.brand .version{margin-left:3px}.workshop-actions .cadence{margin-left:0}}
 .binder-controls{padding:7px 10px;background:#eae5da;border-radius:8px;justify-content:space-between}
 .binder-controls input{width:clamp(72px,19vw,160px);accent-color:var(--accent)}
+
+
+/* The story canvas is vertical. Keep the thumb-ready reserve above it on
+   mobile, so adding a fragment does not require scrolling out of the scene. */
+@media(max-width:720px){
+  main{display:flex;flex-direction:column;gap:6px}
+  .workspace,aside{display:contents}
+  .workshops{order:-5;margin-bottom:3px}
+  .workshop-actions{order:-4;margin-bottom:3px}
+  #reserve-title{order:-3;margin:1px 0;font-size:12px}
+  #reserve{order:-2}
+  aside:has(#reserve:empty) #reserve-title,#reserve:empty{display:none}
+  .stage{order:0;width:min(100%,40svh,max(160px,calc((100svh - 230px)*.5625)))}
+  .transport{order:1;margin:4px 0}
+  .feedback{order:2}
+  .hint{order:3}
+  #compose-actions,#animate-actions,#heal-controls,#binder-controls{order:4}
+  #scene-controls{order:5;border-top:1px solid var(--line);padding-top:8px}
+}

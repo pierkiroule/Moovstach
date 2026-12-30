@@ -1,10 +1,10 @@
 import {createClip} from '../core/index.js';
-import {SCENE} from '../renderer/geometry.js';
+import {SCENE,sceneFit} from '../renderer/geometry.js';
 
 // Asset entries describe matter, scene clips are independent instances.
 export function initialPlacement(asset){
   const origin=asset.origin??{width:asset.width,height:asset.height,x:0,y:0};
-  const scale=Math.min(560/origin.width,370/origin.height);
+  const scale=sceneFit(origin.width,origin.height);
   return {x:SCENE.width/2+origin.x*scale,y:SCENE.height/2+origin.y*scale,scaleX:scale,scaleY:scale};
 }
 export function instantiate(asset,id,transform=initialPlacement(asset)){

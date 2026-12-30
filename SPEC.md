@@ -142,3 +142,32 @@ dérivé ; un MoovClip est une instance réutilisable dans la composition.
 - Limites : matière stylisée plutôt que reconstruction ; le rendu ne
   simule pas encore l'advection physique. La portée est volontairement
   locale. Performance et appréciation esthétique à valider sur téléphone réel.
+
+## v0.8.1 — Liant intégral
+
+- Le liant actif devient **opaque sur toute la scène** dès qu'une matière
+  existe, y compris les grands espaces et les bords. Le mode Sans et la
+  scène vide gardent le papier. L'intensité à zéro réduit les effets sans
+  désactiver le remplissage.
+- Une carte donneuse GPU (160 × 105) encode les coordonnées de la matière
+  la plus proche par Jump Flooding (deux textures alternées, neuf sauts).
+  Les textures sont transportées et étirées vers les zones éloignées,
+  avec coordonnées déformées par des fibres cycliques. La collecte locale
+  et la mémoire de v0.8 restent superposées à cette extension.
+- Une texture de référence et sa palette calculée une fois sur 32 × 32
+  servent de secours si tous les fragments quittent le cadre ou si un
+  donneur est trop petit pour la carte. Pas de relecture GPU par image.
+- Les matières opaques restent intactes, le rendu reste déterministe.
+  Extension stylisée : les frontières de régions peuvent être visibles
+  (volontairement pour Mosh), et aucune reconstruction réaliste promise.
+
+## v0.8.2 — Cadre portrait
+
+- Scène fixe 9:16, 360 × 640 unités ; future sortie 1080 × 1920
+  par facteur 3. Aucun changement de format MoovCore, ni d'export ajouté.
+- Placement des sources et des deux pièces complémentaires par un même
+  fit proportionnel 88 % du cadre ; magnétisme centré sur (180,320).
+  Le cadre masque les portions de clips hors scène, sans les supprimer.
+- Le liant conserve toutes ses passes : textures 180 × 320 et carte
+  donneuse 90 × 160. Réserve tactile au-dessus de la scène, options sous
+  la composition sur mobile ; cadre adapté à la hauteur de l'écran.

@@ -1,7 +1,7 @@
 import {createClip,createProject,LoopClock,localMatrix,wrap} from '../core/index.js';
 import {ImageAssets} from '../renderer/assets.js';
 import {MoovRenderer} from '../renderer/pixi-renderer.js';
-import {SCENE,toLocal} from '../renderer/geometry.js';
+import {SCENE,toLocal,sceneFit,withinScene} from '../renderer/geometry.js';
 import {makeMaterial,selectionPolygon} from '../mosh/material.js';
 import {recordTimeline,timelineTracks,touchTransform,sampleShape} from '../mosh/loop-record.js';
 import {pullField,fieldActive,zeroField} from '../mosh/deform.js';
@@ -52,7 +52,7 @@ function restore(s){
   effects.clear();for(const [id,v] of s.effects)effects.set(id,v);
   ({selected,cutSource,proposal,correction,workshop,tool,model,magnet,cadence}=s);
   const a=source();cutProject.roots.splice(0,cutProject.roots.length);
-  if(a){const scale=Math.min(560/a.width,370/a.height);cutProject.roots.push(instantiate(a,'cut-'+a.id,{x:SCENE.width/2,y:SCENE.height/2,scaleX:scale,scaleY:scale}));}
+  if(a){const scale=sceneFit(a.width,a.height);cutProject.roots.push(instantiate(a,'cut-'+a.id,{x:SCENE.width/2,y:SCENE.height/2,scaleX:scale,scaleY:scale}));}
   const now=performance.now();clock.pause(now);project.durationMs=s.duration;clock.setDuration(s.duration,now);clock.seek(s.phase,now);if(s.playing&&workshop==='animate')clock.play(now);
   $('play').textContent=clock.playing?'Ⅱ':'▶';$('play').ariaLabel=clock.playing?'Mettre en pause':'Lire';
   binder=s.binder??{...DEFAULT_BINDER};binderBefore=null;intensityBefore=null;refresh();render();if(workshop!=='cut')drawMask();pruneAssets();
@@ -86,7 +86,7 @@ function thumbnail(asset){
 }
 function showSource(asset){
   cutSource=asset.id;proposal=null;
-  const scale=Math.min(560/asset.width,370/asset.height);
+  const scale=sceneFit(asset.width,asset.height);
   cutProject.roots.splice(0,cutProject.roots.length,instantiate(asset,'cut-'+asset.id,{x:SCENE.width/2,y:SCENE.height/2,scaleX:scale,scaleY:scale}));
   refresh();render();
 }
@@ -295,6 +295,7 @@ async function start(){
         gesture.pointers.set(e.pointerId,point);rebase(gesture);canvas.setPointerCapture(e.pointerId);
       }return;
     }
+    if(!withinScene(point))return;
     const picked=renderer.pick(point);
     if(workshop==='cut'||tool==='subclip'){
       if(!picked)return;

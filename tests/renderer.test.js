@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {identity,localMatrix,transformPoint,createClip,evaluateScene} from '../src/core/index.js';
-import {fitViewport,screenToScene,imageFit,pickFrame,invertMatrix,toLocal,SCENE} from '../src/renderer/geometry.js';
+import {fitViewport,screenToScene,imageFit,pickFrame,invertMatrix,toLocal,SCENE,sceneFit,withinScene} from '../src/renderer/geometry.js';
 import {movePivot,beginTransform,updateTransform} from '../src/editor/transforms.js';
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`);
@@ -10,7 +10,7 @@ const matrixNear=(a,b)=>a.forEach((v,i)=>near(v,b[i]));
 
 test('renderer maps screen coordinates to scene despite mobile aspect ratio',()=>{
   const view=fitViewport(390,300);
-  point(screenToScene({x:view.x+SCENE.width*view.scale/2,y:view.y+SCENE.height*view.scale/2},view),320,210);
+  point(screenToScene({x:view.x+SCENE.width*view.scale/2,y:view.y+SCENE.height*view.scale/2},view),180,320);
   assert.ok(view.x>=0&&view.y>=0);
 });
 test('affine inversion preserves coordinates with nonuniform and reflected scale',()=>{
@@ -67,4 +67,21 @@ test('pivot tool resolves a screen point through nested matrix with no jump',()=
   const result=updateTransform(session,target);
   point(result.pivot,90,75);
   matrixNear(localMatrix(result.transform,result.pivot),c.local);
+});
+
+
+test('story 9:16 fits portrait and landscape screens without altering aspect',()=>{
+  assert.equal(SCENE.width/SCENE.height,9/16);
+  for(const [w,h] of [[390,650],[1024,500],[320,460]]){
+    const v=fitViewport(w,h);
+    assert.ok(SCENE.width*v.scale<=w&&SCENE.height*v.scale<=h);
+    point(screenToScene({x:v.x+SCENE.width*v.scale,y:v.y+SCENE.height*v.scale},v),SCENE.width,SCENE.height);
+  }
+  for(const [w,h] of [[260,100],[100,260],[260,260]]){
+    const k=sceneFit(w,h);assert.ok(w*k<=SCENE.width&&h*k<=SCENE.height);
+    near(Math.max(w*k/SCENE.width,h*k/SCENE.height),.88);
+  }
+  assert.equal(withinScene({x:-1,y:320}),false);
+  assert.equal(withinScene({x:180,y:641}),false);
+  assert.equal(withinScene({x:180,y:320}),true);
 });

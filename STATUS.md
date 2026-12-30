@@ -1,13 +1,13 @@
 # Statut — 2026-12-30
 
-- v0.8 DreamMosh : liant photo global autonome, rendu WebGL à 320 × 210,
-  diffusion locale, rencontre et mémoire de trois poses cycliques.
-  Mosh / Sillage / Aquarelle / Sans, intensité, annulation.
-- Préserve v0.7 : DreamHeal négatif facultatif, cadence 4/8/12/30,
-  correction en direct, historique, trois ateliers et Looper.
-- MoovCore et schéma JSON inchangés. Pas de dépendance ajoutée.
-- Validation : 56 tests Node, compilation Vite, navigateur mobile émulé.
-  Pixels : interstice modifié, solide et fond éloigné inchangés,
-  même image à phase p et p+1. Pas de mesure sur téléphone physique.
-- Suite : évaluation artistique sur photos réelles, optimisation mobile
-  si nécessaire, avant les autres couches (sauvegarde, export, bibliothèque).
+- v0.8.2 : cadre portrait 9:16 (360 × 640), découpage et composition
+  proportionnels, masquage hors cadre, réserve au-dessus sur mobile.
+  Liant intégral : textures 180 × 320, carte GPU 90 × 160.
+- Préserve DreamHeal, Mosh / Sillage / Aquarelle, rencontres locales,
+  mémoire cyclique, Looper et trois ateliers. Mode Sans conserve le papier.
+- MoovCore et schéma JSON inchangés. Aucun export ni dépendance ajoutés.
+- Validation : 58 tests Node, compilation Vite, navigateur mobile émulé.
+  Cadre 9:16, aucune barre horizontale, réserve accessible avant la scène,
+  255 150 pixels vérifiés par style (aucun papier), pièces opaques et
+  boucles intactes. Hors cadre masqué, intensité zéro et mode Sans testés.
+- Reste : validation artistique et performances sur smartphone physique.

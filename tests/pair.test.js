@@ -26,12 +26,12 @@ test('paired pieces align in their source coordinates and can be instantiated re
   const crop={x:100,y:50,width:100,height:50},place=pairedPlacement(source,crop);
   assignPair(source,p,n,place);
   assert.equal(p.matter.complementId,'n');assert.equal(n.matter.complementId,'p');
-  const a=initialPlacement(p),b=initialPlacement(n);assert.equal(a.scaleX,b.scaleX);assert.equal(a.x-b.x,place.x*a.scaleX);
+  const a=initialPlacement(p),b=initialPlacement(n);assert.equal(a.scaleX,b.scaleX);assert.ok(Math.abs(a.x-b.x-place.x*a.scaleX)<1e-9);
   assert.notEqual(instantiate(p,'a').id,instantiate(p,'b').id);
   assert.equal(instantiate(p,'a').assetId,instantiate(p,'b').assetId);
 });
 test('magnet only snaps to close composition centers',()=>{
-  assert.equal(snapCenter({x:319,y:101},[{x:100,y:100}],3).x,320);
-  assert.equal(snapCenter({x:319,y:101},[{x:100,y:100}],3).y,100);
+  assert.equal(snapCenter({x:179,y:101},[{x:100,y:100}],3).x,180);
+  assert.equal(snapCenter({x:179,y:101},[{x:100,y:100}],3).y,100);
   assert.equal(snapCenter({x:295,y:150},[],3).x,295);
 });

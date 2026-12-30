@@ -1,6 +1,9 @@
 import {transformPoint} from '../core/index.js';
 
-export const SCENE = Object.freeze({width:640,height:420});
+// Story format at a light logical resolution (1080 × 1920 is exactly 3×).
+export const SCENE = Object.freeze({width:360,height:640});
+export const sceneFit=(width,height)=>.88*Math.min(SCENE.width/width,SCENE.height/height);
+export const withinScene=({x,y})=>x>=0&&y>=0&&x<=SCENE.width&&y<=SCENE.height;
 
 export function invertMatrix([a,b,c,d,e,f]) {
   const det=a*d-b*c;
@@ -14,7 +17,7 @@ export function toLocal(matrix,point) {
 }
 
 export function fitViewport(width,height) {
-  const scale=Math.max(.001,Math.min(width/SCENE.width,height/SCENE.height)*.94);
+  const scale=Math.max(.001,Math.min(width/SCENE.width,height/SCENE.height)*.98);
   return {scale,x:(width-SCENE.width*scale)/2,y:(height-SCENE.height*scale)/2};
 }
 
