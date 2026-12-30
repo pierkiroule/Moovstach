@@ -185,10 +185,14 @@ export class BinderRenderer{
     if(!this.view.visible)return;
     this.#paint(frames,this.#solid,true,1,null,0,phase);
     this.#propagate();
-    const reference=frames.map(f=>this.#getAsset(f.clip.assetId)).find(Boolean);
+    const reference=frames.find(f=>this.#getAsset(f.clip.assetId));
     if(reference){
-      this.#shader.resources.uFallback=reference.texture.source;
-      this.#uniforms.uPalette.set(paletteFor(reference));
+      const actor=reference.clip,asset=this.#getAsset(actor.assetId);
+      const cropped=actor.mask||actor.holes||actor.erase;
+      // A masked fragment must never reintroduce the uncut source through
+      // the binder fallback. Use the already masked composition capture.
+      this.#shader.resources.uFallback=cropped?this.#solid.source:asset.texture.source;
+      this.#uniforms.uPalette.set(cropped?[.27,.30,.32]:paletteFor(asset));
     }
     if(animated||origin){
       const samples=binderHistory(phase,durationMs,p.memory);

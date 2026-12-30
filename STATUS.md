@@ -1,4 +1,8 @@
 # Statut — 2026-12-30
+## v0.12.1 — Ranger le fragment
+- Import direct sans rangement de la photo brute ; lasso et détourage assisté d'une pièce rangent uniquement le fragment, sans les autres acteurs.
+- Aperçu transparent, centrage sur le masque, liant sans repli sur la photo entière pour une matière découpée. Les boucles et le format v4 sont préservés.
+- 131 tests Node et build Vite réussis ; validation tactile et visuelle sur smartphone à faire.
 ## v0.12.0 — Atelier en deux temps
 - Composer : import direct, découpe, assemblage tactile, réserve et groupes ; lecture suspendue.
 - Animer : sélectionner, enregistrer un geste, boucler, ranger, contempler. Retour libre à Composer sans perdre les boucles.

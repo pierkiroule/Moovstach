@@ -1,4 +1,4 @@
-import {createClip,createProject,captureBranch,evaluateScene,createDocument,cloneClip,groupClips,offsetRoots,deserializeDocument,LoopClock,localMatrix,wrap,defaultTransform,maskSize,createMask,maskPolygon,composeMasks,effectiveMask,cutActor,cutGroup,paintMask,flushMask,ungroupActor,createFlow,paintFlow,flushFlow,eraseActor,maskEmpty,planDream,cameraAt,createDreamFrame,moveDreamFrame,styleMixAt,STYLES} from '../core/index.js';
+import {createClip,createProject,captureBranch,evaluateScene,createDocument,cloneClip,groupClips,offsetRoots,deserializeDocument,LoopClock,localMatrix,wrap,defaultTransform,maskSize,createMask,maskFromBytes,maskPolygon,composeMasks,effectiveMask,cutActor,cutGroup,paintMask,flushMask,ungroupActor,createFlow,paintFlow,flushFlow,eraseActor,maskEmpty,planDream,cameraAt,createDreamFrame,moveDreamFrame,styleMixAt,STYLES} from '../core/index.js';
 import {ImageAssets,assetRecord} from '../renderer/assets.js';
 import {encodeMedia,decodeMedia,restoreDocument,exportDocumentFile,dataURLToBlob,blobToCanvas} from '../storage/codec.js';
 import {projectStore,mediaStore} from '../storage/database.js';
@@ -21,6 +21,7 @@ import {HEAL_MODES} from '../mosh/healing.js';
 import {EditHistory} from './history.js';
 import {scopeFrame,scopeIds} from './scope.js';
 import {workbenchState} from './workbench.js';
+import {matterPreview,matterThumbnail} from './matter-preview.js';
 import {TEXT_FONTS,fontCss,textMask,fitFontSize} from '../mask/text.js';
 
 const $=id=>document.getElementById(id);
@@ -308,6 +309,7 @@ function refresh(){
   for(const b of document.querySelectorAll('[data-correction]'))b.setAttribute('aria-pressed',String(b.dataset.correction===correction));
   $('cut-method').disabled=pending||!!proposal;$('transport').hidden=editorPhase!=='animate'||workshop==='cut';$('scene-controls').hidden=workshop==='cut';
   $('reserve').replaceChildren();
+  $('reserve-title').hidden=reserve.length===0;
   for(const id of reserve){
     const asset=assets.get(id),b=document.createElement('button'),img=document.createElement('img'),label=document.createElement('span');
     img.src=thumbnail(asset);img.alt='';label.textContent=asset.name;b.title=asset.name;
@@ -415,7 +417,7 @@ function removeSelected(){
 async function importFiles(files){
   if(pending||gesture||!files.length)return;
   const before=snapshot();pending=true;importing=true;refresh();message('Import…');const errors=[],added=[];
-  for(const file of files)try{const asset=await assets.import(file);asset.matter={kind:'photo'};reserve.push(asset.id);added.push(asset);}
+  for(const file of files)try{const asset=await assets.import(file);asset.matter={kind:'photo'};added.push(asset);}
   catch(e){errors.push(file.name+' : '+e.message);}
   pending=false;importing=false;
   if(added.length){switchPhase('compose');added.forEach((asset,i)=>placeAsset(asset,Math.min(i,5)*16));edited(before);closePanels();}
@@ -440,7 +442,28 @@ async function propose(g){
 }
 async function validateCut(){
   if(pending||!proposal||!source())return;
-  const before=snapshot(),asset=source(),token=++requestId;pending=true;refresh();message('Création des deux matières…');
+  const before=snapshot(),asset=source(),token=++requestId;
+  // Assisted cutting of a scene actor uses the very same mask/extraction path
+  // as the quick lasso. The background stays on the table, not in the reserve.
+  const actor=selection()?.clip;
+  if(actor?.assetId===asset.id){
+    try{
+      const {w,h}=actor.mask??maskSize(asset.width,asset.height);
+      const bytes=new Uint8Array(w*h),{width,height,mask}=proposal;
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        bytes[y*w+x]=mask[Math.min(height-1,Math.floor((y+.5)*height/h))*width+Math.min(width-1,Math.floor((x+.5)*width/w))];
+      }
+      const cut=maskFromBytes(w,h,bytes),visible=effectiveMask(actor);
+      if(maskEmpty(visible?composeMasks(visible,cut):cut))throw new Error('Aucune matière dans ce contour.');
+      const child=extractActor(actor,cut);
+      setWorkshop('compose');focusId=actor.id;selected=child.id;
+      // Undo returns to the scene, not to an already validated proposal.
+      before.workshop='compose';before.tool='record';before.proposal=null;
+      edited(before);refresh();render();void stashMatter();
+    }catch(error){message(error.message);}
+    return;
+  }
+  pending=true;refresh();message('Création du fragment…');
   try{
     const crop=await client().pair(asset,proposal);if(token!==requestId)return;
     const place=pairedPlacement(asset,crop);
@@ -452,14 +475,19 @@ async function validateCut(){
     donor.width=crop.width;donor.height=crop.height;
     donor.getContext('2d').drawImage(asset.source,-crop.x,-crop.y);
     assets.attachDonor(positive.id,donor);
-    assignPair(asset,positive,negative,place);reserve.push(positive.id,negative.id);proposal=null;edited(before);
-    message('Deux clips complémentaires rangés.');
+    assignPair(asset,positive,negative,place);reserve.push(positive.id);proposal=null;edited(before);
+    message('Fragment découpé rangé. Le négatif reste une ressource interne.');
   }catch(e){if(token===requestId)message(e.message);}
   finally{if(token===requestId){pending=false;if(!proposal){setWorkshop('compose');togglePanel('reserve-tray','reserve-toggle');}refresh();render();}}
 }
 // LiveCut: the region becomes a child actor sharing the same photograph and
 // mask space. No pixels are copied, the parent is punched with a hole, and the
 // child inherits the animation of its source because it lives inside it.
+function extractActor(actor,mask){
+  const child=cutActor(actor,{id:crypto.randomUUID(),name:actor.name+' · prélevé',mask});
+  child.transform=defaultTransform();actor.children.push(child);
+  effects.set(child.id,{mode:3,intensity:.65});return child;
+}
 function liveCutActor(g){
   const actor=g.frame.clip,asset=assets.get(actor.assetId);
   if(!asset)throw new Error('Choisissez une matière photographique.');
@@ -468,11 +496,10 @@ function liveCutActor(g){
   const mask=maskPolygon(w,h,g.local.map(p=>({x:p.x/asset.width,y:p.y/asset.height})));
   const visible=effectiveMask(actor);
   if(maskEmpty(visible?composeMasks(visible,mask):mask))throw new Error('Aucune matière dans ce contour.');
-  const child=cutActor(actor,{id:crypto.randomUUID(),name:actor.name+' · prélevé',mask});
-  child.transform=defaultTransform();
-  actor.children.push(child);focusId=actor.id;selected=child.id;workshop='compose';tool='record';effects.set(child.id,{mode:3,intensity:.65});
+  const child=extractActor(actor,mask);
+  focusId=actor.id;selected=child.id;workshop='compose';tool='record';
   edited(g.before);refresh();render();
-  message('Prélèvement vivant · même photographie, masque indépendant.');
+  void stashMatter();
 }
 // A container is cut without rendering it: the contour is projected into each
 // leaf, so an animated group yields living pieces that share their textures.
@@ -491,7 +518,7 @@ function cutGroupActor(g){
   const sub=cutGroup(group,{points:g.local,newId:()=>crypto.randomUUID(),dims:id=>assets.get(id),unmap:(actor,p)=>g.frames.get(actor.id)?.unmap(rootFrame.map(p))});
   for(const {clip} of walk([sub])){if(effects.has(clip.originId))effects.set(clip.id,structuredClone(effects.get(clip.originId)));if(shapes.has(clip.originId))shapes.set(clip.id,structuredClone(shapes.get(clip.originId)));}
   focusId=group.id;selected=sub.id;workshop='compose';tool='record';edited(g.before);refresh();render();
-  message('Prélèvement vivant · la composition et ses boucles sont conservées.');
+  void stashMatter();
 }
 function beginLiveLasso(frame,point,id){
   const local=frame.unmap(point);if(!local)return null;
@@ -586,6 +613,7 @@ function applyTypo(kind){
     }
     if(kind!=='hole'){typo=null;tool='record';workshop='compose';}
     edited(before);refresh();render();
+    if(kind==='cut')void stashMatter();
   }catch(error){message(error.message);refresh();render();}
 }
 function brushRadius(asset,mask){
@@ -810,6 +838,8 @@ async function saveProject(){
 async function stashMatter(){
   const item=selection();if(!item||pending||gesture)return;
   closePanels();
+  pending=true;refresh();message('Rangement de la matière…');
+  try{
   const id=selected,name=item.clip.name,doc=currentDocument();
   const branch=captureBranch(doc.project.roots,id);
   const ids=new Set(walk([branch]).map(({clip})=>clip.id));
@@ -818,12 +848,10 @@ async function stashMatter(){
   const retain=id=>{if(!id||media.has(id))return;media.add(id);const a=assets.get(id);retain(a?.matter?.sourceId);retain(a?.matter?.complementId);};
   for(const {clip} of walk([branch]))retain(clip.assetId);
   const stored=createDocument({...doc,project:createProject([branch],doc.project.durationMs),assets:doc.assets.filter(a=>media.has(a.id)),reserve:[],effects:doc.effects.filter(([key])=>visibleIds.has(key)),shapes:doc.shapes.filter(([key])=>ids.has(key)),selected:id,audio:null,dream:null});
-  const photo=walk([item.clip]).map(({clip})=>assets.get(clip.assetId)).find(Boolean);
-  pending=true;refresh();message('Rangement de la matière…');
-  try{
+  const image=matterThumbnail([branch],id=>assets.get(id),viewPhase());
     const encoded=await encodeMedia(stored,assets,blob=>mediaStore.put(blob));
-    await projectStore.save({id:crypto.randomUUID(),name,document:encoded,kind:'matter',thumbnail:photo?thumbnail(photo):null});
-    message('Copie rangée dans la réserve.');
+    await projectStore.save({id:crypto.randomUUID(),name,document:encoded,kind:'matter',thumbnail:image});
+    message('Fragment ou collage sélectionné rangé dans la réserve.');
     await refreshLibrary();
   }catch(error){message('Rangement impossible : '+error.message);}
   finally{pending=false;refresh();}
@@ -833,7 +861,7 @@ async function refreshLibrary(){
   list.replaceChildren();
   try{
     const items=await projectStore.list();
-    $('library-status').textContent=items.length?'':'Enregistrez une scène pour la réutiliser.';
+    $('library-status').textContent=items.length?'':'Découpez une pièce pour la retrouver ici.';
     for(const item of items){
       const row=document.createElement('div');row.className='library-item';
       const open=document.createElement('button');open.type='button';open.className='library-open';
@@ -897,8 +925,8 @@ async function insertDocument(id){
         keys:shape.keys.map(key=>({phase:key.phase,field:Float32Array.from(key.field)}))});
     }
     for(const assetId of record.document.reserve)if(!reserve.includes(assetId))reserve.push(assetId);
-    const anchor=evaluateScene(record.document.project.roots,0).find(f=>f.id===record.document.selected);
-    const center=centerForLevel();clip.transform.x=center.x-(anchor?.world[4]??SCENE.width/2);clip.transform.y=center.y-(anchor?.world[5]??SCENE.height/2);
+    const {bounds}=matterPreview(record.document.project.roots,id=>assets.get(id));
+    const center=centerForLevel();clip.transform.x=center.x-(bounds?(bounds.left+bounds.right)/2:SCENE.width/2);clip.transform.y=center.y-(bounds?(bounds.top+bounds.bottom)/2:SCENE.height/2);
     levelRoots().push(clip);selected=clip.id;closePanels();
     if(workshop==='cut'){workshop='compose';tool='record';}editorPhase='compose';clock.pause(performance.now());syncPlay();
     edited(before);message('« '+record.name+' » insérée comme un clip réutilisable.');
