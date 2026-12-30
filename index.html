@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f2eb">
-  <title>Moovstach•° — Atelier</title>
+  <title>Moovstach•° — La photo à modeler</title>
   <link rel="stylesheet" href="./src/editor/style.css">
 </head>
 <body>
@@ -17,44 +17,33 @@
   </header>
   <main>
     <section class="workspace" aria-label="Atelier">
-      <div class="toolbar" role="group" aria-label="Outil de manipulation">
-        <button data-tool="move" aria-pressed="true">Déplacer</button>
+      <div class="toolbar" role="group" aria-label="Outil de modelage">
+        <button data-tool="lasso" aria-pressed="true">Sélectionner</button>
+        <button id="rec" data-tool="record" aria-pressed="false"><span class="rec-dot"></span> REC</button>
         <button data-tool="pivot" aria-pressed="false">Pivot</button>
-        <button data-tool="rotate" aria-pressed="false">Tourner</button>
-        <button data-tool="scale" aria-pressed="false">Taille</button>
-        <button data-tool="cut" aria-pressed="false">Découper</button>
-      </div>
-      <div class="cut-options" id="cut-options" hidden>
-        <div class="cut-modes" role="group" aria-label="Moteur de découpe">
-          <button data-cut-method="classic" aria-pressed="true">Pinceau</button>
-          <button data-cut-method="ai" aria-pressed="false">IA locale · 44 Mo</button>
-        </div>
-        <div class="cut-modes" role="group" aria-label="Mode de découpe">
-          <button data-cut-mode="extract" aria-pressed="true">Prélever</button>
-          <button data-cut-mode="inplace" aria-pressed="false">Sur place</button>
-        </div>
-        <label class="classic-setting">Diamètre <input id="cut-size" type="range" min="4" max="60" value="18"></label>
-        <label class="classic-setting">Magnétisme <input id="cut-magnet" type="range" min="0" max="100" value="40"></label>
-        <button id="cancel-cut" hidden>Annuler le calcul</button>
       </div>
       <div class="stage" id="stage">
-        <div class="empty" id="empty"><strong>Une image, mille possibles.</strong><span>Importez une photo pour commencer.</span></div>
+        <div class="empty" id="empty"><strong>La photo à modeler.</strong><span>Importez une photo pour commencer.</span></div>
       </div>
       <p id="status" role="status" aria-live="polite"></p>
       <div class="transport">
         <button id="play" aria-label="Mettre en pause">Ⅱ</button>
         <div class="progress" role="progressbar" aria-label="Progression de la boucle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress"><div id="bar"></div></div>
-        <label><input id="duration" type="number" min="1" max="60" step="1" value="8" aria-label="Durée du cycle"> s</label>
+        <label><input id="duration" type="number" min="1" max="60" step="1" value="4" aria-label="Durée du cycle"> s</label>
       </div>
-      <p class="hint" id="hint">Touchez une image et faites-la glisser.</p>
+      <p class="hint" id="hint">Entourez une zone ou touchez-la pour la modeler.</p>
     </section>
     <aside>
-      <h2>Fragments</h2>
+      <h2>MoovClips</h2>
       <div id="clips" class="clips"></div>
+      <div class="mosh-options" id="fx" hidden>
+        <label>Matière <select id="style"><option value="0">Papier</option><option value="1">Élastique</option><option value="2">Liquide</option><option value="3" selected>Mosh</option></select></label>
+        <label>Intensité <input id="intensity" type="range" min="0" max="100" value="65"></label>
+      </div>
       <div class="clip-actions">
         <button id="up" disabled>Monter</button><button id="down" disabled>Descendre</button>
-        <button id="duplicate" disabled>Dupliquer</button><button id="remove" disabled>Supprimer</button>
-        <button id="undo-cut" disabled>Annuler découpe</button>
+        <button id="reset-loop" disabled>Effacer la boucle</button><button id="remove" disabled>Supprimer</button>
+
       </div>
     </aside>
   </main>

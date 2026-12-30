@@ -1,9 +1,11 @@
 import {Application,Container,Graphics,Matrix,Sprite} from 'pixi.js';
-import {evaluateScene,transformPoint} from '../core/index.js';
+import {evaluateScene,transformPoint,localMatrix,multiply} from '../core/index.js';
+import {motionFromRest} from '../mosh/material.js';
+import {createMoshPatch} from '../mosh/shader.js';
 import {fitViewport,screenToScene,SCENE,pickFrame} from './geometry.js';
 
 export class MoovRenderer {
-  #app; #viewport; #art; #overlay; #assets; #sprites=new Map(); #frames=[];
+  #app; #viewport; #art; #overlay; #assets; #sprites=new Map(); #patches=new Map(); #frames=[];
   #view={scale:1,x:0,y:0};
   constructor(assets){this.#assets=assets;}
   get canvas(){return this.#app.canvas;}
@@ -13,7 +15,7 @@ export class MoovRenderer {
     this.#app=new Application();
     await this.#app.init({width:Math.max(1,host.clientWidth),height:Math.max(1,host.clientHeight),
       resolution:Math.min(devicePixelRatio||1,2),autoDensity:true,antialias:true,
-      background:0xe8e5de,preference:['webgl','canvas'],autoStart:false});
+      background:0xe8e5de,preference:'webgl',autoStart:false});
     host.appendChild(this.canvas);
     this.canvas.setAttribute('aria-label','Surface de composition Moovstach');
     this.#viewport=new Container();
@@ -35,14 +37,31 @@ export class MoovRenderer {
     return screenToScene({x:event.clientX-rect.left,y:event.clientY-rect.top},this.#view);
   }
   pick(point){return pickFrame(this.#frames,point,id=>this.#assets.get(id));}
-  render(project,phase,selectedId){
+  render(project,phase,selectedId,effects=new Map(),lasso=[]){
     this.#frames=evaluateScene(project.roots,phase);
     const live=new Set();
     let index=0;
+    const byId=new Map(this.#frames.map(f=>[f.id,f]));
     for(const frame of this.#frames){
       const asset=this.#assets.get(frame.clip.assetId);
       if(!asset)continue;
       live.add(frame.id);
+      const parent=byId.get(frame.parentId);
+      let atRest=false;
+      if(asset.material&&parent){
+        let patch=this.#patches.get(frame.id);
+        if(!patch){patch=createMoshPatch(asset);this.#patches.set(frame.id,patch);this.#art.addChild(patch.mesh);}
+        const rest=asset.material.rest;
+        const motion=motionFromRest(frame,rest,asset.width,asset.height);
+        const effect=effects.get(frame.id)??{mode:3,intensity:.65};
+        patch.uniforms.uMotion[0]=motion.x;patch.uniforms.uMotion[1]=motion.y;
+        patch.uniforms.uIntensity=effect.intensity;patch.uniforms.uMode=effect.mode;
+        patch.uniforms.uReveal=Math.min(1,motion.magnitude*100);
+        atRest=motion.magnitude<.00001;
+        patch.mesh.visible=!atRest;
+        patch.mesh.setFromMatrix(new Matrix(...multiply(parent.world,localMatrix(rest,{x:0,y:0}))));
+        this.#art.setChildIndex(patch.mesh,index++);
+      }
       let sprite=this.#sprites.get(frame.id);
       if(!sprite){
         sprite=new Sprite(asset.texture);
@@ -50,6 +69,7 @@ export class MoovRenderer {
         this.#art.addChild(sprite);
         this.#sprites.set(frame.id,sprite);
       }
+      sprite.visible=!atRest;
       if(sprite.texture!==asset.texture)sprite.texture=asset.texture;
       const [a,b,c,d,e,f]=frame.world;
       // Width/height are local logical bounds, independent of bitmap pixels.
@@ -59,6 +79,9 @@ export class MoovRenderer {
     }
     for(const [id,sprite] of this.#sprites){
       if(!live.has(id)){sprite.destroy();this.#sprites.delete(id);}
+    }
+    for(const [id,p] of this.#patches){
+      if(!live.has(id)){p.mesh.destroy();p.geometry.destroy();p.shader.destroy();this.#patches.delete(id);}
     }
     this.#overlay.clear();
     const frame=this.#frames.find(f=>f.id===selectedId);
@@ -74,6 +97,9 @@ export class MoovRenderer {
       const pivot=transformPoint(frame.world,frame.clip.pivot);
       this.#overlay.circle(pivot.x,pivot.y,6/this.#view.scale).fill(0xfffcf4).stroke({color:0xb45f45,width});
       this.#overlay.circle(pivot.x,pivot.y,2/this.#view.scale).fill(0xb45f45);
+    }
+    if(lasso.length>1){
+      this.#overlay.poly(lasso.flatMap(p=>[p.x,p.y]),true).fill({color:0xb45f45,alpha:.15}).stroke({color:0xb45f45,width:2/this.#view.scale});
     }
     this.#app.render();
   }

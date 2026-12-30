@@ -1,6 +1,6 @@
-# Moovstach•° — Make the impossible move
+# Moovstach•° — La photo à modeler
 
-Photocollages vivants : prélever, jouer, imbriquer. Un MoovClip est une pièce ou un
+Matière photographique vivante : sélectionner, modeler, boucler, imbriquer. Un MoovClip est une pièce ou un
 groupe récursif, animé dans une boucle globale. Aucun serveur requis.
 
 ## Couche 1 (MoovCore)
@@ -31,31 +31,32 @@ groupe récursif, animé dans une boucle globale. Aucun serveur requis.
 - Manipulations statiques : déplacement, rotation, échelle uniforme et pivot
   déplaçable sans saut visuel; coordonnées converties dans le repère parent.
 - Sélection par boîte englobante et contrôle alpha, ordre des fragments, duplication, suppression.
-- Atelier tactile et souris, horloge toujours active; pas de capture de gestes.
+- Atelier tactile et souris, horloge indépendante du rendu.
 - Vite pour le développement et la compilation; core-lab.html reste accessible.
 
-## Couche 3 (MoovCutter)
+## Couche 3 — MoovMosh et looper (v0.4, remplace le parcours MoovCutter)
 
-- Analyse invisible à 480 px : filtre préservant les contours, segmentation
-  type SLIC en régions connexes, propagation magnétique guidée par la couleur.
-- Calculs lourds dans un Web Worker. Pinceau tactile, diamètre et magnétisme
-  (0 = pinceau libre), aperçu orange du masque pendant le geste.
-- Prélever : source inchangée. Sur place : extraction + reconstruction locale
-  du fond par propagation des pixels voisins, sans IA générative.
-- Masque adouci, fragment de même taille visuelle, pivot au départ du geste,
-  aucune déformation. Retour automatique à Déplacer après extraction.
-- Original conservé; six annulations de découpe en mémoire.
-- Limites : segmentation non sémantique; fonds complexes et contours fins
-  demandent encore des améliorations. Traitement sur l’aperçu 2048 px.
-- Option IA locale : MobileSAM ONNX via un Worker WASM, chargement explicite.
-  Un point ou un lasso approximatif produit des indications positives et
-  négatives; le masque est extrait par le pipeline existant. L'encodage
-  d'une image est réutilisé. Pinceau classique conservé.
-- Poids MobileSAM : 44,4 Mo, cache navigateur et SHA-256 vérifié; moteur WASM
-  d'environ 15 Mo non compressé, chargé à la demande. Aucun envoi de photo.
-  LaMa et MoovReveal différés : reconstruction classique inchangée.
+- Lasso libre ou sélection circulaire au toucher, sans segmentation IA.
+  Masque antialiasé et source intacte. La sélection devient un enfant MoovClip.
+- REC automatique après sélection : un doigt pour déplacer, deux doigts pour
+  tourner et redimensionner. Élastique/Liquide : étirement non uniforme.
+  Pivot modifiable sur un clip fixe, avant enregistrement.
+- Capture en pistes MoovCore existantes, interpolation circulaire, retour
+  progressif au début. Période proche de la durée du geste, quantifiée en
+  subdivisions entières de la scène ; les autres clips continuent à jouer.
+- MoovMosh : champ donneur calculé une fois sur une prévisualisation ≤480 px
+  par propagation de la texture visible hors masque. Patch ancré dans le repère
+  parent et limité à l'empreinte originale. Shader GPU WebGL, décalage UV
+  directionnel selon la transformation, diffusion et variantes Papier,
+  Élastique, Liquide, Mosh. À la pose d'origine, le patch disparaît.
+- Pas de feedback cumulatif ni de modification des images originales ; le
+  rendu est déterministe pour chaque phase. Pas de modèle ML actif.
+- Les effets sont propres au clip et en mémoire ; schéma MoovCore inchangé.
+  Ancienne couche Cutter conservée hors du bundle actif pour réutilisation.
+- Limites : lasso manuel, texture étirée plutôt que fond réel reconstitué,
+  pas de maillage libre ni de persistance des médias/FX, WebGL requis.
 
-## Couches suivantes (hors périmètre actuel)
+## Suite
 
-4. MoovLooper (capture du geste et overdub);
-5. Bibliothèque, UI et caméra; 6. Exports, persistance et PWA.
+Évaluer le rendu sur téléphone réel, améliorer le modelage et les limites
+des masques ; bibliothèque, effets supplémentaires, export et persistance.

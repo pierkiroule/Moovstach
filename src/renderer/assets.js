@@ -46,8 +46,13 @@ export class ImageAssets {
     const asset={id:crypto.randomUUID(),name,original,source,width,height,texture:Texture.from(source)};
     this.#items.set(asset.id,attachHitTest(asset));return asset;
   }
+  addMaterial(data,name,original){
+    const asset=this.addGenerated({...data,name,original});
+    asset.material={rest:data.rest,texture:Texture.from(data.donor)};
+    return asset;
+  }
   remove(id){
     const asset=this.#items.get(id);
-    if(asset){asset.texture.destroy(true);this.#items.delete(id);}
+    if(asset){asset.material?.texture.destroy(true);asset.texture.destroy(true);this.#items.delete(id);}
   }
 }
