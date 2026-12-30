@@ -1,4 +1,5 @@
 import {deserializeDocument, validateDocument} from '../core/index.js';
+import {donorCanvasOf} from '../renderer/assets.js';
 
 const IMAGE_TYPE = 'image/png';
 
@@ -47,7 +48,8 @@ export async function encodeMedia(document, assets, write) {
     const asset = assets.get(record.id);
     if (!asset) throw new Error('Média manquant : ' + record.name);
     record.mediaId = await write(await canvasToBlob(asset.source), 'source');
-    if (asset.material?.donor) record.donorId = await write(await canvasToBlob(asset.material.donor), 'donor');
+    const donorCanvas = donorCanvasOf(asset);
+    if (donorCanvas) record.donorId = await write(await canvasToBlob(donorCanvas), 'donor');
     else delete record.donorId;
     delete record.media;
     delete record.donor;
@@ -82,7 +84,8 @@ export async function exportDocumentFile(document, assets, audio) {
     const asset = assets.get(record.id);
     if (!asset) throw new Error('Média manquant : ' + record.name);
     record.media = await blobToDataURL(await canvasToBlob(asset.source));
-    if (asset.material?.donor) record.donor = await blobToDataURL(await canvasToBlob(asset.material.donor));
+    const donorCanvas = donorCanvasOf(asset);
+    if (donorCanvas) record.donor = await blobToDataURL(await canvasToBlob(donorCanvas));
     delete record.mediaId;
     delete record.donorId;
   }

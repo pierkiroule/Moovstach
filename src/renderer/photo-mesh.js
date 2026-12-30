@@ -1,6 +1,8 @@
 import {Mesh,MeshGeometry,Shader,Texture} from 'pixi.js';
 import {meshGrid} from '../mosh/deform.js';
-import {featherMask} from '../mosh/feather.js';
+import {matterField} from '../mosh/feather.js';
+import {isCutMatter,wearsHalo} from '../mosh/material.js';
+import {donorCanvasOf} from './assets.js';
 
 const vertex=`
 in vec2 aPosition; in vec2 aUV;
@@ -10,15 +12,47 @@ void main(){
   vUV=aUV;
   gl_Position=vec4((uProjectionMatrix*uWorldTransformMatrix*uTransformMatrix*vec3(aPosition,1.)).xy,0.,1.);
 }`;
+
+// The core keeps the photographic identity. The two-sided distance field
+// erodes the border with procedural grain, then borrows the surrounding
+// photograph as a particulate halo. Neighbouring fragments therefore
+// interleave their own pigment where they meet: the seam is never drawn.
 const fragment=`
 in vec2 vUV;
-uniform sampler2D uImage;uniform sampler2D uFeather;
-uniform float uSoftness;uniform vec4 uColor;
+uniform sampler2D uImage; uniform sampler2D uMatter; uniform sampler2D uDonor;
+uniform vec2 uPixels;
+uniform float uSoftness; uniform float uHalo; uniform float uRoughness;
+uniform float uSaturation; uniform vec3 uTint; uniform vec4 uColor;
 out vec4 finalColor;
+float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float valueNoise(vec2 p){
+  vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);
+}
+vec3 grade(vec3 c){
+  float l=dot(c,vec3(.299,.587,.114));
+  return mix(vec3(l),c,uSaturation)*uTint;
+}
 void main(){
   vec4 c=texture(uImage,vUV);
-  float mask=uSoftness>0.?mix(1.,texture(uFeather,vUV).a,uSoftness):1.;
-  finalColor=c*mask*uColor;
+  vec4 edge=texture(uMatter,vUV);
+  vec2 cells=vUV*uPixels/2.6;
+  float n=valueNoise(cells)*.62+valueNoise(cells*2.7+17.3)*.38;
+  float core=smoothstep(0.,.55,edge.r+(n-.5)*uRoughness);
+  float aCore=c.a*mix(1.,core,uSoftness);
+  // Reversed smoothstep edges are undefined in GLSL: use 1 - smoothstep.
+  float rim=1.-smoothstep(0.,1.,edge.g+(n-.5)*uRoughness*.9);
+  float sparkle=smoothstep(.42,.8,valueNoise(cells*3.7+41.7));
+  // A fragment quad is a rectangle: fade the halo before its edge, so the
+  // periphery never ends on a straight crop line.
+  float border=min(min(vUV.x,1.-vUV.x),min(vUV.y,1.-vUV.y));
+  rim*=smoothstep(0.,.09,border);
+  float aHalo=uSoftness*uHalo*rim*(1.-step(.02,c.a))*(.3+.7*sparkle)*.45;
+  vec3 donor=grade(texture(uDonor,vUV).rgb);
+  float a=aCore+aHalo*(1.-aCore);
+  vec3 rgb=a>.002?(c.rgb*aCore+donor*aHalo*(1.-aCore))/a:c.rgb;
+  // Pixi v8 blends premultiplied alpha, so the colour carries its own alpha.
+  finalColor=vec4(rgb*a*uColor.rgb,a*uColor.a);
 }`;
 
 function prepareFeather(asset){
@@ -29,27 +63,60 @@ function prepareFeather(asset){
   const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(asset.source,0,0,w,h);
   const rgba=g.getImageData(0,0,w,h),alpha=new Uint8Array(w*h);
   for(let i=0;i<alpha.length;i++)alpha[i]=rgba.data[i*4+3];
-  const cut=asset.material||asset.matter?.kind==='positive';
-  const mask=featherMask(alpha,w,h,cut?{outer:.04,inner:.025}:undefined);
-  for(let i=0;i<mask.length;i++){
-    rgba.data[i*4]=rgba.data[i*4+1]=rgba.data[i*4+2]=255;rgba.data[i*4+3]=mask[i];
+  const cut=isCutMatter(asset);
+  const field=matterField(alpha,w,h,cut?{inner:.03,outer:.05,band:.06}:{inner:.055,outer:.14,band:.08});
+  for(let i=0;i<alpha.length;i++){
+    rgba.data[i*4]=field.inside[i];
+    rgba.data[i*4+1]=field.outside[i];
+    rgba.data[i*4+2]=255;
+    // Alpha must stay opaque: the GPU premultiplies canvas textures, which
+    // would multiply the distance field by itself.
+    rgba.data[i*4+3]=255;
   }
   g.putImageData(rgba,0,0);
   asset.feather=Texture.from(c);return asset.feather;
 }
 
+// The halo needs straight photographic RGB. A canvas texture is uploaded
+// premultiplied, so transparent pixels would turn black; this copy keeps
+// alpha opaque and therefore the surrounding colours intact.
+function prepareDonor(asset){
+  const canvas=donorCanvasOf(asset);
+  if(!canvas)return null;
+  if(asset.donorTexture)return asset.donorTexture;
+  asset.donorTexture=Texture.from(canvas);
+  return asset.donorTexture;
+}
+
 export function createPhotoMesh(asset){
   const grid=meshGrid(asset.width,asset.height),geometry=new MeshGeometry(grid);
   const shader=Shader.from({gl:{vertex,fragment},resources:{
-    uImage:asset.texture.source,uFeather:Texture.WHITE.source,
-    edge:{uSoftness:{value:0,type:'f32'}}
+    uImage:asset.texture.source,
+    uMatter:prepareFeather(asset).source,
+    uDonor:(prepareDonor(asset)??asset.texture).source,
+    photo:{
+      uSoftness:{value:0,type:'f32'},
+      uHalo:{value:wearsHalo(asset)&&donorCanvasOf(asset)?1:0,type:'f32'},
+      uRoughness:{value:isCutMatter(asset)?.58:.32,type:'f32'},
+      uSaturation:{value:1,type:'f32'},
+      uTint:{value:new Float32Array([1,1,1]),type:'vec3<f32>'},
+      uPixels:{value:new Float32Array([asset.source.width,asset.source.height]),type:'vec2<f32>'},
+      uColor:{value:new Float32Array([1,1,1,1]),type:'vec4<f32>'},
+    }
   }});
   const mesh=new Mesh({geometry,shader,texture:Texture.WHITE});
-  return {mesh,shader,geometry,base:grid.positions.slice(),asset};
+  return {mesh,shader,geometry,base:grid.positions.slice(),asset,uniforms:shader.resources.photo.uniforms};
 }
-export function photoSoftness(item,amount){
-  if(amount>0)item.shader.resources.uFeather=prepareFeather(item.asset).source;
-  item.shader.resources.edge.uniforms.uSoftness=amount;
+export function photoSoftness(item,amount,grade=null){
+  if(amount>0)item.shader.resources.uMatter=prepareFeather(item.asset).source;
+  const u=item.uniforms;
+  u.uSoftness=amount;
+  if(grade){
+    u.uTint[0]=grade.tint[0];u.uTint[1]=grade.tint[1];u.uTint[2]=grade.tint[2];
+    u.uSaturation=grade.saturation;
+    if(grade.roughness!==undefined)u.uRoughness=grade.roughness;
+    u.uHalo=wearsHalo(item.asset)&&donorCanvasOf(item.asset)?(grade.halo??1):0;
+  }
 }
 export function destroyPhotoMesh(item){
   item.mesh.destroy();item.geometry.destroy();item.shader.destroy();

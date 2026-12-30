@@ -16,6 +16,7 @@ const base = () => createDocument({
   binder: {mode: 'wake', intensity: .4},
   cadence: 12,
   selected: 'c1',
+  look: 'mirage',
 });
 
 test('document wraps a project with its edition state', () => {
@@ -26,6 +27,7 @@ test('document wraps a project with its edition state', () => {
   assert.deepEqual(document.reserve, ['a1']);
   assert.equal(document.cadence, 12);
   assert.equal(document.binder.mode, 'wake');
+  assert.equal(document.look, 'mirage');
 });
 
 test('document refuses dangling edition state', () => {
@@ -38,6 +40,9 @@ test('document refuses dangling edition state', () => {
   const cadence = base();
   cadence.cadence = 7;
   assert.throws(() => validateDocument(cadence), /cadence/);
+  const look = base();
+  look.look = 42;
+  assert.throws(() => validateDocument(look), /look/);
   const shape = base();
   shape.shapes[0][1].keys[1].phase = 0;
   assert.throws(() => validateDocument(shape), /unsorted/);

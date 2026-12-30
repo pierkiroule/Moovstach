@@ -75,7 +75,7 @@ export class MoovRenderer {
     });
     const origin=options.origin?solids(evaluate(options.origin.roots,options.origin.shapes,phase)):null;
     this.#binder.render(options.binder,solids(this.#frames),phase,project.durationMs,p=>solids(evaluate(project.roots,shapes,p)),
-      this.#frames.some(f=>f.clip.tracks.length||shapes.get(f.id)?.keys?.length),origin);
+      this.#frames.some(f=>f.clip.tracks.length||shapes.get(f.id)?.keys?.length),origin,options.grade??null);
     const softness=binderParameters(options.binder).enabled?1:0;
     const live=new Set();
     let index=0;
@@ -134,7 +134,7 @@ export class MoovRenderer {
       if(!item){
         item=createPhotoMesh(asset);this.#art.addChild(item.mesh);this.#sprites.set(frame.id,item);
       }
-      photoSoftness(item,softness);
+      photoSoftness(item,softness,options.grade??null);
       item.mesh.visible=!atRest;
       if(!atRest)updateMesh(item,frame.map);
       this.#art.setChildIndex(item.mesh,index++);

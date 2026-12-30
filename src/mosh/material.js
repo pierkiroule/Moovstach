@@ -1,6 +1,18 @@
 import {localMatrix,transformPoint} from '../core/index.js';
 import {deformPoint} from './deform.js';
 
+// Three kinds of matter share one shader: an imported photograph, a cut
+// positive, a cut negative, or an in-place material with a donor field.
+export function matterKind(asset){
+  if(asset?.material)return 'material';
+  const kind=asset?.matter?.kind;
+  return kind==='positive'||kind==='negative'?kind:'photo';
+}
+export const isCutMatter=asset=>matterKind(asset)!=='photo';
+// The halo borrows surrounding photograph, so it never samples the removed
+// object back into the scene: negatives and full photos stay untouched.
+export const wearsHalo=asset=>{const kind=matterKind(asset);return kind==='material'||kind==='positive';};
+
 // Nearest available photographic matter, calculated once on a small preview.
 // All seeds are outside the selection and opaque; no invented image content.
 export function donorField(rgba, mask, width, height){

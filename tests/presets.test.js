@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {PRESETS,DEFAULT_PRESET,preset,gradeOf} from '../src/mosh/presets.js';
+
+test('five presets share one parameter space',()=>{
+  const names=Object.keys(PRESETS);
+  assert.equal(names.length,5);
+  for(const name of names){
+    const value=PRESETS[name];
+    assert.ok(value.label.length>2);
+    assert.equal(value.tint.length,3);
+    assert.ok(value.saturation>0&&value.saturation<2);
+    assert.ok(value.roughness>=0&&value.roughness<=1);
+    assert.ok(value.halo>0);
+    assert.ok(['mosh','wake','watercolor','off'].includes(value.binder.mode));
+    assert.ok(value.binder.intensity>=0&&value.binder.intensity<=1);
+  }
+});
+
+test('unknown names fall back and grades are copies',()=>{
+  assert.equal(preset('inconnu'),PRESETS[DEFAULT_PRESET]);
+  const grade=gradeOf('liquide');
+  grade.tint[0]=9;
+  assert.notEqual(PRESETS.liquide.tint[0],9);
+  assert.deepEqual(PRESETS[DEFAULT_PRESET].binder,{mode:'mosh',intensity:.55});
+});

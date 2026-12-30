@@ -54,3 +54,18 @@ test('a mirrored fragment keeps its sign while pinching',()=>{
   const clamped=touchTransform({...base,scaleX:-1},b,[{x:-10,y:0},{x:10000,y:0}]);
   assert.ok(clamped.scaleX<0&&Math.abs(clamped.scaleX)<=20);
 });
+
+test('les matières distinguent photo, positif, négatif et matériau',async()=>{
+  const {matterKind,isCutMatter,wearsHalo}=await import('../src/mosh/material.js');
+  assert.equal(matterKind({matter:{kind:'photo'}}),'photo');
+  assert.equal(matterKind({matter:{kind:'positive'}}),'positive');
+  assert.equal(matterKind({matter:{kind:'negative'}}),'negative');
+  assert.equal(matterKind({material:{rest:{}}}),'material');
+  assert.equal(matterKind({}),'photo');
+  assert.equal(isCutMatter({matter:{kind:'photo'}}),false);
+  assert.equal(isCutMatter({matter:{kind:'negative'}}),true);
+  assert.equal(wearsHalo({matter:{kind:'positive'}}),true);
+  assert.equal(wearsHalo({matter:{kind:'negative'}}),false);
+  assert.equal(wearsHalo({matter:{kind:'photo'}}),false);
+  assert.equal(wearsHalo({material:{rest:{}}}),true);
+});

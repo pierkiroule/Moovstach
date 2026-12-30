@@ -7,7 +7,7 @@ export const BINDER_MODES=Object.freeze({
   wake:Object.freeze({style:1,memory:1,warp:.55}),
   watercolor:Object.freeze({style:2,memory:.22,warp:.32}),
 });
-export const DEFAULT_BINDER=Object.freeze({mode:'mosh',intensity:.7});
+export const DEFAULT_BINDER=Object.freeze({mode:'mosh',intensity:.55});
 
 export function binderParameters(settings){
   const mode=Object.hasOwn(BINDER_MODES,settings?.mode)?settings.mode:'off';

@@ -83,6 +83,7 @@ export function validateDocument(document) {
   visitClips(document.project.roots, clip => clipIds.add(clip.id));
   validateEditState(document, clipIds);
   require(document.selected === null || document.selected === undefined || clipIds.has(document.selected), 'Invalid selection');
+  require(document.look === undefined || document.look === null || (typeof document.look === 'string' && document.look.trim()), 'Invalid look');
   require(document.audio === null || document.audio === undefined
     || (record(document.audio) && typeof document.audio.mediaId === 'string'
       && finite(document.audio.volume) && document.audio.volume >= 0 && document.audio.volume <= 1
@@ -100,12 +101,13 @@ export function createDocument({
   cadence = 8,
   selected = null,
   audio = null,
+  look = null,
 } = {}) {
   return validateDocument({
     version: DOCUMENT_VERSION,
     app: DOCUMENT_APP,
     project: project ?? {version: SCHEMA_VERSION, durationMs: 4000, roots: []},
-    assets, reserve, effects, shapes, binder, cadence, selected, audio,
+    assets, reserve, effects, shapes, binder, cadence, selected, audio, look,
   });
 }
 

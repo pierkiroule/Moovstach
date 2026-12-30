@@ -16,6 +16,7 @@ import {lassoProposal,magneticProposal,normalizedPoints,correctProposal} from '.
 import {instantiate,assignPair,snapCenter} from '../composition/reserve.js';
 import {stopMotionPhase,CADENCES} from '../mosh/cadence.js';
 import {DEFAULT_BINDER,BINDER_MODES} from '../mosh/binder.js';
+import {PRESETS,DEFAULT_PRESET,preset,gradeOf} from '../mosh/presets.js';
 import {HEAL_MODES} from '../mosh/healing.js';
 import {EditHistory} from './history.js';
 
@@ -28,7 +29,7 @@ let cutter,sam,maskCanvas,maskPreview,importing=false,cadence=8,lastRenderedPhas
 const history=new EditHistory();
 let binder={...DEFAULT_BINDER},binderBefore=null;
 const audio=new AudioEngine();
-let audioState=null,currentId=null,musicPulse=1,exporting=false;
+let audioState=null,currentId=null,musicPulse=1,exporting=false,look=DEFAULT_PRESET;
 const client=()=>cutter??=new CutterClient();
 const source=()=>assets.get(cutSource);
 const activeProject=()=>workshop==='cut'?cutProject:project;
@@ -39,7 +40,7 @@ const selectedFrame=()=>renderer.frames.find(f=>f.id===selected);
 const effect=()=>effects.get(selected)??{mode:3,intensity:.65,heal:'off'};
 const viewPhase=(now=performance.now())=>stopMotionPhase(clock.phase(now),project.durationMs,cadence);
 function snapshot(){
-  return structuredClone({roots:project.roots,reserve,shapes,effects,selected,cutSource,proposal,correction,workshop,tool,model,magnet,cadence,binder,duration:project.durationMs,phase:clock.phase(performance.now()),playing:clock.playing});
+  return structuredClone({roots:project.roots,reserve,shapes,effects,selected,cutSource,proposal,correction,workshop,tool,model,magnet,cadence,binder,look,duration:project.durationMs,phase:clock.phase(performance.now()),playing:clock.playing});
 }
 function pruneAssets(){
   const retained=new Set(),retain=id=>{
@@ -57,7 +58,7 @@ function restore(s){
   project.roots.splice(0,project.roots.length,...s.roots);reserve.splice(0,reserve.length,...s.reserve);
   shapes.clear();for(const [id,v] of s.shapes)shapes.set(id,v);
   effects.clear();for(const [id,v] of s.effects)effects.set(id,v);
-  ({selected,cutSource,proposal,correction,workshop,tool,model,magnet,cadence}=s);
+  ({selected,cutSource,proposal,correction,workshop,tool,model,magnet,cadence}=s);look=s.look??DEFAULT_PRESET;
   const a=source();cutProject.roots.splice(0,cutProject.roots.length);
   if(a){const scale=sceneFit(a.width,a.height);cutProject.roots.push(instantiate(a,'cut-'+a.id,{x:SCENE.width/2,y:SCENE.height/2,scaleX:scale,scaleY:scale}));}
   const now=performance.now();clock.pause(now);project.durationMs=s.duration;clock.setDuration(s.duration,now);clock.seek(s.phase,now);if(s.playing&&workshop==='animate')clock.play(now);
@@ -86,7 +87,7 @@ const render=(now=performance.now())=>{
   const reaction=audioState&&audioState.reactivity>0?reactivityGain(audio.sample(),audioState.reactivity):null;
   musicPulse=reaction?.pulse??1;
   const settings=workshop!=='cut'?{...binder,intensity:Math.min(1,binder.intensity*(reaction?.binder??1))}:null;
-  renderer.render(activeProject(),phase,workshop==='cut'?null:(gesture||workshop==='compose'||!selectedFrame()?.clip.tracks.length?selected:null),effects,lasso,shapes,{binder:settings,origin:gesture?.kind==='record'||gesture?.kind==='compose'?gesture.before:null,pulse:musicPulse});
+  renderer.render(activeProject(),phase,workshop==='cut'?null:(gesture||workshop==='compose'||!selectedFrame()?.clip.tracks.length?selected:null),effects,lasso,shapes,{binder:settings,origin:gesture?.kind==='record'||gesture?.kind==='compose'?gesture.before:null,pulse:musicPulse,grade:gradeOf(look)});
   if(workshop==='cut')drawMask();
 };
 function thumbnail(asset){
@@ -154,6 +155,7 @@ function refresh(){
   $('heal-controls').hidden=workshop==='cut'||assets.get(item?.clip.assetId)?.matter?.kind!=='negative';
   $('heal').value=effect().heal??'off';
   $('binder-controls').hidden=workshop==='cut';$('binder').value=binder.mode;
+  $('preset').value=look;
   $('binder-intensity').value=Math.round(binder.intensity*100);$('binder-intensity').disabled=binder.mode==='off';
   $('hint').textContent=workshop==='animate'&&tool==='subclip'?'Entourez une matière pour créer un sous-clip animé.':hints[workshop];
   for(const b of document.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b.dataset.tool===tool));
@@ -207,6 +209,12 @@ async function validateCut(){
     const place=pairedPlacement(asset,crop);
     const positive=assets.addGenerated({rgba:crop.positive,pixelWidth:crop.width,pixelHeight:crop.height,width:place.width,height:place.height,name:'＋ '+asset.name,original:asset.original});
     const negative=assets.addGenerated({rgba:crop.negative,pixelWidth:asset.source.width,pixelHeight:asset.source.height,width:asset.width,height:asset.height,name:'− '+asset.name,original:asset.original});
+    // The halo of a positive samples the opaque source around the cut. Grab
+    // it now, while the photograph still carries those colours.
+    const donor=document.createElement('canvas');
+    donor.width=crop.width;donor.height=crop.height;
+    donor.getContext('2d').drawImage(asset.source,-crop.x,-crop.y);
+    assets.attachDonor(positive.id,donor);
     assignPair(asset,positive,negative,place);reserve.push(positive.id,negative.id);proposal=null;edited(before);
     message('Deux clips complémentaires ajoutés à la réserve.');
   }catch(e){if(token===requestId)message(e.message);}
@@ -331,6 +339,7 @@ function currentDocument(){
     selected:ids.has(selected)?selected:null,
     audio:audioState?{mediaId:audioState.mediaId??'',name:audioState.name,
       volume:audioState.volume,reactivity:audioState.reactivity}:null,
+    look,
   });
 }
 function resetSession(){
@@ -350,7 +359,7 @@ function applyDocument(document){
     shapes.set(id,{cycles:shape.cycles,offset:shape.offset,
       keys:shape.keys.map(key=>({phase:key.phase,field:Float32Array.from(key.field)}))});
   }
-  binder={...document.binder};cadence=document.cadence;selected=document.selected??null;
+  binder={...document.binder};cadence=document.cadence;selected=document.selected??null;look=document.look??DEFAULT_PRESET;
   workshop=project.roots.length?'compose':'cut';tool='record';
   const now=performance.now();clock.setDuration(project.durationMs,now);clock.seek(0,now);clock.pause(now);
   $('play').textContent='▶';$('play').ariaLabel='Lire';
@@ -612,6 +621,13 @@ async function start(){
   $('cadence').onchange=e=>{
     const value=Number(e.target.value);if(gesture||!CADENCES.includes(value)){e.target.value=String(cadence);return;}
     const before=snapshot();cadence=value;edited(before);refresh();render();
+  };
+  $('preset').replaceChildren(...Object.entries(PRESETS).map(([key,value])=>{const option=document.createElement('option');option.value=key;option.textContent=value.label;return option;}));
+  $('preset').onchange=e=>{
+    if(pending||gesture||!PRESETS[e.target.value]){refresh();return;}
+    const before=snapshot();look=e.target.value;const chosen=preset(look);
+    binder={...binder,mode:chosen.binder.mode,intensity:chosen.binder.intensity};
+    edited(before);refresh();render();message('Ambiance · '+chosen.label);
   };
   $('binder').onchange=e=>{
     if(pending||gesture||!Object.hasOwn(BINDER_MODES,e.target.value)){refresh();return;}

@@ -34,7 +34,7 @@ in vec2 vUV;
 uniform sampler2D uSolid;uniform sampler2D uPast;uniform sampler2D uFallback;
 uniform sampler2D uNear;uniform sampler2D uSoft;uniform sampler2D uBloom;uniform sampler2D uWide;uniform sampler2D uGlobal;
 uniform vec2 uSize;uniform vec3 uPalette;
-uniform float uIntensity;uniform float uStyle;uniform float uWarp;uniform float uMemory;uniform float uPhase;
+uniform float uIntensity;uniform float uStyle;uniform float uWarp;uniform float uMemory;uniform float uPhase;uniform vec3 uTint;uniform float uSeam;
 out vec4 finalColor;
 const float TAU=6.28318530718;
 float grain(vec2 p){return fract(sin(dot(mod(p,127.),vec2(12.9898,78.233)))*43758.5453);}
@@ -59,6 +59,20 @@ void main(){
   color=absorb(color,texture(uBloom,q),.24,.82);
   color=absorb(color,texture(uSoft,q),.34,.72);
   color=absorb(color,texture(uNear,q),.42,uStyle>1.5?.24:.48);
+  // Particulate seams: at a fragment edge, the capture is re-sampled with a
+  // procedural grain. Neighbouring matters interleave their own pigment, so
+  // the junction reads as dust and filaments rather than a drawn outline.
+  vec2 sp=1./uSize;
+  vec4 left=texture(uSolid,clamp(q-vec2(sp.x,0.),vec2(0.),vec2(1.)));
+  vec4 right=texture(uSolid,clamp(q+vec2(sp.x,0.),vec2(0.),vec2(1.)));
+  vec4 up=texture(uSolid,clamp(q-vec2(0.,sp.y),vec2(0.),vec2(1.)));
+  vec4 down=texture(uSolid,clamp(q+vec2(0.,sp.y),vec2(0.),vec2(1.)));
+  float edge=max(abs(left.a-right.a),abs(up.a-down.a));
+  float seam=smoothstep(.04,.45,edge)*uSeam;
+  vec2 jitter=vec2(grain(p*1.9)-.5,grain(p*1.9+37.)-.5)*seam*sp*7.;
+  vec4 ragged=texture(uSolid,clamp(q+jitter,vec2(0.),vec2(1.)));
+  color=absorb(color,ragged,.55,.34*seam);
+  color+=(grain(p*3.1)-.5)*seam*.03;
   // Fine photographic fibres keep the soft field from becoming a flat gradient.
   vec4 detail=texture(uSolid,clamp(q+vec2(fibre*7.,swell*4.)/uSize,vec2(0.),vec2(1.)));
   color=absorb(color,detail,.7,uStyle>1.5?.08:.23);
@@ -70,7 +84,7 @@ void main(){
   float wake=smoothstep(.01,.65,trail.a)*uMemory*uIntensity*(uStyle>1.5?.32:.83);
   color=mix(color,pigment(trail),wake);
   color=clamp(color+fibre*.012*uWarp+(grain(floor(p*.45))-.5)*.021,0.,1.);
-  finalColor=vec4(color,1.);
+  finalColor=vec4(color*uTint,1.);
 }`;
 
 function makeTarget(resolution=.25){
@@ -94,7 +108,7 @@ function paletteFor(asset){
 }
 
 export class BinderRenderer{
-  #renderer;#getAsset;#capture=new Container();#items=new Map();#solid;#past;#output;#field;#shader;#geometry;#uniforms;
+  #renderer;#getAsset;#capture=new Container();#items=new Map();#solid;#past;#output;#field;#shader;#geometry;#uniforms;#grade=null;
   #pyramid;#downShader;#downMesh;#downUniforms;#pastDirty=true;
   constructor(renderer,getAsset){
     this.#renderer=renderer;this.#getAsset=getAsset;
@@ -116,7 +130,9 @@ export class BinderRenderer{
         uSize:{value:new Float32Array([SCENE.width,SCENE.height]),type:'vec2<f32>'},
         uPalette:{value:new Float32Array([.27,.30,.32]),type:'vec3<f32>'},
         uIntensity:{value:0,type:'f32'},uStyle:{value:0,type:'f32'},
-        uWarp:{value:0,type:'f32'},uMemory:{value:0,type:'f32'},uPhase:{value:0,type:'f32'}
+        uWarp:{value:0,type:'f32'},uMemory:{value:0,type:'f32'},uPhase:{value:0,type:'f32'},
+        uTint:{value:new Float32Array([1,1,1]),type:'vec3<f32>'},
+        uSeam:{value:.85,type:'f32'}
       }
     }});
     this.#uniforms=this.#shader.resources.binder.uniforms;
@@ -131,7 +147,8 @@ export class BinderRenderer{
       keep.add(frame.id);
       let item=this.#items.get(frame.id);
       if(item&&item.asset!==asset){destroyPhotoMesh(item);this.#items.delete(frame.id);item=null;}
-      if(!item){item=createPhotoMesh(asset);photoSoftness(item,1);this.#items.set(frame.id,item);this.#capture.addChild(item.mesh);}
+      if(!item){item=createPhotoMesh(asset);this.#items.set(frame.id,item);this.#capture.addChild(item.mesh);}
+      photoSoftness(item,1,this.#grade);
       const pos=item.geometry.positions,previous=originById?.get(frame.id);
       for(let i=0;i<pos.length;i+=2){
         const p={x:item.base[i],y:item.base[i+1]},a=frame.map(p),b=previous?.map(p);
@@ -152,7 +169,8 @@ export class BinderRenderer{
       source=target.source;
     }
   }
-  render(settings,frames,phase,durationMs,pastFrames,animated,origin){
+  render(settings,frames,phase,durationMs,pastFrames,animated,origin,grade=null){
+    this.#grade=grade;
     const p=binderParameters(settings);
     this.view.visible=p.enabled&&frames.length>0;
     const ids=new Set(frames.map(f=>f.id));
@@ -173,6 +191,7 @@ export class BinderRenderer{
       this.#paint([],this.#past,true);this.#pastDirty=false;
     }
     Object.assign(this.#uniforms,{uIntensity:p.intensity,uStyle:p.style,uWarp:p.warp,uMemory:p.memory,uPhase:wrap(phase)});
+    if(grade){this.#uniforms.uTint[0]=grade.tint[0];this.#uniforms.uTint[1]=grade.tint[1];this.#uniforms.uTint[2]=grade.tint[2];}
     this.#renderer.render({container:this.#field,target:this.#output,clear:true,clearColor:[0,0,0,0]});
   }
 }

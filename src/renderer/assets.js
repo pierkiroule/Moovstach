@@ -53,6 +53,11 @@ export class ImageAssets {
     asset.material={rest:data.rest,outline:data.outline,donor:data.donor,texture:Texture.from(data.donor)};
     return asset;
   }
+  // A cut fragment borrows the opaque source photograph as its halo donor.
+  // It must be captured before pixels lose their colour under alpha zero.
+  attachDonor(id,canvas){
+    const asset=this.get(id);if(asset)asset.donorCanvas=canvas;return asset;
+  }
   // Recreate a stored asset without touching its pixels or identity. Used by
   // project loading; the caches (feather, healing) rebuild on demand.
   restore(record,source,donor){
@@ -62,6 +67,7 @@ export class ImageAssets {
     if(record.matter)asset.matter={...record.matter};
     if(record.rest)asset.material={rest:{...record.rest},
       outline:record.outline?.map(p=>({...p}))??null,donor,texture:Texture.from(donor)};
+    else if(donor)asset.donorCanvas=donor;
     this.#items.set(asset.id,attachHitTest(asset));
     return asset;
   }
@@ -87,7 +93,7 @@ export class ImageAssets {
   }
   remove(id){
     const asset=this.#items.get(id);
-    if(asset){asset.feather?.destroy(true);asset.healing?.texture.destroy(true);asset.healing?.material.texture.destroy(true);asset.material?.texture.destroy(true);asset.texture.destroy(true);this.#items.delete(id);}
+    if(asset){asset.feather?.destroy(true);asset.donorTexture?.destroy(true);asset.healing?.texture.destroy(true);asset.healing?.material.texture.destroy(true);asset.material?.texture.destroy(true);asset.texture.destroy(true);this.#items.delete(id);}
   }
 }
 
@@ -103,4 +109,8 @@ export function assetRecord(asset){
     if(asset.material.outline)record.outline=asset.material.outline.map(({x,y})=>({x,y}));
   }
   return record;
+}
+
+export function donorCanvasOf(asset){
+  return asset?.material?.donor??asset?.donorCanvas??null;
 }
