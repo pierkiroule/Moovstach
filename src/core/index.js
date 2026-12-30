@@ -9,3 +9,4 @@ export * from './actor.js';
 export * from './base64.js';
 export * from './flow.js';
 export * from './typography.js';
+export * from './director.js';

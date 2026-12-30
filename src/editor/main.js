@@ -1,4 +1,4 @@
-import {createClip,createProject,createDocument,cloneClip,groupClips,offsetRoots,deserializeDocument,LoopClock,localMatrix,wrap,defaultTransform,maskSize,createMask,maskPolygon,cutActor,cutGroup,paintMask,flushMask,ungroupActor,createFlow,paintFlow,flushFlow,eraseActor,maskEmpty} from '../core/index.js';
+import {createClip,createProject,createDocument,cloneClip,groupClips,offsetRoots,deserializeDocument,LoopClock,localMatrix,wrap,defaultTransform,maskSize,createMask,maskPolygon,cutActor,cutGroup,paintMask,flushMask,ungroupActor,createFlow,paintFlow,flushFlow,eraseActor,maskEmpty,planDream,cameraAt,createDreamFrame,moveDreamFrame,envelopeAt,STYLES} from '../core/index.js';
 import {ImageAssets,assetRecord} from '../renderer/assets.js';
 import {encodeMedia,decodeMedia,restoreDocument,exportDocumentFile,dataURLToBlob,blobToCanvas} from '../storage/codec.js';
 import {projectStore,mediaStore} from '../storage/database.js';
@@ -27,6 +27,7 @@ const project=createProject([],4000),clock=new LoopClock(project.durationMs),eff
 const cutProject=createProject([],4000),reserve=[],thumbs=new Map();
 let selected=null,tool='record',workshop='cut',gesture=null,pending=false,cutSource=null,proposal=null,correction='add',model=false,magnet=true,requestId=0;
 let cutter,sam,maskCanvas,maskPreview,importing=false,cadence=8,lastRenderedPhase=NaN,intensityBefore=null,typo=null;
+let dream={frames:[],selectedId:null,voyage:false,tool:'draw'},dreamPlan=null;
 const history=new EditHistory();
 let binder={...DEFAULT_BINDER},binderBefore=null;
 const audio=new AudioEngine();
@@ -41,7 +42,7 @@ const selectedFrame=()=>renderer.frames.find(f=>f.id===selected);
 const effect=()=>effects.get(selected)??{mode:3,intensity:.65,heal:'off'};
 const viewPhase=(now=performance.now())=>stopMotionPhase(clock.phase(now),project.durationMs,cadence);
 function snapshot(){
-  return structuredClone({roots:project.roots,reserve,shapes,effects,selected,cutSource,proposal,correction,workshop,tool,model,magnet,cadence,binder,look,duration:project.durationMs,phase:clock.phase(performance.now()),playing:clock.playing});
+  return structuredClone({roots:project.roots,reserve,shapes,effects,selected,cutSource,proposal,correction,workshop,tool,model,magnet,cadence,binder,look,dream,duration:project.durationMs,phase:clock.phase(performance.now()),playing:clock.playing});
 }
 function pruneAssets(){
   const retained=new Set(),retain=id=>{
@@ -60,7 +61,7 @@ function restore(s){
   shapes.clear();for(const [id,v] of s.shapes)shapes.set(id,v);
   effects.clear();for(const [id,v] of s.effects)effects.set(id,v);
   ({selected,cutSource,proposal,correction,workshop,tool,model,magnet,cadence}=s);look=s.look??DEFAULT_PRESET;
-  typo=null;
+  typo=null;dream=s.dream?structuredClone(s.dream):{frames:[],selectedId:null,voyage:false,tool:'draw'};dreamPlan=null;
   const a=source();cutProject.roots.splice(0,cutProject.roots.length);
   if(a){const scale=sceneFit(a.width,a.height);cutProject.roots.push(instantiate(a,'cut-'+a.id,{x:SCENE.width/2,y:SCENE.height/2,scaleX:scale,scaleY:scale}));}
   const now=performance.now();clock.pause(now);project.durationMs=s.duration;clock.setDuration(s.duration,now);clock.seek(s.phase,now);if(s.playing&&workshop==='animate')clock.play(now);
@@ -90,6 +91,25 @@ function drawMask(){
       }
     }
   }
+  if(gesture?.kind==='dream-frame'){
+    const v=renderer.view,k=v.scale*dpr;
+    ctx.setTransform(k,0,0,k,v.x*dpr,v.y*dpr);
+    ctx.setLineDash([6/v.scale,4/v.scale]);ctx.lineWidth=1.6/v.scale;ctx.strokeStyle='#b45f45';
+    ctx.strokeRect(gesture.start.x,gesture.start.y,gesture.current.x-gesture.start.x,gesture.current.y-gesture.start.y);
+    ctx.setLineDash([]);
+  }
+  if(workshop==='dream'&&!dream.voyage&&dream.frames.length){
+    const v=renderer.view,k=v.scale*dpr;
+    ctx.setTransform(k,0,0,k,v.x*dpr,v.y*dpr);
+    const cw=renderer.canvas.clientWidth/v.scale,ch=renderer.canvas.clientHeight/v.scale;
+    dream.frames.forEach((frame,index)=>{
+      const w=cw/frame.transform.scale,h=ch/frame.transform.scale,active=frame.id===dream.selectedId;
+      ctx.lineWidth=1.6/v.scale;ctx.strokeStyle=active?'#b45f45':'rgba(60,50,45,.5)';
+      ctx.strokeRect(frame.transform.x-w/2,frame.transform.y-h/2,w,h);
+      ctx.fillStyle=active?'#b45f45':'rgba(60,50,45,.7)';ctx.font=`600 ${Math.max(10,12/v.scale)}px ui-sans-serif, system-ui`;
+      ctx.fillText('C'+(index+1),frame.transform.x-w/2+5/v.scale,frame.transform.y-h/2+16/v.scale);
+    });
+  }
   const a=source(),f=renderer.frames[0];if(workshop!=='cut'||!proposal||!a||!f)return;
   maskPreview.width=proposal.width;maskPreview.height=proposal.height;
   const pc=maskPreview.getContext('2d'),im=pc.createImageData(proposal.width,proposal.height);
@@ -104,8 +124,16 @@ const render=(now=performance.now())=>{
   const phase=workshop==='cut'?0:viewPhase(now);lastRenderedPhase=phase;
   const reaction=audioState&&audioState.reactivity>0?reactivityGain(audio.sample(),audioState.reactivity):null;
   musicPulse=reaction?.pulse??1;
-  const settings=workshop!=='cut'?{...binder,intensity:Math.min(1,binder.intensity*(reaction?.binder??1))}:null;
-  renderer.render(activeProject(),phase,workshop==='cut'?null:(gesture||workshop==='compose'||!selectedFrame()?.clip.tracks.length?selected:null),effects,lasso,shapes,{binder:settings,origin:gesture?.kind==='record'||gesture?.kind==='compose'?gesture.before:null,pulse:musicPulse,grade:gradeOf(look)});
+  const dreamPhase=workshop==='dream'?clock.phase(performance.now()):phase;
+  const camera=dreamCamera(dreamPhase);
+  // Between two frames the matter keeps transforming, then settles on arrival.
+  const passage=camera&&dreamPlan?envelopeAt(dreamPlan,dream.frames,dreamPhase):0;
+  const base=gradeOf(look);
+  const grade=passage>0?{...base,
+    glow:Math.min(1,base.glow+passage*.5),soft:Math.min(1,base.soft+passage*.4),
+    halo:Math.min(1,base.halo+passage*.3),grain:Math.min(1,base.grain+passage*.2)}:base;
+  const settings=workshop!=='cut'?{...binder,intensity:Math.min(1,binder.intensity*(reaction?.binder??1)+passage*.25)}:null;
+  renderer.render(activeProject(),phase,workshop==='cut'?null:(gesture||workshop==='compose'||!selectedFrame()?.clip.tracks.length?selected:null),effects,lasso,shapes,{binder:settings,origin:gesture?.kind==='record'||gesture?.kind==='compose'?gesture.before:null,pulse:musicPulse,grade,camera});
   drawMask();
 };
 function gradePixels(canvas,grade){
@@ -150,9 +178,40 @@ function addToScene(asset){
   clip.transform.x+=Math.min(copies,5)*16;clip.transform.y+=Math.min(copies,5)*16;
   project.roots.push(clip);selected=clip.id;edited(before);refresh();render();message('Matière ajoutée à la composition.');
 }
+// A frame is a rectangle of the universe; the camera is its inverse. Styles
+// only weigh dwells and shape the drift, so nothing new is compiled.
+function dreamCamera(phase){
+  if(!dream.frames.length)return null;
+  const active=exporting||(workshop==='dream'&&dream.voyage);
+  if(!active)return null;
+  dreamPlan??=planDream(dream.frames);
+  const camera=cameraAt(dreamPlan,dream.frames,phase);
+  if(!camera)return null;
+  const w=renderer.canvas.clientWidth,h=renderer.canvas.clientHeight;
+  return {scale:camera.scale,x:camera.x+w/2,y:camera.y+h/2};
+}
+// Drawing a rectangle on the universe defines the frame: its width, its centre
+// and therefore the zoom the camera will take to fill the export window.
+function frameFromRect(a,b){
+  const w=Math.abs(b.x-a.x),h=Math.abs(b.y-a.y);
+  if(w<8||h<8)return null;
+  const view=renderer.view;
+  return createDreamFrame({id:crypto.randomUUID(),x:(a.x+b.x)/2,y:(a.y+b.y)/2,
+    scale:renderer.canvas.clientWidth/w,styleId:$('dream-style').value||'contempler'});
+}
+function captureDreamFrame(){
+  const view=renderer.view,w=renderer.canvas.clientWidth,h=renderer.canvas.clientHeight;
+  const frame=createDreamFrame({id:crypto.randomUUID(),x:(w/2-view.x)/view.scale,y:(h/2-view.y)/view.scale,
+    scale:view.scale,styleId:$('dream-style').value||'contempler'});
+  const before=snapshot();
+  dream.frames.push(frame);dream.selectedId=frame.id;dreamPlan=null;
+  edited(before);refresh();render();
+  message('Cadre C'+dream.frames.length+' posé sur ce que vous voyez.');
+}
 function setWorkshop(next){
   if(pending||gesture)return;
-  workshop=next;tool='record';proposal=null;
+  workshop=next;tool='record';proposal=null;typo=null;
+  if(next==='dream'){dream.voyage=false;$('dream-play').setAttribute('aria-pressed','false');}
   const now=performance.now();
   if(next==='animate'){clock.play(now);$('play').textContent='Ⅱ';$('play').ariaLabel='Mettre en pause';}
   else if(clock.playing)clock.pause(now);
@@ -196,6 +255,14 @@ function refresh(){
   $('fx').hidden=!item;$('intensity').value=Math.round(effect().intensity*100);$('style').value=effect().mode;
   $('heal-controls').hidden=workshop==='cut'||assets.get(item?.clip.assetId)?.matter?.kind!=='negative';
   $('typo-controls').hidden=workshop==='cut'||tool!=='typo';
+  $('dream-controls').hidden=workshop!=='dream';
+  const chosen=dream.frames.find(frame=>frame.id===dream.selectedId)??null;
+  $('dream-remove').disabled=!chosen;$('dream-up').disabled=!chosen;$('dream-down').disabled=!chosen;
+  $('dream-count').textContent=dream.frames.length?(dream.frames.length+' cadre'+(dream.frames.length>1?'s':'')):'';
+  if(chosen&&$('dream-style').value!==chosen.styleId&&document.activeElement!==$('dream-style'))$('dream-style').value=chosen.styleId;
+  $('dream-play').disabled=dream.frames.length<1;
+  $('dream-draw').setAttribute('aria-pressed',String(dream.tool==='draw'));
+  $('dream-move').setAttribute('aria-pressed',String(dream.tool==='move'));
   $('heal').value=effect().heal??'off';
   $('binder-controls').hidden=workshop==='cut';$('binder').value=binder.mode;
   $('preset').value=look;
@@ -208,7 +275,10 @@ function refresh(){
         ?'Tracez un courant : la matière respire dans la boucle, les pixels ne changent pas.'
         :workshop==='animate'&&tool==='typo'
           ?'Déplacez le mot sur la matière, réglez taille et angle, puis prélevez, évidez ou séparez.'
-          :hints[workshop];
+          :workshop==='dream'
+            ?(dream.voyage?'Voyage en cours. Touchez Voyager pour revenir au storyboard.'
+              :'Dessinez un cadre sur l’univers, choisissez son style, puis voyagez.')
+            :hints[workshop];
   for(const b of document.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b.dataset.tool===tool));
 }
 function setTool(next){
@@ -541,6 +611,7 @@ function currentDocument(){
     audio:audioState?{mediaId:audioState.mediaId??'',name:audioState.name,
       volume:audioState.volume,reactivity:audioState.reactivity}:null,
     look,
+    dream:{frames:structuredClone(dream.frames)},
   });
 }
 function resetSession(){
@@ -561,6 +632,7 @@ function applyDocument(document){
       keys:shape.keys.map(key=>({phase:key.phase,field:Float32Array.from(key.field)}))});
   }
   binder={...document.binder};cadence=document.cadence;selected=document.selected??null;look=document.look??DEFAULT_PRESET;
+  dream={frames:structuredClone(document.dream?.frames??[]),selectedId:null,voyage:false,tool:'draw'};dreamPlan=null;
   workshop=project.roots.length?'compose':'cut';tool='record';
   const now=performance.now();clock.setDuration(project.durationMs,now);clock.seek(0,now);clock.pause(now);
   $('play').textContent='▶';$('play').ariaLabel='Lire';
@@ -752,6 +824,23 @@ async function start(){
     }
     if(!withinScene(point))return;
     const picked=renderer.pick(point);
+    if(workshop==='dream'){
+      if(dream.voyage)return;
+      const under=dream.frames.findLastIndex(frame=>{
+        const fw=renderer.canvas.clientWidth/frame.transform.scale,fh=renderer.canvas.clientHeight/frame.transform.scale;
+        return Math.abs(point.x-frame.transform.x)<=fw/2&&Math.abs(point.y-frame.transform.y)<=fh/2;
+      });
+      if(dream.tool==='move'){
+        if(under<0)return;
+        const frame=dream.frames[under];
+        dream.selectedId=frame.id;
+        gesture={kind:'dream-move',id:e.pointerId,start:point,frame,before:snapshot(),origin:{...frame.transform}};
+        canvas.setPointerCapture(e.pointerId);refresh();render();return;
+      }
+      if(under>=0)dream.selectedId=dream.frames[under].id;
+      gesture={kind:'dream-frame',id:e.pointerId,start:point,current:point};
+      canvas.setPointerCapture(e.pointerId);render();return;
+    }
     if(workshop!=='cut'&&tool==='typo'&&typo){
       selected=typo.actorId;typo.x=point.x;typo.y=point.y;
       gesture={kind:'typo',id:e.pointerId};
@@ -817,6 +906,14 @@ async function start(){
       if(g.id===e.pointerId){paintFlowAt(g,point);render();}
     }else if(g.kind==='typo'){
       if(g.id===e.pointerId&&typo){typo.x=point.x;typo.y=point.y;render();}
+    }else if(g.kind==='dream-frame'){
+      if(g.id===e.pointerId){g.current=point;render();}
+    }else if(g.kind==='dream-move'){
+      if(g.id===e.pointerId){
+        g.frame.transform.x=g.origin.x+(point.x-g.start.x);
+        g.frame.transform.y=g.origin.y+(point.y-g.start.y);
+        dreamPlan=null;render();
+      }
     }else if(g.kind!=='lasso'&&g.pointers.has(e.pointerId)){
       g.pointers.set(e.pointerId,point);updateRecord(g);
     }
@@ -826,6 +923,20 @@ async function start(){
     if(g.kind==='erase'&&g.id===e.pointerId){
       maskDab(g,renderer.scenePoint(e));flushMask(g.mask);edited(g.before);gesture=null;
       refresh();render();message('Gomme appliquée · la photographie reste intacte.');return;
+    }
+    if(g.kind==='dream-frame'&&g.id===e.pointerId){
+      const before=snapshot(),frame=frameFromRect(g.start,g.current);
+      gesture=null;
+      if(frame){dream.frames.push(frame);dream.selectedId=frame.id;dreamPlan=null;edited(before);
+        message('Cadre C'+dream.frames.length+' posé · style '+(STYLES[frame.styleId]?.label??frame.styleId)+'.');}
+      refresh();render();return;
+    }
+    if(g.kind==='dream-move'&&g.id===e.pointerId){
+      gesture=null;
+      const moved=Math.hypot(g.frame.transform.x-g.origin.x,g.frame.transform.y-g.origin.y)>1;
+      dreamPlan=null;
+      if(moved)edited(g.before);
+      refresh();render();return;
     }
     if(g.kind==='typo'&&g.id===e.pointerId){gesture=null;refresh();render();return;}
     if(g.kind==='flow'&&g.id===e.pointerId){
@@ -888,6 +999,33 @@ async function start(){
     render();
   };
   for(const id of ['typo-text','typo-font','typo-size','typo-angle'])$(id).addEventListener('input',syncTypo);
+  $('dream-style').replaceChildren(...Object.entries(STYLES).map(([id,style])=>{const option=document.createElement('option');option.value=id;option.textContent=style.label;return option;}));
+  $('dream-add').onclick=()=>{if(gesture||pending)return;captureDreamFrame();};
+  $('dream-draw').onclick=()=>{dream.tool='draw';refresh();};
+  $('dream-move').onclick=()=>{dream.tool='move';refresh();};
+  $('dream-remove').onclick=()=>{
+    const index=dream.frames.findIndex(frame=>frame.id===dream.selectedId);if(index<0)return;
+    const before=snapshot();dream.frames.splice(index,1);dream.selectedId=dream.frames[Math.min(index,dream.frames.length-1)]?.id??null;
+    dreamPlan=null;edited(before);refresh();render();
+  };
+  const moveFrame=step=>{
+    if(!dream.selectedId)return;
+    const before=snapshot(),ordered=moveDreamFrame(dream.frames,dream.selectedId,step);
+    if(ordered===dream.frames)return;
+    dream.frames=ordered;dreamPlan=null;edited(before);refresh();render();
+  };
+  $('dream-up').onclick=()=>moveFrame(-1);
+  $('dream-down').onclick=()=>moveFrame(1);
+  $('dream-style').onchange=()=>{
+    const frame=dream.frames.find(entry=>entry.id===dream.selectedId);if(!frame)return;
+    const before=snapshot();frame.styleId=$('dream-style').value;dreamPlan=null;edited(before);refresh();render();
+  };
+  $('dream-play').onclick=()=>{
+    if(!dream.frames.length)return;
+    dream.voyage=!dream.voyage;$('dream-play').setAttribute('aria-pressed',String(dream.voyage));
+    if(dream.voyage)clock.play(performance.now());else clock.pause(performance.now());
+    lastRenderedPhase=NaN;refresh();render();
+  };
   $('typo-cut').onclick=()=>applyTypo('cut');
   $('typo-hole').onclick=()=>applyTypo('hole');
   $('typo-split').onclick=()=>applyTypo('split');
@@ -971,7 +1109,7 @@ async function start(){
   refreshSound();refreshLibrary();
   refresh();render();
   const tick=now=>{
-    if(workshop==='animate'&&viewPhase(now)!==lastRenderedPhase)render(now);const phase=clock.phase(now);$('bar').style.width=phase*100+'%';$('progress').setAttribute('aria-valuenow',String(Math.floor(phase*100)));
+    if(workshop==='dream'?dream.voyage:workshop==='animate'&&viewPhase(now)!==lastRenderedPhase)render(now);const phase=clock.phase(now);$('bar').style.width=phase*100+'%';$('progress').setAttribute('aria-valuenow',String(Math.floor(phase*100)));
     requestAnimationFrame(tick);
   };requestAnimationFrame(tick);
 }

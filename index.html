@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f2eb">
   <meta name="description" content="DaliLoop, atelier de photocollage surréaliste animé. Découper le réel. Animer l'imaginaire.">
-  <title>DaliLoop•° v0.10.3 — Découper le réel. Animer l'imaginaire.</title>
+  <title>DaliLoop•° v0.10.4 — Découper le réel. Animer l'imaginaire.</title>
   <link rel="stylesheet" href="./src/editor/style.css">
 </head>
 <body>
   <header>
-    <a class="brand" href="./">DaliLoop<span>•°</span><small class="version">0.10.3</small></a>
+    <a class="brand" href="./">DaliLoop<span>•°</span><small class="version">0.10.4</small></a>
     <div class="top-actions">
       <label class="primary file-action">+ Importer<input id="import" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" multiple></label>
       <button id="sound-open" aria-haspopup="dialog">Son</button>
@@ -25,6 +25,7 @@
         <button data-workshop="cut" aria-pressed="true">Découper</button>
         <button data-workshop="compose" aria-pressed="false">Composer</button>
         <button data-workshop="animate" aria-pressed="false">Animer</button>
+      <button data-workshop="dream" aria-pressed="false">Rêver</button>
       </nav>
       <div class="workshop-actions" id="cut-actions">
         <label>Méthode <select id="cut-method"><option value="lasso">Lasso</option><option value="magnetic">Magnétique</option><option value="ai">IA locale · 44 Mo</option></select></label>
@@ -49,6 +50,17 @@
         <button data-tool="typo" aria-pressed="false">Texte</button>
         <label class="brush">Pinceau <input id="erase-size" type="range" min="2" max="40" value="12" aria-label="Taille du pinceau"></label>
         <label class="cadence">Cadence <select id="cadence" aria-label="Cadence stop-motion"><option value="4">4 i/s</option><option value="8" selected>8 i/s</option><option value="12">12 i/s</option><option value="30">30 i/s</option></select></label>
+      </div>
+      <div class="workshop-actions" id="dream-controls" hidden>
+        <button id="dream-draw" aria-pressed="true">Dessiner</button>
+        <button id="dream-move" aria-pressed="false">Déplacer</button>
+        <button id="dream-add">Tout le champ</button>
+        <button id="dream-remove" disabled>Retirer</button>
+        <button id="dream-up" disabled>Monter</button>
+        <button id="dream-down" disabled>Descendre</button>
+        <label>Style <select id="dream-style"></select></label>
+        <button id="dream-play" aria-pressed="false">Voyager</button>
+        <span id="dream-count"></span>
       </div>
       <div class="workshop-actions" id="typo-controls" hidden>
         <label>Mot <input id="typo-text" type="text" value="RÊVE" maxlength="48" aria-label="Texte du découpoir"></label>

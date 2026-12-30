@@ -47,9 +47,16 @@ groupe récursif, animé dans une boucle globale. Aucun serveur requis.
   découpoir se déplace, tourne et se redimensionne par matrice, sans
   rastérisation. Trois issues : prélever, évider, séparer par graphème.
   `fitFontSize` rapetisse le mot plutôt que de le tronquer.
+- **Réalisation (DreamDirector)** : des cadres ordonnés posés sur l'univers
+  (centre + zoom), un style partagé par cadre, et une caméra qui est l'inverse
+  du cadre — donc une simple transformation du conteneur racine sur la phase
+  universelle. Le parcours est précalculé, les trajets sont pondérés par la
+  distance et le zoom, les contemplations gardent un plancher, l'enveloppe
+  `sin(π·p)²` module le vernis pendant les raccords. Document v4.
 - Limites assumées : ShapeCut, SymbolCut et les FX universels ne sont pas
   encore implémentés ; l'ancien découpage photo (paire positive/négative)
-  coexiste encore avec LiveCut.
+  coexiste encore avec LiveCut ; la caméra ne tourne pas et un cadre ne se
+  redimensionne pas après coup.
 
 ## Couche 1 (MoovCore)
 

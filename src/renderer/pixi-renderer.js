@@ -72,6 +72,11 @@ export class MoovRenderer {
   }
   render(project,phase,selectedId,effects=new Map(),lasso=[],shapes=new Map(),options={}){
     this.#last=[project,phase,selectedId,effects,lasso,shapes,options];this.#lastPhase=phase;
+    // The dream camera only moves the root viewport: no second scene, no 3D.
+    if(options.camera&&options.camera.scale>0){
+      this.#viewport.position.set(options.camera.x,options.camera.y);
+      this.#viewport.scale.set(options.camera.scale);
+    }
     const pulse=options.pulse??1;
     const evaluate=(roots,shapeMap,p)=>materialFrames(evaluateScene(roots,p),id=>this.#assets.get(id),id=>sampleShape(shapeMap.get(id),p),()=>pulse);
     this.#frames=evaluate(project.roots,shapes,phase);

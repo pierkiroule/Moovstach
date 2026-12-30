@@ -81,11 +81,11 @@ test('document v3 accepts actor masks, holes and cut lineage', () => {
   assert.equal(maskAt(restored.children[0].mask, .1, .5), 255);
 });
 
-test('document v2 stays readable and is lifted to v3 without touching the scene', () => {
+test('document v2 stays readable and is lifted to the current version without touching the scene', () => {
   const legacy = base();
   legacy.version = 2;
   const migrated = migrateDocument(structuredClone(legacy));
-  assert.equal(migrated.version, 3);
+  assert.equal(migrated.version, DOCUMENT_VERSION);
   assert.equal(migrated.project.roots[0].id, 'c1');
   assert.equal(migrated.look, 'mirage');
 });
@@ -105,4 +105,30 @@ test('document refuses an oversized or truncated mask payload', () => {
   const truncated = createActor({id: 'root', assetId: 'a1'});
   truncated.mask = {w: 4, h: 4, data: 'AAAA'};
   assert.throws(() => createDocument({project: createProject([truncated], 4000), assets: [asset('a1')]}), /payload/);
+});
+
+test('a version 3 document without a dream migrates to version 4', () => {
+  const doc = createDocument({project: {version: 1, durationMs: 4000, roots: []}});
+  const legacy = {...structuredClone(doc), version: 3, dream: undefined};
+  delete legacy.dream;
+  const migrated = deserializeDocument(JSON.stringify(legacy));
+  assert.equal(migrated.version, 4);
+  assert.equal(migrated.dream ?? null, null);
+  validateDocument(migrated);
+});
+
+test('a dream of ordered frames survives a round trip and is validated', () => {
+  const dream = {frames: [
+    {id: 'c1', transform: {x: 0, y: 0, scale: 1}, styleId: 'contempler'},
+    {id: 'c2', transform: {x: 240, y: -60, scale: 2.4}, styleId: 'plonger'},
+  ]};
+  const doc = createDocument({project: {version: 1, durationMs: 9000, roots: []}, dream});
+  const back = deserializeDocument(serializeDocument(doc));
+  assert.deepEqual(back.dream, dream);
+  assert.equal(back.project.durationMs, 9000);
+  assert.throws(() => createDocument({dream: {frames: [{id: 'x', transform: {x: 0, y: 0, scale: 1}}]}}), /style/);
+  assert.throws(() => createDocument({dream: {frames: [
+    {id: 'x', transform: {x: 0, y: 0, scale: 1}, styleId: 'rever'},
+    {id: 'x', transform: {x: 10, y: 0, scale: 1}, styleId: 'rever'},
+  ]}}), /Duplicate/);
 });

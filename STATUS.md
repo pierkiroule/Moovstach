@@ -1,4 +1,33 @@
 # Statut — 2026-12-30
+## v0.10.4 — DreamDirector : voyager dans l'univers
+- **Cadres** : on dessine un rectangle sur l'univers, il mémorise un centre et
+  un zoom (`DreamFrame {id, transform, styleId}`). Outils Dessiner / Déplacer /
+  Tout le champ, plus Monter/Descendre (l'ordre est le récit) et Retirer.
+- **Styles** : huit presets partagés (Contempler, Explorer, Plonger, Flotter,
+  Rêver, Souvenir, Métamorphose, S'éveiller). Un style = des nombres (poids de
+  contemplation, dérive, enveloppe, vernis), jamais un shader compilé.
+- **Caméra** : la caméra est l'inverse du cadre — une transformation du
+  conteneur racine. Zoom interpolé en logarithme, positions lissées, dérive
+  nulle aux bords de chaque contemplation. Aucun moteur 3D, aucune scène
+  dupliquée.
+- **Réalisation automatique** : le parcours est calculé une seule fois quand
+  les cadres ou les styles changent ; chaque contemplation garde un plancher,
+  les trajets se partagent le reste selon la distance et le saut de zoom.
+- **Raccords** : enveloppe `sin(π·p)²`, nulle pendant les contemplations,
+  qui module le vernis (halo, diffusion, douceur, grain) et l'intensité du
+  liant pendant le voyage.
+- **Boucle et format** : tout repose sur la phase universelle ; le dernier
+  trajet ramène au premier cadre. Document v4 (`dream`), migration automatique
+  depuis v2 et v3, validée par tests.
+- Vérifié en Chromium réel : 3 cadres (zooms 1,43 / 6,55 / 3,67) posés puis
+  parcourus, mouvement inter-images 79,7 puis 70,3 (0 à l'arrêt), 60,5 img/s
+  en rendu logiciel headless, export image 1080 × 1920 sans aucun pixel de
+  guide, enregistrement puis rechargement conservant les 3 cadres.
+- 118 tests Node.
+- Limites : pas de rotation de caméra (la vue n'a pas de canal d'angle), pas
+  de redimensionnement/rotation d'un cadre existant, pas d'interpolation
+  shader par style (seul le vernis global est modulé), pas de « film devenu
+  source vivante », FPS mesurés en SwiftShader (pas sur téléphone).
 ## v0.9.3 — filtre onirique visible et vignettes traitées
 - Les vignettes de la réserve reçoivent le grade (saturation, teinte, split-toning,
   noirs relevés) : on voit l'ambiance dès l'import, plus seulement au rendu.
