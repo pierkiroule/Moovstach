@@ -2,8 +2,8 @@ import {Container,Matrix,Mesh,MeshGeometry,RenderTexture,Shader,Sprite,Texture} 
 import {meshGrid} from '../mosh/deform.js';
 import {binderParameters,binderHistory,binderPyramidScales} from '../mosh/binder.js';
 import {SCENE} from './geometry.js';
-import {wrap} from '../core/index.js';
-import {createPhotoMesh,photoSoftness,destroyPhotoMesh} from './photo-mesh.js';
+import {wrap,actorPhase} from '../core/index.js';
+import {createPhotoMesh,photoSoftness,photoMask,photoFlow,destroyPhotoMesh} from './photo-mesh.js';
 
 const vertex=`
 in vec2 aPosition; in vec2 aUV;
@@ -145,7 +145,7 @@ export class BinderRenderer{
     this.#field=new Mesh({geometry:this.#geometry,shader:this.#shader,texture:Texture.WHITE});
     this.view=new Sprite(this.#output);this.view.visible=false;
   }
-  #paint(frames,target,clear,opacity=1,origin=null,weight=0){
+  #paint(frames,target,clear,opacity=1,origin=null,weight=0,phase=0){
     const keep=new Set();let index=0;
     const originById=origin&&new Map(origin.map(f=>[f.id,f]));
     for(const frame of frames){
@@ -155,6 +155,7 @@ export class BinderRenderer{
       if(item&&item.asset!==asset){destroyPhotoMesh(item);this.#items.delete(frame.id);item=null;}
       if(!item){item=createPhotoMesh(asset);this.#items.set(frame.id,item);this.#capture.addChild(item.mesh);}
       photoSoftness(item,1,this.#grade);
+      photoMask(item,frame.clip);photoFlow(item,frame.clip,actorPhase(frame.clip,phase));
       const pos=item.geometry.positions,previous=originById?.get(frame.id);
       for(let i=0;i<pos.length;i+=2){
         const p={x:item.base[i],y:item.base[i+1]},a=frame.map(p),b=previous?.map(p);
@@ -182,7 +183,7 @@ export class BinderRenderer{
     const ids=new Set(frames.map(f=>f.id));
     for(const [id,item] of this.#items)if(!ids.has(id)){destroyPhotoMesh(item);this.#items.delete(id);}
     if(!this.view.visible)return;
-    this.#paint(frames,this.#solid,true);
+    this.#paint(frames,this.#solid,true,1,null,0,phase);
     this.#propagate();
     const reference=frames.map(f=>this.#getAsset(f.clip.assetId)).find(Boolean);
     if(reference){
@@ -191,7 +192,7 @@ export class BinderRenderer{
     }
     if(animated||origin){
       const samples=binderHistory(phase,durationMs,p.memory);
-      samples.forEach((s,i)=>this.#paint(pastFrames(s.phase),this.#past,i===0,s.opacity,origin,s.originWeight));
+      samples.forEach((s,i)=>this.#paint(pastFrames(s.phase),this.#past,i===0,s.opacity,origin,s.originWeight,s.phase));
       this.#pastDirty=true;
     }else if(this.#pastDirty){
       this.#paint([],this.#past,true);this.#pastDirty=false;

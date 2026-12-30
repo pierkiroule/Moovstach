@@ -221,7 +221,7 @@ export function eraseActor(actor, mask) {
 // leaf's own space, so every leaf keeps sharing its photograph. Nothing is
 // copied, no intermediate texture is needed, and the pieces stay stable while
 // the group animates because the masks travel with the matter they cut.
-export function cutGroup(group, {points, mode = 'extract', newId, dims} = {}) {
+export function cutGroup(group, {points, mode = 'extract', newId, dims, unmap} = {}) {
   if (!group || !Array.isArray(group.children) || !group.children.length) throw new TypeError('Group required');
   if (!Array.isArray(points) || points.length < 3) throw new TypeError('Contour required');
   if (!SOURCE_MODES.includes(mode)) throw new TypeError('Invalid cut mode');
@@ -231,7 +231,7 @@ export function cutGroup(group, {points, mode = 'extract', newId, dims} = {}) {
   const ancestry = (node, matrix, chain) => {
     for (const child of node.children) {
       const acc = multiply(matrix, localMatrix(child.transform, child.pivot));
-      if (child.assetId) leaves.push({actor: child, matrix: acc, chain: [...chain, child]});
+      if (child.assetId && (!child.mask || !maskEmpty(child.mask))) leaves.push({actor: child, matrix: acc, chain: [...chain, child]});
       ancestry(child, acc, [...chain, child]);
     }
   };
@@ -245,10 +245,14 @@ export function cutGroup(group, {points, mode = 'extract', newId, dims} = {}) {
     let inverse;
     try { inverse = invertMatrix(leaf.matrix); } catch { continue; }
     const normalized = points.map(p => {
-      const q = transformPoint(inverse, p);
+      const q = unmap ? unmap(leaf.actor,p) : transformPoint(inverse, p);
+      if(!q)return null;
       return {x: q.x / size.width, y: q.y / size.height};
     });
-    const cut = maskPolygon(w, h, normalized);
+    if(normalized.some(p=>!p))continue;
+    const visible=effectiveMask(leaf.actor);
+    const raw=maskPolygon(w,h,normalized);
+    const cut=visible?composeMasks(visible,raw):raw;
     // A contour that misses this leaf must not create a useless mask nor a hole.
     if (!maskEmpty(cut)) masks.set(leaf.actor, cut);
   }
@@ -256,27 +260,25 @@ export function cutGroup(group, {points, mode = 'extract', newId, dims} = {}) {
 
   // Only the matter the contour touches is cloned; untouched leaves would only
   // add empty masks and cost memory.
+  const mapping=new Map();
   const copyOf = node => {
-    if (node.assetId) {
-      const cut = masks.get(node);
-      if (!cut) return null;
-      const copy = structuredClone(node);
-      copy.id = newId();
-      copy.originId = node.id;
-      const visible = effectiveMask(node);
-      copy.mask = visible ? composeMasks(visible, cut) : cut;
-      if (mode === 'extract') node.holes = unionMasks(node.holes, dilateMask(cut, seamRadius(cut)));
-      return copy;
+    const children=node.children.map(copyOf).filter(Boolean);
+    const cut=masks.get(node);
+    if(!cut&&!children.length)return null;
+    const copy=structuredClone({...node,children:[]});
+    copy.id=newId();copy.originId=node.id;copy.children=children;
+    mapping.set(node.id,copy.id);
+    if(node.assetId){
+      copy.mask=cut??createMask(1,1,0);
+      delete copy.holes;delete copy.erase;
+      if(cut&&mode==='extract')node.holes=unionMasks(node.holes,dilateMask(cut,seamRadius(cut)));
     }
-    const children = node.children.map(copyOf).filter(Boolean);
-    if (!children.length) return null;
-    const copy = structuredClone(node);
-    copy.id = newId();
-    copy.children = children;
     return copy;
   };
-  const copies = group.children.map(copyOf).filter(Boolean);
-  if (!copies.length) throw new Error('Aucune matière photographique dans ce contour.');
+  const copies=group.children.map(copyOf).filter(Boolean);
+  if(!copies.length)throw new Error('Aucune matière photographique dans ce contour.');
+  const relink=node=>{if(node.sourceId&&mapping.has(node.sourceId))node.sourceId=mapping.get(node.sourceId);node.children.forEach(relink);};
+  copies.forEach(relink);
   const container = createActor({id: newId(), name: (group.name ?? 'Groupe') + ' · prélevé', children: copies});
   group.children.push(container);
   return container;

@@ -1,4 +1,11 @@
 # Statut — 2026-12-30
+## v0.11.0 — Table fractale
+- Un seul écran, réserve escamotable, menu de matière au toucher prolongé ou via bouton, projection sans outils. Les modes historiques restent internes.
+- Ranger une branche conserve les ancêtres invisibles, les transformations, masques et champs de déformation ; insertion avec identifiants renouvelés. Bibliothèque IndexedDB existante, document v4 préservé.
+- Découpe récursive des groupes : seuls les pixels sélectionnés et leurs chemins hérités sont copiés ; filiation remappée et pose courante utilisée.
+- Navigation pan/pinch/molette, zoom borné et recentrage ; le liant reste calculé dans la fenêtre visible. La capture PNG suit cette fenêtre.
+- Vérification : 120 tests Node, build Vite ; Chromium 393×873 : import, geste enregistré, LiveCut, rangement, insertion, entrée/sortie, navigation, PNG 1080×1920, JSON avec 5 acteurs dont 2 animés et 3 masqués, rechargement de la réserve.
+- Limites : réserve vivante locale séparée du fichier projet, vignettes représentatives et non animées, caméra narrative antérieure inchangée, pas de mesure sur matériel mobile.
 ## v0.10.5 — consolidation : moins d'écrans, un vrai vernis
 - **Un seul atelier** : l'onglet « Rêver » disparaît. Les cadres sont un outil
   d'Animer, comme Prélever, Gomme ou Texte (trois onglets au total). La lentille

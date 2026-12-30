@@ -1,4 +1,4 @@
-import {createClip,createProject,createDocument,cloneClip,groupClips,offsetRoots,deserializeDocument,LoopClock,localMatrix,wrap,defaultTransform,maskSize,createMask,maskPolygon,cutActor,cutGroup,paintMask,flushMask,ungroupActor,createFlow,paintFlow,flushFlow,eraseActor,maskEmpty,planDream,cameraAt,createDreamFrame,moveDreamFrame,styleMixAt,STYLES} from '../core/index.js';
+import {createClip,createProject,captureBranch,evaluateScene,createDocument,cloneClip,groupClips,offsetRoots,deserializeDocument,LoopClock,localMatrix,wrap,defaultTransform,maskSize,createMask,maskPolygon,cutActor,cutGroup,paintMask,flushMask,ungroupActor,createFlow,paintFlow,flushFlow,eraseActor,maskEmpty,planDream,cameraAt,createDreamFrame,moveDreamFrame,styleMixAt,STYLES} from '../core/index.js';
 import {ImageAssets,assetRecord} from '../renderer/assets.js';
 import {encodeMedia,decodeMedia,restoreDocument,exportDocumentFile,dataURLToBlob,blobToCanvas} from '../storage/codec.js';
 import {projectStore,mediaStore} from '../storage/database.js';
@@ -25,7 +25,7 @@ const $=id=>document.getElementById(id);
 const assets=new ImageAssets(),renderer=new MoovRenderer(assets);
 const project=createProject([],4000),clock=new LoopClock(project.durationMs),effects=new Map(),shapes=new Map();
 const cutProject=createProject([],4000),reserve=[],thumbs=new Map();
-let selected=null,tool='record',workshop='cut',gesture=null,pending=false,cutSource=null,proposal=null,correction='add',model=false,magnet=true,requestId=0;
+let selected=null,tool='record',workshop='compose',gesture=null,pending=false,cutSource=null,proposal=null,correction='add',model=false,magnet=true,requestId=0;
 let cutter,sam,maskCanvas,maskPreview,importing=false,cadence=8,lastRenderedPhase=NaN,intensityBefore=null,typo=null;
 let dream={frames:[],selectedId:null,voyage:false,tool:'draw'},dreamPlan=null;
 // Frames are a guide of the animate workshop, not a workshop of their own:
@@ -36,6 +36,8 @@ const history=new EditHistory();
 let binder={...DEFAULT_BINDER},binderBefore=null;
 const audio=new AudioEngine();
 let audioState=null,currentId=null,musicPulse=1,exporting=false,look=DEFAULT_PRESET;
+let focusId=null,navigating=false,preview=false,holdTimer=null,lastTap=null,cutView=null;
+const stopHold=()=>{clearTimeout(holdTimer);holdTimer=null;};
 const client=()=>cutter??=new CutterClient();
 const source=()=>assets.get(cutSource);
 const activeProject=()=>workshop==='cut'?cutProject:project;
@@ -43,6 +45,40 @@ const message=text=>{$('status').textContent=text;};
 const walk=(clips=project.roots,depth=0)=>clips.flatMap(clip=>[{clip,clips,depth},...walk(clip.children,depth+1)]);
 const selection=()=>walk().find(x=>x.clip.id===selected);
 const selectedFrame=()=>renderer.frames.find(f=>f.id===selected);
+const level=()=>focusId?walk().find(x=>x.clip.id===focusId)?.clip:null;
+const levelRoots=()=>level()?.children??project.roots;
+function scopePick(frame){
+  while(frame&&frame.parentId!==focusId){
+    if(!frame.parentId)return null;
+    frame=renderer.frames.find(f=>f.id===frame.parentId);
+  }
+  return frame;
+}
+function closePanels(){
+  for(const [panel,button] of [['reserve-tray','reserve-toggle'],['matter-menu','matter-toggle'],['project-menu','project-toggle']]){
+    $(panel).hidden=true;$(button).setAttribute('aria-expanded','false');
+  }
+}
+function togglePanel(panel,button){
+  const show=$(panel).hidden;closePanels();$(panel).hidden=!show;$(button).setAttribute('aria-expanded',String(show));
+}
+function openMatter(){
+  if(!selection()||workshop==='cut')return;
+  closePanels();$('matter-menu').hidden=false;$('matter-toggle').setAttribute('aria-expanded','true');refresh();
+}
+function enterMatter(){
+  const item=selection();if(!item?.clip.children.length)return;
+  focusId=item.clip.id;let carrier=item.clip;while(carrier.children.length===1&&carrier.children[0].mask&&maskEmpty(carrier.children[0].mask)&&carrier.children[0].children.length){carrier=carrier.children[0];focusId=carrier.id;}selected=null;closePanels();setWorkshop('compose');refresh();render();
+}
+function leaveMatter(){
+  const frame=renderer.frames.find(f=>f.id===focusId);
+  selected=focusId;focusId=frame?.parentId??null;closePanels();refresh();render();
+}
+function centerForLevel(){
+  const v=renderer.view,c=renderer.canvas;
+  const point={x:(c.clientWidth/2-v.x)/v.scale,y:(c.clientHeight/2-v.y)/v.scale};
+  return focusId?(renderer.frames.find(f=>f.id===focusId)?.unmap(point)??point):point;
+}
 const effect=()=>effects.get(selected)??{mode:3,intensity:.65,heal:'off'};
 const viewPhase=(now=performance.now())=>stopMotionPhase(clock.phase(now),project.durationMs,cadence);
 function snapshot(){
@@ -60,7 +96,7 @@ function pruneAssets(){
 }
 function edited(before){if(before){history.commit(before);pruneAssets();}}
 function restore(s){
-  if(!s)return;
+  if(!s)return;focusId=null;closePanels();
   project.roots.splice(0,project.roots.length,...s.roots);reserve.splice(0,reserve.length,...s.reserve);
   shapes.clear();for(const [id,v] of s.shapes)shapes.set(id,v);
   effects.clear();for(const [id,v] of s.effects)effects.set(id,v);
@@ -69,7 +105,7 @@ function restore(s){
   const a=source();cutProject.roots.splice(0,cutProject.roots.length);
   if(a){const scale=sceneFit(a.width,a.height);cutProject.roots.push(instantiate(a,'cut-'+a.id,{x:SCENE.width/2,y:SCENE.height/2,scaleX:scale,scaleY:scale}));}
   const now=performance.now();clock.pause(now);project.durationMs=s.duration;clock.setDuration(s.duration,now);clock.seek(s.phase,now);if(s.playing&&workshop==='animate')clock.play(now);
-  $('play').textContent=clock.playing?'Ⅱ':'▶';$('play').ariaLabel=clock.playing?'Mettre en pause':'Lire';
+  $('play').textContent=clock.playing?'Pause':'Lire';$('play').ariaLabel=clock.playing?'Mettre en pause':'Lire';
   binder=s.binder??{...DEFAULT_BINDER};binderBefore=null;intensityBefore=null;refresh();render();if(workshop!=='cut')drawMask();pruneAssets();
 }
 function drawMask(){
@@ -130,11 +166,12 @@ const render=(now=performance.now())=>{
   musicPulse=reaction?.pulse??1;
   const dreamPhase=lensOn()||exporting?clock.phase(performance.now()):phase;
   const camera=dreamCamera(dreamPhase);
+  const focusIds=focusId&&!preview&&!exporting&&workshop!=='cut'&&level()?new Set(walk([level()]).map(({clip})=>clip.id)):null;
   const mix=camera&&dreamPlan?styleMixAt(dreamPlan,dream.frames,dreamPhase):null;
   const grade=gradeFor(mix,mix?mix.t:0);
   const styleBinder=mix?mix.from.binder+(mix.to.binder-mix.from.binder)*mix.t:1;
   const settings=workshop!=='cut'?{...binder,intensity:Math.min(1,binder.intensity*(reaction?.binder??1)*styleBinder)}:null;
-  renderer.render(activeProject(),phase,workshop==='cut'?null:(gesture||workshop==='compose'||!selectedFrame()?.clip.tracks.length?selected:null),effects,lasso,shapes,{binder:settings,origin:gesture?.kind==='record'||gesture?.kind==='compose'?gesture.before:null,pulse:musicPulse,grade,camera});
+  renderer.render(activeProject(),phase,workshop==='cut'||preview||exporting?null:(gesture||workshop==='compose'||!selectedFrame()?.clip.tracks.length?selected:null),effects,lasso,shapes,{binder:settings,origin:gesture?.kind==='record'||gesture?.kind==='compose'?gesture.before:null,pulse:musicPulse,grade,camera,focusIds});
   if(!dream.voyage)drawMask();
 };
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -195,11 +232,12 @@ function showSource(asset){
 function addToScene(asset){
   if(pending||gesture)return;
   const before=snapshot(),clip=instantiate(asset,crypto.randomUUID());
+  const center=centerForLevel();clip.transform.x+=center.x-SCENE.width/2;clip.transform.y+=center.y-SCENE.height/2;
   // Keep complementary pieces in their common source coordinates. Repeated
   // copies receive a short offset so they remain independently selectable.
-  const copies=project.roots.filter(c=>c.assetId===asset.id).length;
+  const copies=levelRoots().filter(c=>c.assetId===asset.id).length;
   clip.transform.x+=Math.min(copies,5)*16;clip.transform.y+=Math.min(copies,5)*16;
-  project.roots.push(clip);selected=clip.id;edited(before);refresh();render();message('Matière ajoutée à la composition.');
+  levelRoots().push(clip);selected=clip.id;edited(before);closePanels();refresh();render();message('Matière ajoutée.');
 }
 // A frame is a rectangle of the universe; the camera is its inverse. Styles
 // only weigh dwells and shape the drift, so nothing new is compiled.
@@ -233,10 +271,12 @@ function captureDreamFrame(){
 }
 function setWorkshop(next){
   if(pending||gesture)return;
-  workshop=next;tool='record';proposal=null;typo=null;
+  if(next==='cut'&&workshop!=='cut'){cutView=renderer.view;renderer.resetView();}
+  if(next!=='cut'&&workshop==='cut'&&cutView){renderer.setView(cutView);cutView=null;}
+  workshop=next;tool='record';proposal=null;typo=null;navigating=false;closePanels();
   if(next!=='animate'&&dream.voyage){dream.voyage=false;$('dream-play').setAttribute('aria-pressed','false');}
   const now=performance.now();
-  if(next==='animate'){clock.play(now);$('play').textContent='Ⅱ';$('play').ariaLabel='Mettre en pause';}
+  if(next!=='cut'){clock.play(now);$('play').textContent='Pause';$('play').ariaLabel='Mettre en pause';}
   else if(clock.playing)clock.pause(now);
   if(next==='cut'&&!source()&&reserve.length)showSource(assets.get(reserve[0]));
   refresh();render();if(next!=='cut')drawMask();message('');
@@ -253,13 +293,13 @@ function refresh(){
   $('cut-actions').hidden=workshop!=='cut';$('compose-actions').hidden=workshop!=='compose';$('animate-actions').hidden=workshop!=='animate';
   $('correction').hidden=!proposal;$('cancel-cut').hidden=importing||(!proposal&&!pending);$('validate-cut').disabled=pending;
   for(const b of document.querySelectorAll('[data-correction]'))b.setAttribute('aria-pressed',String(b.dataset.correction===correction));
-  $('cut-method').disabled=pending||!!proposal;$('transport').hidden=workshop!=='animate';$('scene-controls').hidden=workshop==='cut';
+  $('cut-method').disabled=pending||!!proposal;$('transport').hidden=workshop==='cut';$('scene-controls').hidden=workshop==='cut';
   $('reserve').replaceChildren();
   for(const id of reserve){
     const asset=assets.get(id),b=document.createElement('button'),img=document.createElement('img'),label=document.createElement('span');
     img.src=thumbnail(asset);img.alt='';label.textContent=asset.name;b.title=asset.name;
     b.append(img,label);b.setAttribute('aria-pressed',String(workshop==='cut'&&id===cutSource));
-    b.onclick=()=>{if(pending||gesture)return;if(workshop==='cut')showSource(asset);else addToScene(asset);};$('reserve').append(b);
+    b.onclick=()=>{if(pending||gesture)return;if(workshop==='cut'){showSource(asset);closePanels();}else addToScene(asset);};b.oncontextmenu=e=>{e.preventDefault();if(pending||gesture)return;setWorkshop('cut');showSource(asset);closePanels();};$('reserve').append(b);
   }
   $('clips').replaceChildren();
   for(const {clip,depth} of walk().reverse()){
@@ -269,7 +309,21 @@ function refresh(){
     b.onclick=()=>{if(gesture)return;selected=clip.id;refresh();render();};
     $('clips').append(b);
   }
+  if(focusId&&!level())focusId=null;
   const item=selection(),i=item?.clips.indexOf(item.clip)??-1;
+  $('matter-toggle').disabled=!item||workshop==='cut'||pending;
+  $('matter-name').textContent=item?.clip.name??'Matière';
+  $('matter-enter').disabled=!item?.clip.children.length;
+  for(const id of ['matter-cut','matter-move','matter-animate','matter-stash','matter-copy','matter-erase','matter-flow','matter-text'])$(id).disabled=!item||pending;
+  for(const id of ['matter-erase','matter-flow','matter-text'])$(id).disabled=!item?.clip.assetId||pending;
+  $('level-back').hidden=!focusId||workshop==='cut';$('level-name').textContent=workshop==='cut'?'':level()?.name??'';
+  $('undo-top').disabled=$('undo').disabled;$('redo-top').disabled=$('redo').disabled;
+  $('cut-whole').disabled=!source()||pending;
+  $('navigate-toggle').setAttribute('aria-pressed',String(navigating));
+  $('frames-toggle').setAttribute('aria-pressed',String(lensOn()));
+  $('done-tool').hidden=workshop==='compose'&&!navigating;
+  $('active-tool').textContent=navigating?'Glissez ou pincez pour naviguer':workshop==='cut'?'Entourez une zone':workshop==='compose'?(item?'Appui long : outils':'Touchez une matière'):{record:'Animez avec le doigt',subclip:'Entourez la matière',erase:'Gommez',flow:'Tracez un courant',typo:'Placez le mot',frames:'Cadrez votre rêve'}[tool]??'';
+  if(!item||workshop==='cut'){$('matter-menu').hidden=true;$('matter-toggle').setAttribute('aria-expanded','false');}
   $('up').disabled=i<0||i===item.clips.length-1;
   $('down').disabled=i<=0;$('remove').disabled=!item;$('duplicate').disabled=!item;
   $('group').disabled=!item||item.clips.length<2;$('ungroup').disabled=!item||!item.clip.children.length;
@@ -367,9 +421,9 @@ async function validateCut(){
     donor.getContext('2d').drawImage(asset.source,-crop.x,-crop.y);
     assets.attachDonor(positive.id,donor);
     assignPair(asset,positive,negative,place);reserve.push(positive.id,negative.id);proposal=null;edited(before);
-    message('Deux clips complémentaires ajoutés à la réserve.');
+    message('Deux clips complémentaires rangés.');
   }catch(e){if(token===requestId)message(e.message);}
-  finally{if(token===requestId){pending=false;refresh();render();}}
+  finally{if(token===requestId){pending=false;if(!proposal){setWorkshop('compose');togglePanel('reserve-tray','reserve-toggle');}refresh();render();}}
 }
 // LiveCut: the region becomes a child actor sharing the same photograph and
 // mask space. No pixels are copied, the parent is punched with a hole, and the
@@ -401,7 +455,10 @@ function containerFrame(picked){
 function cutGroupActor(g){
   const group=selection()?.clip;
   if(!group||group.assetId||!group.children.length)throw new Error('Sélectionnez un groupe dans la liste.');
-  const sub=cutGroup(group,{points:g.local,newId:()=>crypto.randomUUID(),dims:id=>assets.get(id)});
+  const rootFrame=renderer.frames.find(f=>f.id===group.id);
+  const frames=new Map(renderer.frames.map(f=>[f.id,f]));
+  const sub=cutGroup(group,{points:g.local,newId:()=>crypto.randomUUID(),dims:id=>assets.get(id),unmap:(actor,p)=>frames.get(actor.id)?.unmap(rootFrame.map(p))});
+  for(const {clip} of walk([sub])){if(effects.has(clip.originId))effects.set(clip.id,structuredClone(effects.get(clip.originId)));if(shapes.has(clip.originId))shapes.set(clip.id,structuredClone(shapes.get(clip.originId)));}
   selected=sub.id;edited(g.before);refresh();render();
   message('Prélèvement de groupe · masques projetés, aucune image intermédiaire.');
 }
@@ -571,7 +628,7 @@ function finishRecord(g){
   g.clip.tracks=timelineTracks(timeline,offset);
   if(timeline.keys.some(k=>fieldActive(k.field)))shapes.set(g.clip.id,{cycles:timeline.cycles,offset,keys:timeline.keys.map(k=>({phase:k.phase,field:k.field}))});
   else shapes.delete(g.clip.id);
-  if(!clock.playing){clock.play(performance.now());$('play').textContent='Ⅱ';$('play').ariaLabel='Mettre en pause';}
+  if(!clock.playing){clock.play(performance.now());$('play').textContent='Pause';$('play').ariaLabel='Mettre en pause';}
   edited(g.before);message('Boucle créée · '+timeline.cycles+' cycle(s) par scène.');
 }
 function finishCompose(g){
@@ -639,7 +696,7 @@ function currentDocument(){
   });
 }
 function resetSession(){
-  gesture=null;proposal=null;pending=true;
+  gesture=null;proposal=null;pending=true;focusId=null;
   project.roots.length=0;cutProject.roots.length=0;reserve.length=0;
   effects.clear();shapes.clear();selected=null;cutSource=null;thumbs.clear();
   history.clear();clock.pause(performance.now());
@@ -657,9 +714,9 @@ function applyDocument(document){
   }
   binder={...document.binder};cadence=document.cadence;selected=document.selected??null;look=document.look??DEFAULT_PRESET;
   dream={frames:structuredClone(document.dream?.frames??[]),selectedId:null,voyage:false,tool:'draw'};invalidateDream();
-  workshop=project.roots.length?'compose':'cut';tool='record';
+  workshop='compose';tool='record';focusId=null;renderer.resetView();
   const now=performance.now();clock.setDuration(project.durationMs,now);clock.seek(0,now);clock.pause(now);
-  $('play').textContent='▶';$('play').ariaLabel='Lire';
+  $('play').textContent='Lire';$('play').ariaLabel='Lire';
   pending=false;refresh();render();
 }
 async function applyAudio(entry){
@@ -701,6 +758,27 @@ async function saveProject(){
   }catch(error){message('Enregistrement impossible : '+error.message);}
   finally{pending=false;refresh();await refreshLibrary();}
 }
+async function stashMatter(){
+  const item=selection();if(!item||pending||gesture)return;
+  closePanels();
+  const id=selected,name=item.clip.name,doc=currentDocument();
+  const branch=captureBranch(doc.project.roots,id);
+  const ids=new Set(walk([branch]).map(({clip})=>clip.id));
+  const visibleIds=new Set(walk([item.clip]).map(({clip})=>clip.id));
+  const media=new Set();
+  const retain=id=>{if(!id||media.has(id))return;media.add(id);const a=assets.get(id);retain(a?.matter?.sourceId);retain(a?.matter?.complementId);};
+  for(const {clip} of walk([branch]))retain(clip.assetId);
+  const stored=createDocument({...doc,project:createProject([branch],doc.project.durationMs),assets:doc.assets.filter(a=>media.has(a.id)),reserve:[],effects:doc.effects.filter(([key])=>visibleIds.has(key)),shapes:doc.shapes.filter(([key])=>ids.has(key)),selected:id,audio:null,dream:null});
+  const photo=walk([item.clip]).map(({clip})=>assets.get(clip.assetId)).find(Boolean);
+  pending=true;refresh();message('Rangement de la matière…');
+  try{
+    const encoded=await encodeMedia(stored,assets,blob=>mediaStore.put(blob));
+    await projectStore.save({id:crypto.randomUUID(),name,document:encoded,kind:'matter',thumbnail:photo?thumbnail(photo):null});
+    message('Matière vivante rangée.');
+    await refreshLibrary();togglePanel('reserve-tray','reserve-toggle');
+  }catch(error){message('Rangement impossible : '+error.message);}
+  finally{pending=false;refresh();}
+}
 async function refreshLibrary(){
   const list=$('library');
   list.replaceChildren();
@@ -710,16 +788,17 @@ async function refreshLibrary(){
     for(const item of items){
       const row=document.createElement('div');row.className='library-item';
       const open=document.createElement('button');open.type='button';open.className='library-open';
-      open.textContent=item.name;
+      if(item.thumbnail){const img=document.createElement('img');img.src=item.thumbnail;img.alt='';open.append(img);}
+      const title=document.createElement('span');title.textContent=item.name;open.append(title);
       const meta=document.createElement('small');
       meta.textContent=(item.clipCount?item.clipCount+' clip'+(item.clipCount>1?'s':''):'vide')
         +(item.hasAudio?' · son':'')+(item.id===currentId?' · ouverte':'');
       open.append(meta);
-      open.onclick=()=>openDocument(item.id).catch(error=>message(error.message));
+      open.onclick=()=>insertDocument(item.id).catch(error=>message(error.message));
       const insert=document.createElement('button');insert.type='button';insert.className='library-act';
-      insert.textContent='+';insert.title='Insérer comme clip réutilisable';
-      insert.setAttribute('aria-label','Insérer '+item.name);
-      insert.onclick=()=>insertDocument(item.id).catch(error=>message(error.message));
+      insert.textContent='Ouvrir seul';insert.title='Ouvrir dans une composition séparée';
+      insert.setAttribute('aria-label','Ouvrir '+item.name);
+      insert.onclick=()=>{if(project.roots.length&&!confirm('Ouvrir cette matière seule ? Enregistrez d’abord votre composition si nécessaire.'))return;closePanels();openDocument(item.id).catch(error=>message(error.message));};
       const remove=document.createElement('button');remove.type='button';remove.className='library-act';
       remove.textContent='✕';remove.setAttribute('aria-label','Supprimer '+item.name);
       let armed=false;
@@ -751,7 +830,7 @@ async function insertDocument(id){
   if(pending||gesture)return;
   const record=await projectStore.get(id);
   if(!record)throw new Error('Scène introuvable.');
-  if(!project.roots.length&&!reserve.length&&workshop==='cut')return openDocument(id);
+  if(!record.document.project.roots.length){message('Cette composition est vide.');return;}
   const before=snapshot();pending=true;message('Insertion…');
   try{
     for(const asset of record.document.assets){
@@ -769,7 +848,9 @@ async function insertDocument(id){
         keys:shape.keys.map(key=>({phase:key.phase,field:Float32Array.from(key.field)}))});
     }
     for(const assetId of record.document.reserve)if(!reserve.includes(assetId))reserve.push(assetId);
-    project.roots.push(clip);selected=clip.id;
+    const anchor=evaluateScene(record.document.project.roots,0).find(f=>f.id===record.document.selected);
+    const center=centerForLevel();clip.transform.x=center.x-(anchor?.world[4]??SCENE.width/2);clip.transform.y=center.y-(anchor?.world[5]??SCENE.height/2);
+    levelRoots().push(clip);selected=clip.id;closePanels();
     if(workshop==='cut'){workshop='compose';tool='record';}
     edited(before);message('« '+record.name+' » insérée comme un clip réutilisable.');
   }finally{pending=false;refresh();render();}
@@ -833,21 +914,39 @@ async function importProjectFile(file){
     message('Projet importé · '+document.project.roots.length+' acte(s).');
   }catch(error){pending=false;refresh();message('Projet refusé : '+error.message);}
 }
+function navRebase(g){g.origin=renderer.view;g.initial=[...g.points.values()];}
+function navUpdate(g){
+  const points=[...g.points.values()],a=g.initial[0],b=points[0];if(!a||!b)return;
+  const c=g.initial[1],d=points[1],rect=renderer.canvas.getBoundingClientRect();
+  const p=c?{x:(a.x+c.x)/2-rect.left,y:(a.y+c.y)/2-rect.top}:{x:a.x-rect.left,y:a.y-rect.top};
+  const q=d?{x:(b.x+d.x)/2-rect.left,y:(b.y+d.y)/2-rect.top}:{x:b.x-rect.left,y:b.y-rect.top};
+  const ratio=c&&d?Math.hypot(d.x-b.x,d.y-b.y)/Math.max(1,Math.hypot(c.x-a.x,c.y-a.y)):1;
+  const scale=Math.max(.08,Math.min(8,g.origin.scale*ratio)),k=scale/g.origin.scale;
+  renderer.setView({scale,x:q.x+(g.origin.x-p.x)*k,y:q.y+(g.origin.y-p.y)*k});
+}
 async function start(){
   const host=$('stage');await renderer.mount(host);
   maskCanvas=document.createElement('canvas');maskCanvas.className='cut-mask-overlay';maskCanvas.setAttribute('aria-hidden','true');host.append(maskCanvas);maskPreview=document.createElement('canvas');
   new ResizeObserver(()=>{renderer.resize(host.clientWidth,host.clientHeight);render();}).observe(host);
   const canvas=renderer.canvas;
+  canvas.addEventListener('contextmenu',e=>{e.preventDefault();if(workshop==='compose'&&!gesture){const frame=scopePick(renderer.pick(renderer.scenePoint(e)));if(frame){selected=frame.id;openMatter();render();}}});
+  canvas.addEventListener('wheel',e=>{if(workshop==='cut'||gesture||preview)return;e.preventDefault();const p=renderer.scenePoint(e),v=renderer.view,scale=Math.max(.08,Math.min(8,v.scale*Math.exp(-e.deltaY*.001)));renderer.setView({scale,x:v.x+p.x*(v.scale-scale),y:v.y+p.y*(v.scale-scale)});render();},{passive:false});
   canvas.addEventListener('pointerdown',e=>{
-    if(e.button!==0||pending)return;
+    if(e.button!==0||pending||preview||exporting)return;
     const point=renderer.scenePoint(e);
     if(gesture){
-      if(gesture.kind!=='lasso'&&gesture.pointers.size<2&&!gesture.pointers.has(e.pointerId)){
-        gesture.pointers.set(e.pointerId,point);rebase(gesture);canvas.setPointerCapture(e.pointerId);
+      stopHold();
+      if(gesture.kind==='nav'){
+        if(gesture.points.size<2){gesture.points.set(e.pointerId,{x:e.clientX,y:e.clientY});navRebase(gesture);canvas.setPointerCapture(e.pointerId);}return;
+      }
+      if(gesture.pointers&&gesture.pointers.size<2&&!gesture.pointers.has(e.pointerId)){
+        gesture.pointers.set(e.pointerId,point);gesture.moved=true;rebase(gesture);canvas.setPointerCapture(e.pointerId);
       }return;
     }
-    if(!withinScene(point))return;
-    const picked=renderer.pick(point);
+    if(workshop==='cut'&&!withinScene(point))return;
+    if(navigating){gesture={kind:'nav',points:new Map([[e.pointerId,{x:e.clientX,y:e.clientY}]])};navRebase(gesture);canvas.setPointerCapture(e.pointerId);return;}
+    const raw=renderer.pick(point),picked=workshop==='cut'?raw:(scopePick(raw)??(focusId?null:raw));
+    closePanels();
     if(workshop==='animate'&&tool==='frames'){
       if(dream.voyage)return;
       const under=dream.frames.findLastIndex(frame=>{
@@ -871,14 +970,14 @@ async function start(){
       canvas.setPointerCapture(e.pointerId);render();return;
     }
     if(workshop!=='cut'&&tool==='flow'){
-      const frame=containerFrame(picked)??picked??selectedFrame();
+      const frame=selectedFrame()?.clip.assetId?selectedFrame():(raw??picked);
       if(!frame||!frame.clip.assetId){message('Le flux agit sur une matière photographique.');return;}
       const before=snapshot();selected=frame.id;
       gesture=beginFlow(frame,point,e.pointerId,before);
       canvas.setPointerCapture(e.pointerId);refresh();render();return;
     }
     if(workshop!=='cut'&&tool==='erase'){
-      const frame=picked??selectedFrame();
+      const frame=selectedFrame()?.clip.assetId?selectedFrame():(raw??picked);
       if(!frame)return;
       if(!frame.clip.assetId){message('La gomme agit sur une matière photographique.');return;}
       const before=snapshot();selected=frame.id;gesture=beginErase(frame,point,e.pointerId,before);
@@ -888,7 +987,7 @@ async function start(){
     // container (contour projected into its leaves); a selected photograph or
     // fragment is cut as matter. Tapping a descendant selects it for the lasso.
     if(tool==='subclip'){
-      const frame=containerFrame(picked);
+      const frame=containerFrame(raw);
       const local=frame?.unmap(point);
       if(frame&&local){
         gesture={kind:'lasso',id:e.pointerId,frame,points:[point],local:[local],correcting:false,before:snapshot(),add:true,group:true};
@@ -896,29 +995,34 @@ async function start(){
       }
     }
     if(workshop==='cut'||tool==='subclip'){
-      if(!picked)return;
-      const local=picked.unmap(point);if(!local)return;
+      const target=workshop==='cut'?picked:raw;if(!target)return;
+      const local=target.unmap(point);if(!local)return;
       const before=snapshot();
-      if(workshop!=='cut')selected=picked.id;
+      if(workshop!=='cut')selected=target.id;
       const correcting=workshop==='cut'&&!!proposal;
-      gesture={kind:'lasso',id:e.pointerId,frame:picked,points:[point],local:[local],correcting,before,add:correction==='add'};
+      gesture={kind:'lasso',id:e.pointerId,frame:target,points:[point],local:[local],correcting,before,add:correction==='add'};
       if(correcting)correctProposal(proposal,source(),[local],gesture.add);
     }else{
       // Record the touched matter, not the entire scene.
-      const frame=containerFrame(picked)??(workshop==='compose'?picked:(picked??selectedFrame()));if(!frame)return;
+      const chosen=selectedFrame();
+      const direct=chosen&&raw?.id===chosen.id?chosen:null;
+      const frame=direct??(workshop==='compose'?picked:containerFrame(raw)??picked);if(!frame){selected=null;refresh();render();return;}
       const before=snapshot();selected=frame.id;
       const clip=frame.clip,oldTracks=clip.tracks,oldTransform=clip.transform,oldShape=shapes.get(clip.id),field=currentField(clip.id);
       clip.transform={...frame.transform};clip.tracks=[];shapes.set(clip.id,{live:true,field});
       const fx=effect();
       gesture={kind:workshop==='compose'?'compose':'record',before,clip,oldTracks,oldTransform,oldShape,pointers:new Map([[e.pointerId,point]]),
         strength:fx.mode===0||(workshop==='compose'&&(!model||oldTracks.length))?0:.45+fx.intensity*.55,elastic:[1,2].includes(fx.mode)||(workshop==='compose'&&model),start:performance.now(),
-        samples:[{time:0,transform:{...clip.transform},field}]};
+        samples:[{time:0,transform:{...clip.transform},field}],screenStart:{x:e.clientX,y:e.clientY},moved:false};
+      if(workshop==='compose'){const g=gesture;holdTimer=setTimeout(()=>{if(gesture!==g||g.moved)return;restoreRecord(g);gesture=null;openMatter();render();},480);}
       rebase(gesture);if(workshop==='animate'){$('rec').classList.add('recording');message('Enregistrement…');}
     }
     canvas.setPointerCapture(e.pointerId);refresh();render();
   });
   canvas.addEventListener('pointermove',e=>{
     const g=gesture;if(!g)return;const point=renderer.scenePoint(e);
+    if(g.kind==='nav'){if(g.points.has(e.pointerId)){g.points.set(e.pointerId,{x:e.clientX,y:e.clientY});navUpdate(g);render();}return;}
+    if(g.screenStart&&Math.hypot(e.clientX-g.screenStart.x,e.clientY-g.screenStart.y)>7){g.moved=true;stopHold();}
     if(g.kind==='lasso'&&g.id===e.pointerId){
       if(g.points.length<2000&&Math.hypot(point.x-g.points.at(-1).x,point.y-g.points.at(-1).y)>1){
         const local=renderer.frames.find(f=>f.id===g.frame.id)?.unmap(point);if(local){if(g.correcting)correctProposal(proposal,source(),[g.local.at(-1),local],g.add);g.points.push(point);g.local.push(local);}
@@ -938,12 +1042,20 @@ async function start(){
         g.frame.transform.y=g.origin.y+(point.y-g.start.y);
         invalidateDream();render();
       }
-    }else if(g.kind!=='lasso'&&g.pointers.has(e.pointerId)){
+    }else if(g.pointers?.has(e.pointerId)){
       g.pointers.set(e.pointerId,point);updateRecord(g);
     }
   });
   canvas.addEventListener('pointerup',e=>{
-    const g=gesture;if(!g)return;
+    stopHold();const g=gesture;if(!g)return;
+    if(g.kind==='nav'){g.points.delete(e.pointerId);if(g.points.size)navRebase(g);else gesture=null;return;}
+    if(g.kind==='compose'&&!g.moved&&g.pointers.size===1){
+      restoreRecord(g);gesture=null;selected=g.clip.id;
+      const now=performance.now();
+      if(lastTap?.id===selected&&now-lastTap.time<330&&g.clip.children.length){lastTap=null;enterMatter();}
+      else{lastTap={id:selected,time:now};refresh();render();}
+      return;
+    }
     if(g.kind==='erase'&&g.id===e.pointerId){
       maskDab(g,renderer.scenePoint(e));flushMask(g.mask);edited(g.before);gesture=null;
       refresh();render();message('Gomme appliquée · la photographie reste intacte.');return;
@@ -976,7 +1088,7 @@ async function start(){
         else if(g.group)cutGroupActor(g);
         else liveCutActor(g);
       }catch(err){message(err.message);refresh();render();}
-    }else if(g.kind!=='lasso'&&g.pointers.has(e.pointerId)){
+    }else if(g.pointers?.has(e.pointerId)){
       g.pointers.set(e.pointerId,renderer.scenePoint(e));updateRecord(g,true);
       g.pointers.delete(e.pointerId);
       if(g.pointers.size){rebase(g);return;}
@@ -984,15 +1096,44 @@ async function start(){
     }
   });
   const cancel=e=>{
-    const g=gesture;if(!g)return;
+    stopHold();const g=gesture;if(!g)return;
+    if(g.kind==='nav'){gesture=null;refresh();render();return;}
     if((g.kind==='erase'||g.kind==='flow')&&g.id===e.pointerId){restore(g.before);gesture=null;}
     else if(g.kind==='lasso'&&g.id===e.pointerId){if(g.correcting)proposal=g.before.proposal;gesture=null;}
-    else if(g.kind!=='lasso'&&g.pointers.has(e.pointerId)){
+    else if(g.pointers?.has(e.pointerId)){
       restoreRecord(g);gesture=null;$('rec').classList.remove('recording');
     }else return;
     message('Geste annulé.');refresh();render();
   };
   canvas.addEventListener('pointercancel',cancel);canvas.addEventListener('lostpointercapture',cancel);
+  $('project-menu').insertBefore($('project-name'),$('save-shortcut'));
+  $('matter-more').append($('compose-actions'));
+  const chooseTool=next=>{closePanels();setWorkshop('animate');setTool(next);};
+  $('reserve-toggle').onclick=()=>togglePanel('reserve-tray','reserve-toggle');
+  $('start-import').onclick=()=>$('import').click();
+  $('reserve-close').onclick=closePanels;
+  $('matter-toggle').onclick=()=>togglePanel('matter-menu','matter-toggle');
+  $('matter-close').onclick=closePanels;
+  $('project-toggle').onclick=()=>togglePanel('project-menu','project-toggle');
+  $('project-close').onclick=closePanels;
+  $('matter-enter').onclick=enterMatter;$('level-back').onclick=leaveMatter;
+  $('matter-stash').onclick=stashMatter;
+  $('matter-cut').onclick=()=>chooseTool('subclip');
+  $('matter-animate').onclick=()=>chooseTool('record');
+  $('matter-erase').onclick=()=>chooseTool('erase');$('matter-flow').onclick=()=>chooseTool('flow');$('matter-text').onclick=()=>chooseTool('typo');
+  $('matter-move').onclick=()=>setWorkshop('compose');
+  $('matter-copy').onclick=()=>{closePanels();duplicateSelected();};
+  $('fit-view').onclick=()=>{renderer.resetView();render();};
+  $('navigate-toggle').onclick=()=>{if(gesture||pending)return;const next=!navigating;setWorkshop('compose');navigating=next;refresh();render();};
+  $('done-tool').onclick=()=>{setWorkshop('compose');document.body.classList.remove('show-advanced','show-look');};
+  $('cut-whole').onclick=()=>{const a=source();if(a&&!pending){setWorkshop('compose');addToScene(a);}};
+  $('frames-toggle').onclick=()=>{if(lensOn())setWorkshop('compose');else chooseTool('frames');};
+  $('preview-toggle').onclick=()=>{if(pending||gesture||exporting)return;closePanels();preview=!preview;document.body.classList.toggle('preview',preview);$('preview-toggle').setAttribute('aria-pressed',String(preview));$('preview-toggle').lastChild.textContent=preview?'Retour':'Voir';if(preview){setWorkshop('animate');if(dream.frames.length){setTool('frames');dream.voyage=true;}}else setWorkshop('compose');refresh();render();};
+  $('undo-top').onclick=()=>$('undo').click();$('redo-top').onclick=()=>$('redo').click();
+  $('save-shortcut').onclick=()=>{closePanels();saveProject();};
+  $('project-new').onclick=()=>{if(pending||gesture)return;if(project.roots.length&&!confirm('Commencer une nouvelle composition ? Enregistrez votre création si nécessaire.'))return;const before=snapshot();project.roots.length=0;effects.clear();shapes.clear();selected=null;focusId=null;currentId=null;dream.frames=[];invalidateDream();$('project-name').value='';edited(before);setWorkshop('compose');renderer.resetView();refresh();render();};
+  $('look-toggle').onclick=()=>{closePanels();document.body.classList.toggle('show-look');};
+  $('project-settings').onclick=()=>{closePanels();setWorkshop('animate');document.body.classList.toggle('show-advanced');};
   $('import').onchange=e=>{const files=[...e.target.files];e.target.value='';importFiles(files);};
   host.addEventListener('dragover',e=>e.preventDefault());host.addEventListener('drop',e=>{e.preventDefault();importFiles([...e.dataTransfer.files]);});
   for(const b of document.querySelectorAll('[data-workshop]'))b.onclick=()=>setWorkshop(b.dataset.workshop);
@@ -1089,8 +1230,8 @@ async function start(){
   $('intensity').oninput=e=>{if(selected&&!gesture){intensityBefore??=snapshot();effects.set(selected,{...effect(),intensity:Number(e.target.value)/100});render();}};
   $('intensity').onchange=()=>{edited(intensityBefore);intensityBefore=null;refresh();};
   $('play').onclick=()=>{
-    if(clock.playing){clock.pause(performance.now());$('play').textContent='▶';$('play').ariaLabel='Lire';}
-    else{clock.play(performance.now());$('play').textContent='Ⅱ';$('play').ariaLabel='Mettre en pause';}
+    if(clock.playing){clock.pause(performance.now());$('play').textContent='Lire';$('play').ariaLabel='Lire';}
+    else{clock.play(performance.now());$('play').textContent='Pause';$('play').ariaLabel='Mettre en pause';}
   };
   $('duration').onchange=e=>{
     const secs=Number(e.target.value);if(gesture||!Number.isFinite(secs)||secs<1||secs>60){e.target.value=project.durationMs/1000;return;}
@@ -1100,7 +1241,7 @@ async function start(){
   $('flip-v').onclick=()=>flipSelected('v');
   $('save-project').onclick=saveProject;
   $('project-name').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();saveProject();}};
-  $('project-file').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)importProjectFile(file);};
+  $('project-file').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file&&(!project.roots.length||confirm('Ouvrir un autre projet ? Enregistrez d’abord la composition actuelle si nécessaire.')))importProjectFile(file);};
   $('sound-open').onclick=()=>openSheet('sound');
   $('export-open').onclick=()=>openSheet('export');
   $('sheet-close').onclick=()=>$('sheet').close();
@@ -1131,9 +1272,9 @@ async function start(){
   $('audio-volume').oninput=e=>{if(!audioState)return;audioState.volume=Number(e.target.value)/100;audio.setVolume(audioState.volume);};
   $('audio-reactivity').oninput=e=>{if(!audioState)return;audioState.reactivity=Number(e.target.value)/100;render();};
   refreshSound();refreshLibrary();
-  refresh();render();
+  refresh();render();togglePanel('reserve-tray','reserve-toggle');
   const tick=now=>{
-    if(workshop==='animate'&&(dream.voyage||viewPhase(now)!==lastRenderedPhase))render(now);const phase=clock.phase(now);$('bar').style.width=phase*100+'%';$('progress').setAttribute('aria-valuenow',String(Math.floor(phase*100)));
+    if(workshop!=='cut'&&(dream.voyage||(clock.playing&&(workshop==='animate'||walk().some(({clip})=>clip.tracks.length||clip.flow||shapes.get(clip.id)?.keys?.length))&&viewPhase(now)!==lastRenderedPhase)))render(now);const phase=clock.phase(now);$('bar').style.width=phase*100+'%';$('progress').setAttribute('aria-valuenow',String(Math.floor(phase*100)));
     requestAnimationFrame(tick);
   };requestAnimationFrame(tick);
 }

@@ -53,8 +53,8 @@ export const projectStore = {
   async list() {
     const records = await transaction('documents', 'readonly', store => store.getAll());
     return (records ?? [])
-      .map(({id, name, updatedAt, document}) => ({
-        id, name, updatedAt,
+      .map(({id, name, updatedAt, document,kind,thumbnail}) => ({
+        id, name, updatedAt, kind, thumbnail,
         clipCount: document?.project?.roots?.length ?? 0,
         hasAudio: !!document?.audio,
       }))
@@ -63,9 +63,9 @@ export const projectStore = {
   get(id) {
     return transaction('documents', 'readonly', store => store.get(id));
   },
-  async save({id, name, document}) {
+  async save({id, name, document,kind='scene',thumbnail=null}) {
     const previous = await this.get(id);
-    const record = {id, name, document, updatedAt: Date.now()};
+    const record = {id, name, document, kind, thumbnail, updatedAt: Date.now()};
     await transaction('documents', 'readwrite', store => store.put(record));
     const kept = new Set(mediaIdsOf(document));
     for (const old of mediaIdsOf(previous?.document ?? {})) if (!kept.has(old)) await mediaStore.remove(old);

@@ -1,4 +1,4 @@
-import {Application,Container,Graphics} from 'pixi.js';
+import {Application,Container,Graphics,Rectangle} from 'pixi.js';
 import {evaluateScene,transformPoint,localMatrix} from '../core/index.js';
 import {healingMotion} from '../mosh/healing.js';
 import {motionFromRest} from '../mosh/material.js';
@@ -9,7 +9,7 @@ import {fitViewport,screenToScene,SCENE,withinScene} from './geometry.js';
 import {BinderRenderer} from './binder-renderer.js';
 import {createPhotoMesh,photoSoftness,photoMask,photoFlow,destroyPhotoMesh} from './photo-mesh.js';
 import {actorPhase} from '../core/actor.js';
-import {effectiveMask,maskAt} from '../core/actor.js';
+import {effectiveMask,maskAt,maskEmpty} from '../core/actor.js';
 import {binderParameters} from '../mosh/binder.js';
 
 function updateMesh(item,map){
@@ -23,8 +23,8 @@ function updateMesh(item,map){
 
 
 export class MoovRenderer {
-  #app; #binder; #viewport; #art; #overlay; #assets; #sprites=new Map(); #patches=new Map(); #bridges=new Map(); #heals=new Map(); #frames=[];
-  #view={scale:1,x:0,y:0}; #last=null; #lastPhase=0;
+  #app; #binder; #viewport; #paper; #art; #overlay; #assets; #sprites=new Map(); #patches=new Map(); #bridges=new Map(); #heals=new Map(); #frames=[];
+  #view={scale:1,x:0,y:0}; #screen=null; #last=null; #lastPhase=0;
   constructor(assets){this.#assets=assets;}
   get canvas(){return this.#app.canvas;}
   get frames(){return this.#frames;}
@@ -37,30 +37,32 @@ export class MoovRenderer {
     host.appendChild(this.canvas);
     this.canvas.setAttribute('aria-label','Surface de composition DaliLoop, portrait 9:16');
     this.#viewport=new Container();
-    const paper=new Graphics().rect(0,0,SCENE.width,SCENE.height).fill(0xfffcf4);
+    const paper=this.#paper=new Graphics().rect(0,0,SCENE.width,SCENE.height).fill(0xfffcf4);
     this.#art=new Container();this.#overlay=new Graphics();
     this.#binder=new BinderRenderer(this.#app.renderer,id=>this.#assets.get(id));
     const scene=new Container();
-    const crop=new Graphics().rect(0,0,SCENE.width,SCENE.height).fill(0xffffff);
     scene.addChild(paper,this.#binder.view,this.#art,this.#overlay);
-    this.#viewport.addChild(scene,crop);
-    scene.mask=crop;
+    this.#viewport.addChild(scene);
     this.#app.stage.addChild(this.#viewport);
     this.resize(host.clientWidth,host.clientHeight);
   }
   resize(width,height){
     if(!width||!height)return;
     this.#app.renderer.resize(width,height);
-    this.#view=fitViewport(width,height);
+    const previous=this.#screen;
+    this.#screen={width,height};
+    if(previous){this.#view.x+=(width-previous.width)/2;this.#view.y+=(height-previous.height)/2;}
+    else this.#view=fitViewport(width,height);
     this.#viewport.position.set(this.#view.x,this.#view.y);
     this.#viewport.scale.set(this.#view.scale);
   }
+  resetView(){this.#view=fitViewport(this.#screen.width,this.#screen.height);}
+  setView(view){this.#view={...view};}
   scenePoint(event){
     const rect=this.canvas.getBoundingClientRect();
     return screenToScene({x:event.clientX-rect.left,y:event.clientY-rect.top},this.#view);
   }
   pick(point){
-    if(!withinScene(point))return null;
     for(let i=this.#frames.length-1;i>=0;i--){
       const frame=this.#frames[i],asset=this.#assets.get(frame.clip.assetId),local=frame.unmap(point);
       if(asset&&local&&Math.abs(local.x)<=asset.width/2&&Math.abs(local.y)<=asset.height/2&&asset.hitTest(local)){
@@ -76,17 +78,30 @@ export class MoovRenderer {
     if(options.camera&&options.camera.scale>0){
       this.#viewport.position.set(options.camera.x,options.camera.y);
       this.#viewport.scale.set(options.camera.scale);
+    }else{
+      this.#viewport.position.set(this.#view.x,this.#view.y);
+      this.#viewport.scale.set(this.#view.scale);
     }
     const pulse=options.pulse??1;
     const evaluate=(roots,shapeMap,p)=>materialFrames(evaluateScene(roots,p),id=>this.#assets.get(id),id=>sampleShape(shapeMap.get(id),p),()=>pulse);
     this.#frames=evaluate(project.roots,shapes,phase);
     const solids=frames=>frames.filter(f=>{
       const a=this.#assets.get(f.clip.assetId);
-      return a&&(!a.material||!f.parentId||motionFromRest(f,a.material.rest,a.width,a.height).magnitude>=.00001);
+      return a&&(!f.clip.mask||!maskEmpty(f.clip.mask))&&(!a.material||!f.parentId||motionFromRest(f,a.material.rest,a.width,a.height).magnitude>=.00001);
     });
     const origin=options.origin?solids(evaluate(options.origin.roots,options.origin.shapes,phase)):null;
-    this.#binder.render(options.binder,solids(this.#frames),phase,project.durationMs,p=>solids(evaluate(project.roots,shapes,p)),
-      this.#frames.some(f=>f.clip.tracks.length||shapes.get(f.id)?.keys?.length),origin,options.grade??null);
+    // The logical 360×640 binder follows the visible window rather than
+    // allocating a texture for the potentially unbounded universe.
+    const view=options.camera??this.#view;
+    const screen=this.#screen, sx=SCENE.width/screen.width, sy=SCENE.height/screen.height;
+    const projectPoint=p=>({x:(p.x*view.scale+view.x)*sx,y:(p.y*view.scale+view.y)*sy});
+    const visibleSpace=list=>list.map(f=>({...f,map:p=>projectPoint(f.map(p))}));
+    const vx=-view.x/view.scale,vy=-view.y/view.scale;
+    const vw=screen.width/view.scale,vh=screen.height/view.scale;
+    this.#paper.position.set(vx,vy);this.#paper.scale.set(vw/SCENE.width,vh/SCENE.height);
+    this.#binder.view.position.set(vx,vy);this.#binder.view.scale.set(vw/SCENE.width,vh/SCENE.height);
+    this.#binder.render(options.binder,visibleSpace(solids(this.#frames)),phase,project.durationMs,p=>visibleSpace(solids(evaluate(project.roots,shapes,p))),
+      this.#frames.some(f=>f.clip.tracks.length||shapes.get(f.id)?.keys?.length||f.clip.flow),origin&&visibleSpace(origin),options.grade??null);
     const softness=binderParameters(options.binder).enabled?1:0;
     const live=new Set();
     let index=0;
@@ -96,7 +111,7 @@ export class MoovRenderer {
     const activeHeals=new Set();
     for(const frame of this.#frames){
       const asset=this.#assets.get(frame.clip.assetId),effect=effects.get(frame.id),mode=effect?.heal??'off';
-      if(mode==='off'||!asset?.healing)continue;
+      if(mode==='off'||!asset?.healing||(frame.clip.mask&&maskEmpty(frame.clip.mask)))continue;
       activeHeals.add(frame.id);
       let heal=this.#heals.get(frame.id);
       if(!heal){heal=createMoshPatch(asset.healing);this.#heals.set(frame.id,heal);this.#art.addChild(heal.mesh);}
@@ -108,7 +123,7 @@ export class MoovRenderer {
     for(const [id,p] of this.#heals)if(!activeHeals.has(id)){p.mesh.destroy();p.geometry.destroy();p.shader.destroy();this.#heals.delete(id);}
     for(const frame of this.#frames){
       const asset=this.#assets.get(frame.clip.assetId);
-      if(!asset)continue;
+      if(!asset||(frame.clip.mask&&maskEmpty(frame.clip.mask)))continue;
       live.add(frame.id);
       const parent=byId.get(frame.parentId);
       let atRest=false;
@@ -148,7 +163,7 @@ export class MoovRenderer {
       photoSoftness(item,softness,options.grade??null);
       photoMask(item,frame.clip);
       photoFlow(item,frame.clip,actorPhase(frame.clip,phase));
-      item.mesh.visible=!atRest;
+      item.mesh.visible=!atRest;item.mesh.alpha=(options.focusIds&&!options.focusIds.has(frame.id))?0.24:1;
       if(!atRest)updateMesh(item,frame.map);
       this.#art.setChildIndex(item.mesh,index++);
     }
@@ -189,16 +204,15 @@ export class MoovRenderer {
   // Full-resolution still of the current scene, without editor overlay.
   async capture({width=1080}={}){
     if(!this.#last)throw new Error('Aucune scène à exporter.');
-    const last=this.#last,viewport=this.#viewport;
-    const saved={x:viewport.x,y:viewport.y,sx:viewport.scale.x,sy:viewport.scale.y};
-    viewport.position.set(0,0);viewport.scale.set(1);
+    const last=this.#last;
     try{
-      this.render(last[0],this.#lastPhase,null,last[3],[],last[5],{...last[6],pulse:1});
-      const canvas=this.#app.renderer.extract.canvas({target:viewport,resolution:width/SCENE.width});
-      return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Capture impossible.')),'image/png'));
-    }finally{
-      viewport.position.set(saved.x,saved.y);viewport.scale.set(saved.sx,saved.sy);
-      this.render(...last);
-    }
+      this.render(last[0],this.#lastPhase,null,last[3],[],last[5],{...last[6],focusIds:null});
+      const {width:w,height:h}=this.#screen;
+      const canvas=this.#app.renderer.extract.canvas({target:this.#app.stage,frame:new Rectangle(0,0,w,h),resolution:width/w});
+      const output=document.createElement('canvas');output.width=width;output.height=Math.round(width*16/9);
+      output.getContext('2d').drawImage(canvas,0,0,output.width,output.height);
+      return await new Promise((resolve,reject)=>output.toBlob(blob=>blob?resolve(blob):reject(new Error('Capture impossible.')),'image/png'));
+    }finally{this.render(...last);}
+
   }
 }

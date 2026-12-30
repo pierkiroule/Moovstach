@@ -48,3 +48,29 @@ export function offsetRoots(clips, offset = 0) {
   }
   return clips;
 }
+
+// Keep the selected branch and an invisible carrier for each ancestor. Carriers
+// retain their photographic dimensions and deformation fields, unlike a bare
+// affine group. The original tree and its pixels are never modified.
+export function captureBranch(roots, id) {
+  function visit(node) {
+    if (node.id === id) return structuredClone(node);
+    for (const child of node.children) {
+      const branch = visit(child);
+      if (!branch) continue;
+      const carrier = structuredClone({...node, children: []});
+      carrier.children = [branch];
+      if (carrier.assetId) {
+        carrier.mask = {w: 1, h: 1, data: 'AA=='};
+        delete carrier.holes; delete carrier.erase; delete carrier.flow;
+      }
+      return carrier;
+    }
+    return null;
+  }
+  for (const root of roots) {
+    const branch = visit(root);
+    if (branch) return branch;
+  }
+  throw new Error('Matière introuvable');
+}

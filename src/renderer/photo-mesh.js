@@ -207,11 +207,18 @@ function maskTexture(mask){
 }
 // Masks live in the actor's own pixel space, so any depth of LiveCut can be
 // sampled from the same photograph without duplicating its pixels.
+const combinedHoles=new WeakMap();
+function holesFor(actor){
+  if(!actor.holes||!actor.erase)return actor.holes??actor.erase??null;
+  const a=actor.holes,b=actor.erase,key=combinedHoles.get(actor);
+  if(key&&key.a===a&&key.b===b&&key.av===(a.version??0)&&key.bv===(b.version??0))return key.mask;
+  const mask=unionMasks(a,b);combinedHoles.set(actor,{a,b,av:a.version??0,bv:b.version??0,mask});return mask;
+}
 export function photoMask(item,actor){
   const visible=actor.mask?maskTexture(actor.mask):null;
   // Holes and erasures both remove matter, so they add up; the visibility mask
   // must never be handed over as a hole, which would invert the whole actor.
-  const holes=actor.holes?(actor.erase?unionMasks(actor.holes,actor.erase):actor.holes):actor.erase??null;
+  const holes=holesFor(actor);
   item.shader.resources.uMask=(visible??Texture.WHITE).source;
   item.shader.resources.uHole=(holes?maskTexture(holes):Texture.WHITE).source;
   item.uniforms.uMaskOn=visible?1:0;

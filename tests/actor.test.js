@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   createActor, createMask, maskAt, maskBytes, maskFromBytes, maskPolygon, maskSize,
   composeMasks, unionMasks, subtractMasks, invertMask, cutActor, eraseActor,
-  effectiveMask, ungroupActor, cloneActor, validateActorTree, actorPhase, MAX_MASK, cutGroup, dilateMask,
+  effectiveMask, maskEmpty, ungroupActor, cloneActor, validateActorTree, actorPhase, MAX_MASK, cutGroup, dilateMask,
 } from '../src/core/index.js';
 import {encodeBytes, decodeBytes} from '../src/core/base64.js';
 import {invertMatrix, multiply} from '../src/core/index.js';
@@ -202,4 +202,21 @@ test('the parent hole grows past the cut so the two borders overlap', () => {
   assert.equal(maskAt(wide, .45, .5), 255, 'the hole reaches beyond the piece');
   assert.equal(maskAt(cut, .45, .5), 0);
   assert.equal(maskBytes(dilateMask(cut, 0)).length, 256);
+});
+
+test('group cut recurses through an invisible photographic carrier without cloning uncut children',()=>{
+  const carrier=createActor({id:'c',assetId:'a1',mask:createMask(1,1,0),children:[
+    createActor({id:'a',assetId:'a1',sourceId:'c',transform:{x:-40,y:0}}),
+    createActor({id:'b',assetId:'a1',sourceId:'c',transform:{x:40,y:0}})
+  ]});
+  const group=createActor({id:'g',children:[carrier]});
+  const sub=cutGroup(group,{points:box(-80,-30,-12,30),newId:ids(),dims:()=>({width:60,height:60})});
+  assert.equal(sub.children.length,1);
+  const parent=sub.children[0];
+  assert.ok(maskEmpty(parent.mask));
+  assert.equal(parent.children.length,1);
+  assert.equal(parent.children[0].sourceId,parent.id);
+  assert.equal(parent.children[0].originId,'a');
+  assert.equal(carrier.children[1].holes,undefined);
+  validateActorTree([group]);
 });

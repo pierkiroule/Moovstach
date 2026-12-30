@@ -3,6 +3,13 @@
 Matière photographique vivante : sélectionner, modeler, boucler, imbriquer. Un MoovClip est une pièce ou un
 groupe récursif, animé dans une boucle globale. Aucun serveur requis.
 
+## Table fractale (v0.11)
+
+- Un seul espace de montage ; outils contextuels Découper, Animer, Ranger, Entrer, puis retour au parent.
+- Les matières vivantes se rangent comme documents v4 indépendants dans la bibliothèque locale ; une branche capturée conserve les ancêtres invisibles (masque nul) nécessaires à ses transformations et à son modelage. Une insertion remappe les identifiants et ne rasterise pas la branche.
+- La navigation est indépendante de la caméra narrative ; coordonnées monde non bornées, zoom borné, liant calculé dans une texture logique de la fenêtre visible, pas dans une texture infinie.
+- Les modes photo-source et enregistrement restent internes à la table. Pas de nouveau framework, schéma ou dépendance.
+
 ## Couche 0 — LoopActor et LiveCut (v0.10)
 
 - Un seul objet universel : le **LoopActor**. C'est un MoovClip enrichi de champs

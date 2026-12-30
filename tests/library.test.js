@@ -50,3 +50,25 @@ test('offsetRoots shifts static position and recorded translation together', () 
   assert.deepEqual(roots[0].tracks[0].keys.map(k => k.value), [42, 62]);
   assert.throws(() => groupClips([]), /vide/);
 });
+
+test('capturing a living branch preserves ancestor motion and drops siblings', async () => {
+  const {captureBranch,validateActorTree,maskEmpty,createProject}=await import('../src/core/index.js');
+  const root=sample();
+  root.children[0].sourceId=root.id;
+  root.children.push(createClip({id:'sibling',assetId:'a3'}));
+  const branch=captureBranch([root],'child');
+  assert.equal(branch.children.length,1);
+  assert.equal(branch.children[0].sourceId,root.id);
+  assert.equal(maskEmpty(branch.mask),true);
+  assert.equal(branch.assetId,root.assetId);
+  assert.equal(root.mask,undefined);
+  validateActorTree([branch]);createProject([branch]);
+  for(const phase of [0,.25,.5,.75]){
+    const before=evaluateScene([root],phase).find(f=>f.id==='child');
+    const after=evaluateScene([branch],phase).find(f=>f.id==='child');
+    assert.deepEqual(after.world,before.world);
+  }
+  const {clip}=groupClips([branch],{newId:ids()});
+  validateActorTree([clip]);
+  assert.throws(()=>captureBranch([root],'missing'),/introuvable/);
+});
