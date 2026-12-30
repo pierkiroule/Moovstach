@@ -1,4 +1,9 @@
 # Statut — 2026-12-30
+## v0.14.0 — Quatre ateliers, film local
+- Réserve de pièces et bibliothèque de scènes séparées ; actions principales directement accessibles, réglages propres à chaque atelier.
+- Monter : scènes sauvegardées ordonnées, répétables, durée indépendante, lecture, bande-son globale, limite stricte 6 min, montage conservé localement.
+- Export portrait en temps réel MP4 natif si disponible, WebM explicitement annoncé sinon. Aucun nouveau moteur ni dépendance ; format scène v4 inchangé.
+- Tests Node et build Vite réussis ; validation physique mobile et encodage vidéo long à faire. La bande-son du film ne mélange pas les pistes réactives individuelles.
 ## v0.13.1 — Toile plein écran, menus escamotables
 - Surface stable sur toute la fenêtre ; choix d'espace, outils, réserve et timeline en superposition, vue libre réversible.
 - Guide de cadrage 9:16 et recadrage identique image/vidéo, sans étirement.

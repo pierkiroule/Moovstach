@@ -3,6 +3,14 @@
 Matière photographique vivante : sélectionner, modeler, boucler, imbriquer. Un MoovClip est une pièce ou un
 groupe récursif, animé dans une boucle globale. Aucun serveur requis.
 
+## Film (v0.14.0)
+
+- Découper prépare les fragments ; Coller assemble ; Animer règle les cycles, mouvements, caméra et cadence ; Monter agence exclusivement les scènes enregistrées.
+- La réserve locale ne mélange plus les scènes et les fragments. Une scène est rééditable et réutilisable plusieurs fois dans le film sans modifier sa boucle.
+- Le film est une liste locale de références aux scènes et de durées en millisecondes (1 s minimum, 6 min au total), lue linéairement. Le rendu réutilise le même Pixi et les masques, sans data-moshing.
+- Bande-son globale facultative, stockée localement. Pas de mixage automatique des sons de scène. Export vidéo portrait à cadence 30 i/s avec cadence artistique propre à chaque scène ; MP4 natif si pris en charge, alternative WebM distincte. Prévisualisation et export partagent la même horloge de film.
+- Le document des scènes v4 reste inchangé. Le montage est indépendant, conservé par navigateur ; il référence les versions sauvegardées des scènes.
+
 ## Toile plein écran (v0.13.1)
 
 - La surface de dessin occupe toute la fenêtre ; les menus de phase,

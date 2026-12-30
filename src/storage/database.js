@@ -56,6 +56,7 @@ export const projectStore = {
       .map(({id, name, updatedAt, document,kind,thumbnail}) => ({
         id, name, updatedAt, kind, thumbnail,
         clipCount: document?.project?.roots?.length ?? 0,
+        durationMs: document?.project?.durationMs ?? 4000,
         hasAudio: !!document?.audio,
       }))
       .sort((a, b) => b.updatedAt - a.updatedAt);

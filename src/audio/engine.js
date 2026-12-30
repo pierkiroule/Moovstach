@@ -41,24 +41,26 @@ export class AudioEngine {
     this.#source = null;
   }
 
-  async loadFile(file) {
+  async loadFile(file,{autoplay=true}={}) {
     const context = await this.#ensure();
     const buffer = await context.decodeAudioData(await file.arrayBuffer());
     this.#stopMic();
     this.#buffer = buffer;
     this.#trackName = file.name;
-    this.#startBuffer();
+    this.#stopSource();if(autoplay)this.#startBuffer();
     return {name: file.name, durationMs: buffer.duration * 1000};
   }
 
-  #startBuffer() {
+  #startBuffer(offsetMs=0,loop=true) {
     if (!this.#buffer) return;
     this.#stopSource();
     const source = this.#context.createBufferSource();
     source.buffer = this.#buffer;
-    source.loop = true;
+    source.loop = loop;
     source.connect(this.#master);
-    source.start();
+    const offset=Math.max(0,offsetMs/1000);
+    if(!loop&&offset>=this.#buffer.duration){source.disconnect();return;}
+    source.start(0,loop?offset%this.#buffer.duration:offset);
     this.#source = source;
   }
 
@@ -93,6 +95,9 @@ export class AudioEngine {
   restart() {
     if (this.#buffer) this.#startBuffer();
   }
+
+  pause(){this.#stopSource();}
+  playAt(offsetMs=0,{loop=false}={}){if(this.#buffer)this.#startBuffer(offsetMs,loop);}
 
   sample() {
     if (!this.#analyser) return {level: 0, bass: 0, mid: 0, treble: 0};

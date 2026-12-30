@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f5f2eb">
   <meta name="description" content="DaliLoop, atelier de photocollage surréaliste animé. Découper le réel. Animer l'imaginaire.">
-  <title>DaliLoop•° v0.13.1 — Découper le réel. Animer l'imaginaire.</title>
+  <title>DaliLoop•° v0.14.0 — Découper le réel. Animer l'imaginaire.</title>
   <link rel="stylesheet" href="./src/editor/style.css">
 </head>
 <body>
@@ -24,6 +24,7 @@
         <button id="phase-cut" aria-pressed="true">Découper</button>
         <button id="phase-compose" aria-pressed="false">Coller</button>
         <button id="phase-animate" aria-pressed="false">Animer</button>
+        <button id="phase-mount" aria-pressed="false">Monter</button>
       </nav>
       <div class="stage" id="stage">
         <div id="export-guide" aria-hidden="true"></div>
@@ -79,10 +80,8 @@
         <div id="brush-controls" class="workshop-actions" hidden>        <label class="brush">Pinceau <input id="erase-size" type="range" min="2" max="40" value="12" aria-label="Taille du pinceau"></label></div>
       </div>
       <nav class="dock" aria-label="Actions globales">
-        <button id="add-photo"><span>＋</span> Photo</button>
-        <button id="reserve-toggle" aria-expanded="false"><span>▤</span> Réserve</button>
         <button id="group-collage" hidden>Grouper le collage</button>
-        <button id="export-open" aria-haspopup="dialog"><span>↑</span> Exporter</button>
+        <button id="export-open" aria-haspopup="dialog"><span>↑</span> Image / projet</button>
       </nav>
       </section>
       <p class="feedback" id="status" role="status" aria-live="polite"></p>
@@ -93,7 +92,28 @@
       </div>
       <section id="timeline" class="timeline" hidden aria-label="Timeline des collages"><div class="timeline-head"><strong>Calques</strong><span>0 s — <span id="timeline-duration">4 s</span></span></div><div id="timeline-rows"></div></section>
       </section>
+      <section id="film-panel" hidden aria-label="Montage du film">
+        <div class="film-head"><strong>Mon film</strong><span id="film-total">0:00 / 6:00</span></div>
+        <div class="film-add-row"><select id="film-scene-select" aria-label="Choisir une scène"></select><button id="film-add" class="primary">+ Ajouter</button></div>
+        <p id="film-empty" class="note">Enregistrez une scène dans Animer.</p>
+        <div id="film-list" aria-label="Ordre des scènes"></div>
+        <div id="film-edit" hidden>
+          <label>Durée <input id="film-duration" type="number" min="1" max="360" step="0.1" value="4"> s</label>
+          <button id="film-up" aria-label="Déplacer avant">←</button><button id="film-down" aria-label="Déplacer après">→</button>
+          <button id="film-duplicate" aria-label="Dupliquer la scène">Copier</button><button id="film-remove" aria-label="Retirer du film">✕</button>
+        </div>
+        <div class="film-transport"><button id="film-play">Lire</button><input id="film-scrub" type="range" min="0" max="0" step="1" value="0" aria-label="Position dans le film"><span id="film-time">0:00</span></div>
+        <details class="film-sound"><summary>Bande-son · <span id="film-audio-name">Aucune bande-son</span></summary>
+          <div class="film-add-row"><label class="file-action">Importer un son<input id="film-audio-file" type="file" accept="audio/*"></label><button id="film-audio-remove" hidden>Retirer</button></div>
+          <label class="row">Volume <input id="film-volume" type="range" min="0" max="100" value="80"></label>
+        </details>
+        <div class="film-add-row"><button id="film-export-mp4" class="primary">Exporter MP4</button><button id="film-export-webm" hidden>Exporter WebM</button><button id="film-cancel" hidden>Annuler</button></div>
+        <progress id="film-progress" value="0" max="1" hidden></progress><p id="film-format-note" class="note"></p>
+      </section>
       <nav class="drawer-tabs" aria-label="Afficher les menus">
+        <button id="add-photo" class="primary">+ Photo</button>
+        <button id="reserve-toggle" class="primary" aria-expanded="false">Réserve</button>
+        <button id="save-scene" class="primary" hidden>Enregistrer la scène</button>
         <button id="tools-toggle" aria-expanded="false" aria-controls="tool-drawer">Outils ▴</button>
         <button id="timeline-toggle" aria-expanded="false" aria-controls="timeline-drawer" hidden>Timeline ▴</button>
         <button id="preview-toggle" aria-pressed="false"><span>▷</span>Voir</button>
@@ -101,11 +121,11 @@
       </div>
     </section>
     <aside id="reserve-tray" hidden>
-      <div class="tray-head"><h2>Mes matières</h2><label class="primary file-action" id="reserve-import" hidden>+ Photo<input id="import" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp"></label><button id="reserve-close" aria-label="Fermer la réserve">✕</button></div>
+      <div class="tray-head"><h2 id="library-title">Mes matières</h2><label class="primary file-action" id="reserve-import" hidden>+ Photo<input id="import" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp"></label><button id="reserve-close" aria-label="Fermer la réserve">✕</button></div>
       <h3 id="reserve-title">Fragments</h3>
       <div id="reserve" class="reserve" aria-label="Réserve de matières"></div>
       <section id="library-section">
-        <h3>Fragments et collages rangés</h3>
+        <h3 id="library-heading">Fragments et collages rangés</h3>
         <div class="library-save" hidden>
           <input id="project-name" type="text" maxlength="60" placeholder="Nom de la scène" aria-label="Nom de la scène">
           <button id="save-project" class="primary">Enregistrer</button>
@@ -151,9 +171,10 @@
     </section>
     <section id="project-menu" class="floating-panel" hidden aria-label="Projet">
       <div class="tray-head"><strong>Mon rêve</strong><button id="project-close" aria-label="Fermer">✕</button></div>
-      <button id="save-shortcut" class="primary">Enregistrer la composition</button>
+      <button id="save-shortcut" class="primary">Enregistrer la scène</button>
+      <button id="scene-library">Mes scènes</button>
       <label class="file-action">Ouvrir un projet<input id="project-file" type="file" accept=".daliloop,application/json,text/plain"></label>
-      <button id="project-new">Nouvelle composition</button>
+      <button id="project-new">Nouvelle scène</button>
       <details id="look-toggle"><summary>Couleurs</summary>      <div class="workshop-actions binder-controls" id="binder-controls" hidden>
         <label>Ambiance <select id="preset" aria-label="Ambiance artistique"></select></label>
       </div>
@@ -164,7 +185,7 @@
       </details>
       <button id="navigate-toggle" aria-pressed="false">Naviguer sur la table</button>
       <button id="frames-toggle" aria-pressed="false">Cadres du voyage</button>
-      <button id="sound-open" aria-haspopup="dialog">Son et micro</button>
+      <button id="sound-open" aria-haspopup="dialog">Son réactif de la scène</button>
     </section>
 
   </main>
@@ -175,7 +196,7 @@
     </div>
     <div id="sheet-export" class="sheet-body" hidden>
       <button id="export-image">Image PNG · 1080 × 1920</button>
-      <button id="export-video">Vidéo · une boucle</button>
+      <button id="export-video" hidden>Vidéo · une boucle</button>
       <button id="export-file">Projet · .daliloop</button>
       <progress id="export-progress" max="1" value="0" hidden></progress>
       <p class="note" id="export-note"></p>

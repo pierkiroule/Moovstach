@@ -190,3 +190,28 @@ body.preview .workspace { padding:0; }
 .bottom-panel { max-height:min(65dvh,560px); }
 .tool-drawer, #timeline-drawer { min-height:0; flex:0 1 auto; }
 .drawer-tabs, .feedback { flex-shrink:0; }
+
+/* The montage is a storyboard, not another editor of layers. */
+body[data-phase=mount] .top-actions,body[data-phase=mount] .stage-chrome,
+body[data-phase=mount] #add-photo,body[data-phase=mount] #reserve-toggle,
+body[data-phase=mount] #save-scene,body[data-phase=mount] #preview-toggle,
+body[data-phase=mount] #tool-drawer {display:none!important}
+#film-panel {display:flex;flex-direction:column;gap:7px;min-height:0;max-height:49dvh;overflow:auto;padding:10px;background:#fffdf8f7;border:1px solid var(--line);border-radius:12px;box-shadow:0 3px 14px #272d281a}
+.film-head,.film-add-row,.film-transport,#film-edit {display:flex;align-items:center;gap:6px;min-width:0}
+.film-head {justify-content:space-between;font-size:13px}
+#film-total,#film-time {font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted);white-space:nowrap}
+.film-add-row select,.film-add-row .primary,.film-transport input {flex:1;min-width:0}
+#film-list {display:flex;gap:6px;overflow-x:auto;min-height:0;flex-shrink:0;padding:2px;scroll-snap-type:x proximity}
+.film-shot {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:92px;max-width:118px;min-height:68px;flex-shrink:0;gap:3px;padding:6px;scroll-snap-align:start}
+.film-shot img {width:100%;height:44px;object-fit:contain;background:#e8e5de;border-radius:4px}
+.film-shot span {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.film-shot small {font-size:11px;color:var(--muted)}
+.film-shot.film-current {box-shadow:inset 0 -3px var(--accent)}
+#film-edit {flex-wrap:wrap}
+#film-edit label {display:flex;align-items:center;gap:4px;font-size:12px;margin-right:auto}
+#film-duration {width:52px;padding:4px}
+#film-edit button {min-width:34px;padding:5px 8px;min-height:36px}
+.film-sound summary {cursor:pointer;font-size:13px;padding:6px 0;overflow-wrap:anywhere}
+#film-format-note,#film-empty {margin:0}
+#film-progress {width:100%}
+.drawer-tabs .primary {background:var(--accent);color:white}

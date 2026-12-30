@@ -21,6 +21,11 @@ export class MoovRenderer {
   #app; #viewport; #paper; #art; #overlay; #assets; #sprites=new Map(); #frames=[];
   #view={scale:1,x:0,y:0}; #screen=null; #last=null; #lastPhase=0; #recording=null;
   constructor(assets){this.#assets=assets;}
+  setAssets(assets){
+    if(assets===this.#assets)return;
+    for(const item of this.#sprites.values())destroyPhotoMesh(item);
+    this.#sprites.clear();this.#frames=[];this.#last=null;this.#assets=assets;
+  }
   get canvas(){return this.#app.canvas;}
   get frames(){return this.#frames;}
   get view(){return {...this.#view};}
