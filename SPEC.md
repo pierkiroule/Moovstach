@@ -3,6 +3,13 @@
 Matière photographique vivante : sélectionner, modeler, boucler, imbriquer. Un MoovClip est une pièce ou un
 groupe récursif, animé dans une boucle globale. Aucun serveur requis.
 
+## Interface respirante (v0.14.1)
+
+- Les commandes flottantes restent lisibles sur la photographie. La scène conserve son cadrage et sa taille pendant tous les gestes et changements de panneaux.
+- Les commandes d'une pièce sont indépendantes du tiroir d'options. Le geste effectif masque le chrome, le relâchement le restaure ; une simple sélection ne provoque pas d'effacement. Les outils de validation ne se replient pas définitivement.
+- Les calques sont repliés à l'entrée dans Animer. Monter s'ouvre si le film est vide, et se replie au lancement de la lecture ; l'export affiche toujours sa progression et son annulation.
+- Le bouton de vue libre masque les menus et contours de sélection ; un bouton fixe permet le retour. Les commandes au repos s'estompent seulement si aucun panneau ou traitement n'exige l'attention.
+
 ## Film (v0.14.0)
 
 - Découper prépare les fragments ; Coller assemble ; Animer règle les cycles, mouvements, caméra et cadence ; Monter agence exclusivement les scènes enregistrées.

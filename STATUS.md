@@ -1,4 +1,9 @@
 # Statut — 2026-12-30
+## v0.14.1 — Interface respirante
+- Commandes flottantes compactes, transparence légère, scène dégagée et calques repliés par défaut ; réglages de cadrage et pièces dans Projet.
+- Actions contextuelles indépendantes des menus ; pendant un geste réel, l'interface s'efface et revient au relâchement. Validation, erreurs et opérations en cours restent accessibles.
+- Lecture du film depuis la barre compacte et fermeture automatique du montage au démarrage ; bouton de vue libre réversible, sans contour de sélection.
+- 142 tests Node et build Vite réussis ; validation tactile et visuelle sur appareil réel à faire. Aucun changement de moteur ni de format.
 ## v0.14.0 — Quatre ateliers, film local
 - Réserve de pièces et bibliothèque de scènes séparées ; actions principales directement accessibles, réglages propres à chaque atelier.
 - Monter : scènes sauvegardées ordonnées, répétables, durée indépendante, lecture, bande-son globale, limite stricte 6 min, montage conservé localement.

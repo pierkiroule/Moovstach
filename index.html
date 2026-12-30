@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f5f2eb">
   <meta name="description" content="DaliLoop, atelier de photocollage surréaliste animé. Découper le réel. Animer l'imaginaire.">
-  <title>DaliLoop•° v0.14.0 — Découper le réel. Animer l'imaginaire.</title>
+  <title>DaliLoop•° v0.14.1 — Découper le réel. Animer l'imaginaire.</title>
   <link rel="stylesheet" href="./src/editor/style.css">
 </head>
 <body>
@@ -14,7 +14,7 @@
     <div class="top-actions">
       <button id="undo-top" aria-label="Annuler">↶</button>
       <button id="redo-top" aria-label="Rétablir">↷</button>
-      <button id="project-toggle" aria-label="Projet" aria-expanded="false">Projet</button>
+      <button id="project-toggle" aria-label="Projet et réglages" title="Projet et réglages" aria-expanded="false">•••</button>
     </div>
     <button id="fullscreen-toggle" aria-pressed="false" aria-label="Masquer les menus" title="Masquer les menus">⛶</button>
   </header>
@@ -31,12 +31,12 @@
         <div class="stage-chrome">
           <button id="level-back" hidden>‹ Retour</button>
           <span id="level-name"></span>
-          <button id="pieces-toggle" aria-expanded="false">Pièces</button><button id="fit-view" title="Recentrer" aria-label="Recentrer">⌖</button>
+
         </div>
+        <div id="gesture-indicator" aria-hidden="true">● REC</div>
         <div class="empty" id="empty"><strong>Composer un collage</strong><span>Importez une photo ou choisissez une matière.</span><button id="start-import" class="primary">+ Importer une photo</button></div>
       </div>
       <div id="bottom-panel" class="bottom-panel">
-      <section id="tool-drawer" class="tool-drawer" aria-label="Outils du niveau" hidden>
       <div id="action-strip" class="action-strip">
         <div class="selection-line"><strong id="selection-name"></strong><span id="active-tool"></span></div>
         <div id="selection-actions" class="selection-actions">
@@ -48,6 +48,7 @@
         </div>
         <button id="done-tool" hidden>Terminer</button>
       </div>
+      <section id="tool-drawer" class="tool-drawer" aria-label="Outils du niveau" hidden>
       <div class="tool-controls" id="tool-controls">      <div class="workshop-actions tool-sheet" id="cut-actions">
         <button id="cut-whole" hidden>Retour sans découpe</button>
         <label>Méthode <select id="cut-method"><option value="lasso">Lasso</option><option value="magnetic">Magnétique</option><option value="ai">IA locale · 44 Mo</option></select></label>
@@ -102,7 +103,7 @@
           <button id="film-up" aria-label="Déplacer avant">←</button><button id="film-down" aria-label="Déplacer après">→</button>
           <button id="film-duplicate" aria-label="Dupliquer la scène">Copier</button><button id="film-remove" aria-label="Retirer du film">✕</button>
         </div>
-        <div class="film-transport"><button id="film-play">Lire</button><input id="film-scrub" type="range" min="0" max="0" step="1" value="0" aria-label="Position dans le film"><span id="film-time">0:00</span></div>
+        <div class="film-transport"><input id="film-scrub" type="range" min="0" max="0" step="1" value="0" aria-label="Position dans le film"><span id="film-time">0:00</span></div>
         <details class="film-sound"><summary>Bande-son · <span id="film-audio-name">Aucune bande-son</span></summary>
           <div class="film-add-row"><label class="file-action">Importer un son<input id="film-audio-file" type="file" accept="audio/*"></label><button id="film-audio-remove" hidden>Retirer</button></div>
           <label class="row">Volume <input id="film-volume" type="range" min="0" max="100" value="80"></label>
@@ -111,12 +112,13 @@
         <progress id="film-progress" value="0" max="1" hidden></progress><p id="film-format-note" class="note"></p>
       </section>
       <nav class="drawer-tabs" aria-label="Afficher les menus">
-        <button id="add-photo" class="primary">+ Photo</button>
-        <button id="reserve-toggle" class="primary" aria-expanded="false">Réserve</button>
-        <button id="save-scene" class="primary" hidden>Enregistrer la scène</button>
+        <button id="add-photo" class="primary" aria-label="Importer une photo"><span aria-hidden="true">＋</span> Photo</button>
+        <button id="reserve-toggle" class="primary" aria-expanded="false"><span aria-hidden="true">▤</span> Réserve</button>
+        <button id="save-scene" class="primary" title="Enregistrer la scène" aria-label="Enregistrer la scène" hidden><span aria-hidden="true">✓</span> Sauver</button>
         <button id="tools-toggle" aria-expanded="false" aria-controls="tool-drawer">Outils ▴</button>
         <button id="timeline-toggle" aria-expanded="false" aria-controls="timeline-drawer" hidden>Timeline ▴</button>
-        <button id="preview-toggle" aria-pressed="false"><span>▷</span>Voir</button>
+        <button id="preview-toggle" aria-pressed="false"><span aria-hidden="true">▷</span>Voir</button>
+        <button id="film-play" class="primary" hidden>Lire</button>
       </nav>
       </div>
     </section>
@@ -173,6 +175,8 @@
       <div class="tray-head"><strong>Mon rêve</strong><button id="project-close" aria-label="Fermer">✕</button></div>
       <button id="save-shortcut" class="primary">Enregistrer la scène</button>
       <button id="scene-library">Mes scènes</button>
+      <button id="pieces-toggle" aria-expanded="false">Pièces</button>
+      <button id="fit-view" title="Recentrer la scène">⌖ Recentrer</button>
       <label class="file-action">Ouvrir un projet<input id="project-file" type="file" accept=".daliloop,application/json,text/plain"></label>
       <button id="project-new">Nouvelle scène</button>
       <details id="look-toggle"><summary>Couleurs</summary>      <div class="workshop-actions binder-controls" id="binder-controls" hidden>

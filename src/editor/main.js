@@ -21,6 +21,7 @@ import {EditHistory} from './history.js';
 import {scopeFrame,scopeIds} from './scope.js';
 import {workbenchState} from './workbench.js';
 import {matterPreview,matterThumbnail} from './matter-preview.js';
+import {gestureHidesChrome,canQuietChrome,contextVisible} from './chrome.js';
 import {FilmStudio} from './film-studio.js';
 import {TEXT_FONTS,fontCss,textMask,fitFontSize} from '../mask/text.js';
 
@@ -41,12 +42,20 @@ const audio=new AudioEngine();
 let audioState=null,currentId=null,musicPulse=1,exporting=false,look='neutre';
 let film=null,libraryMode='matter';
 let editorPhase='cut',focusId=null,navigating=false,preview=false,holdTimer=null,lastTap=null,cutView=null;
-let toolsOpen=false,timelineOpen=false,phaseOpen=false,freeView=false,lastDrawerSelection=null,lastDrawerProposal=null;
+let quietTimer=null;
+let toolsOpen=false,timelineOpen=false,phaseOpen=false,freeView=false,lastDrawerProposal=null;
 const stopHold=()=>{clearTimeout(holdTimer);holdTimer=null;};
 const client=()=>cutter??=new CutterClient();
 const source=()=>assets.get(cutSource);
 const activeProject=()=>workshop==='cut'?cutProject:project;
-const message=text=>{$('status').textContent=text;};
+let statusTimer=null;
+const message=text=>{
+  const status=$('status');status.textContent=text;clearTimeout(statusTimer);
+  // Success notices should not cover a picture indefinitely. Keep problems
+  // visible until another action replaces them.
+  if(text&&!/erreur|impossible|indisponible|introuvable|manquant|échou|annul|refus|invalide|ne peut pas/i.test(text))
+    statusTimer=setTimeout(()=>{if(status.textContent===text&&!pending&&!gesture&&!exporting&&!film?.busy)status.textContent='';},4200);
+};
 const walk=(clips=project.roots,depth=0)=>clips.flatMap(clip=>[{clip,clips,depth},...walk(clip.children,depth+1)]);
 const selection=()=>walk().find(x=>x.clip.id===selected);
 const selectedFrame=()=>renderer.frames.find(f=>f.id===selected);
@@ -58,6 +67,19 @@ function syncFocus(){
   if(focusId&&!level())focusId=null;
   if(selected&&!levelRoots().some(clip=>clip.id===selected))selected=null;
 }
+// Chrome is independent of the canvas and never changes pointer mapping.
+function syncGestureChrome(){
+  document.body.classList.toggle('chrome-gesture',gestureHidesChrome(gesture));
+}
+function wakeChrome(){
+  document.body.classList.remove('chrome-quiet');clearTimeout(quietTimer);
+  quietTimer=setTimeout(()=>{
+    // Do not dim pending work, validation, active tools, or open drawers.
+    const drawer=toolsOpen||timelineOpen||phaseOpen||['reserve-tray','matter-menu','project-menu','pieces-panel'].some(id=>!$(id).hidden);
+    if(canQuietChrome({gesture,pending,proposal,busy:exporting||film?.busy,drawer,dialog:$('sheet').open,activeTool:$('action-strip').classList.contains('tool-active')}))
+      document.body.classList.add('chrome-quiet');
+  },3500);
+}
 function closePanels(){
   phaseOpen=false;syncDrawers();
   for(const [panel,button] of [['reserve-tray','reserve-toggle'],['matter-menu','matter-toggle'],['project-menu','project-toggle'],['pieces-panel','pieces-toggle']]){
@@ -65,22 +87,26 @@ function closePanels(){
   }
 }
 function syncDrawers(){
+  syncGestureChrome();wakeChrome();
   $('phase-toggle').textContent=({cut:'Découper',compose:'Coller',animate:'Animer',mount:'Monter'})[editorPhase]+' '+(phaseOpen?'▴':'▾');
   $('phase-toggle').setAttribute('aria-expanded',String(phaseOpen&&!freeView));
   $('phase-tabs').hidden=!phaseOpen||freeView;
   $('tool-drawer').hidden=!toolsOpen||editorPhase==='mount';
+  $('action-strip').hidden=!contextVisible({montage:editorPhase==='mount',activeTool:$('action-strip').classList.contains('tool-active'),selection:!$('selection-actions').hidden,source:workshop==='cut'&&!!source(),toolsOpen});
   $('tools-toggle').hidden=editorPhase==='mount';
   $('tools-toggle').setAttribute('aria-expanded',String(toolsOpen));
   $('tools-toggle').textContent=toolsOpen?'Outils ▾':'Outils ▴';
   const montage=editorPhase==='mount';
   const timelineAvailable=montage||(editorPhase==='animate'&&workshop!=='cut');
   $('timeline-toggle').hidden=!timelineAvailable;
+  $('timeline-toggle').setAttribute('aria-controls',montage?'film-panel':'timeline-drawer');
   $('timeline-drawer').hidden=montage||!timelineAvailable||!timelineOpen;
-  $('film-panel').hidden=!montage||!timelineOpen;
+  $('film-panel').hidden=!montage||(!timelineOpen&&!film?.abort);
+  $('film-play').hidden=!montage;
   $('phase-toggle').disabled=montage&&!!film?.busy;
   if(montage){$('fullscreen-toggle').disabled=!!film?.busy;$('timeline-toggle').disabled=!!film?.busy;}else $('timeline-toggle').disabled=false;
   $('timeline-toggle').setAttribute('aria-expanded',String(timelineAvailable&&timelineOpen));
-  $('timeline-toggle').textContent=(montage?'Montage':'Timeline')+(timelineOpen?' ▾':' ▴');
+  $('timeline-toggle').textContent=(montage?'Montage':'Calques')+(timelineOpen?' ▾':' ▴');
   document.body.classList.toggle('free-view',freeView);
   $('fullscreen-toggle').setAttribute('aria-pressed',String(freeView));
   $('fullscreen-toggle').setAttribute('aria-label',freeView?'Afficher les menus':'Masquer les menus');
@@ -197,10 +223,10 @@ const render=(now=performance.now())=>{
   musicPulse=gesture?.frames?gesture.pulse:(reaction?.pulse??1);
   const dreamPhase=lensOn()||exporting?clock.phase(performance.now()):phase;
   const camera=dreamCamera(dreamPhase);
-  const focusIds=focusId&&!preview&&!exporting&&workshop!=='cut'&&level()?new Set(walk([level()]).map(({clip})=>clip.id)):null;
+  const focusIds=focusId&&!preview&&!exporting&&!freeView&&workshop!=='cut'&&level()?new Set(walk([level()]).map(({clip})=>clip.id)):null;
   const mix=camera&&dreamPlan?styleMixAt(dreamPlan,dream.frames,dreamPhase):null;
   const grade=gradeFor(mix,mix?mix.t:0);
-  renderer.render(activeProject(),phase,workshop==='cut'||preview||exporting?null:(gesture||workshop==='compose'||!selectedFrame()?.clip.tracks.length?selected:null),effects,lasso,shapes,{pulse:musicPulse,grade:workshop==='cut'?gradeOf('neutre'):grade,camera,focusIds});
+  renderer.render(activeProject(),phase,workshop==='cut'||preview||exporting||freeView?null:(gesture||workshop==='compose'||!selectedFrame()?.clip.tracks.length?selected:null),effects,lasso,shapes,{pulse:musicPulse,grade:workshop==='cut'?gradeOf('neutre'):grade,camera,focusIds});
   if(!dream.voyage)drawMask();
 };
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -322,9 +348,9 @@ function syncPlay(){
 function switchPhase(next){
   if(pending||gesture||preview||exporting||film?.busy||next===editorPhase&&next==='mount')return;
   if(editorPhase==='mount')film.leave();
-  if(next==='mount'){clock.pause(performance.now());audio.pause();editorPhase=next;timelineOpen=true;toolsOpen=false;freeView=false;closePanels();refresh();if(maskCanvas)maskCanvas.getContext('2d').clearRect(0,0,maskCanvas.width,maskCanvas.height);film.enter();return;}
+  if(next==='mount'){clock.pause(performance.now());audio.pause();editorPhase=next;timelineOpen=!film?.shots.length;toolsOpen=false;freeView=false;closePanels();refresh();if(maskCanvas)maskCanvas.getContext('2d').clearRect(0,0,maskCanvas.width,maskCanvas.height);film.enter();return;}
   if(next==='animate'&&audioState?.blob)audio.playAt(0,{loop:true});
-  editorPhase=next;phaseOpen=false;toolsOpen=false;timelineOpen=next==='animate';
+  editorPhase=next;phaseOpen=false;toolsOpen=false;timelineOpen=false;
   if(next==='animate'){focusId=null;if(!project.roots.some(c=>c.id===selected))selected=project.roots.at(-1)?.id??null;}
   setWorkshop(next==='cut'?'cut':'compose');
 }
@@ -391,7 +417,7 @@ function refresh(){
   $('assisted-cut').hidden=true;$('matter-flow').hidden=true;
   $('brush-controls').hidden=ui.active!=='erase';
   $('pieces-toggle').hidden=workshop==='cut';$('pieces-toggle').textContent='Pièces '+levelRoots().length;
-  $('level-back').hidden=!focusId||!ui.idle;$('level-name').textContent=workshop==='cut'?'':level()?.name??(project.roots.length?'Collage':'');
+  $('level-back').hidden=!focusId||!ui.idle;$('level-name').textContent=workshop==='cut'?'':level()?.name??'';
   $('add-photo').hidden=editorPhase!=='cut';$('reserve-toggle').hidden=editorPhase!=='compose';
   $('preview-toggle').hidden=editorPhase!=='animate';
   $('add-photo').disabled=!!gesture||pending;$('reserve-toggle').disabled=!!gesture||pending||!ui.idle;
@@ -405,7 +431,7 @@ function refresh(){
   $('done-tool').textContent=ui.active==='record'?'Annuler':'Terminer';
   $('active-tool').textContent=gesture?.kind==='record'?'Enregistrement… relâchez pour boucler.':ui.hint;
   // Do not change the area used for touch mapping during an active gesture.
-  $('action-strip').classList.toggle('tool-active',!ui.idle);
+  $('action-strip').classList.toggle('tool-active',!ui.idle&&ui.active!=='source');
 
   $('cut-whole').disabled=!source()||pending;
   $('navigate-toggle').setAttribute('aria-pressed',String(navigating));
@@ -438,9 +464,7 @@ function refresh(){
   // A new contour must expose confirmation even after a fullscreen lasso.
   if(proposal&&proposal!==lastDrawerProposal){toolsOpen=true;freeView=false;}
   lastDrawerProposal=proposal;
-  if(!freeView&&item&&selected!==lastDrawerSelection&&ui.idle&&editorPhase!=='cut')toolsOpen=true;
-  lastDrawerSelection=selected;
-  if(ui.active&&ui.active!=='source'&&!freeView)toolsOpen=true;
+  if(['erase','typo','frames','flow'].includes(ui.active)&&!freeView)toolsOpen=true;
   $('fullscreen-toggle').disabled=!!gesture||exporting;
   refreshTimeline();syncDrawers();
 
@@ -1059,14 +1083,15 @@ function navUpdate(g){
 }
 async function start(){
   const host=$('stage');await renderer.mount(host);
-  film=new FilmStudio({renderer,editorAssets:assets,message,onState:syncDrawers});
+  film=new FilmStudio({renderer,editorAssets:assets,message,onState:syncDrawers,onPlaybackStart:()=>{timelineOpen=false;syncDrawers();}});
   maskCanvas=document.createElement('canvas');maskCanvas.className='cut-mask-overlay';maskCanvas.setAttribute('aria-hidden','true');host.append(maskCanvas);maskPreview=document.createElement('canvas');
   new ResizeObserver(()=>{renderer.resize(host.clientWidth,host.clientHeight);render();}).observe(host);
   const canvas=renderer.canvas;
   canvas.addEventListener('contextmenu',e=>{e.preventDefault();if(editorPhase!=='mount'&&workshop==='compose'&&!gesture){const frame=pickMatter(renderer.scenePoint(e));if(frame){selected=frame.id;openMatter();render();}}});
   canvas.addEventListener('wheel',e=>{if(editorPhase==='mount'||workshop==='cut'||gesture||preview)return;e.preventDefault();const p=renderer.scenePoint(e),v=renderer.view,scale=Math.max(.08,Math.min(8,v.scale*Math.exp(-e.deltaY*.001)));renderer.setView({scale,x:v.x+p.x*(v.scale-scale),y:v.y+p.y*(v.scale-scale)});render();},{passive:false});
   canvas.addEventListener('pointerdown',e=>{
-    if(editorPhase==='mount'||e.button!==0||pending||preview||exporting)return;
+    if(editorPhase==='mount'){if(!film?.busy&&e.button===0){timelineOpen=false;closePanels();}return;}
+    if(e.button!==0||pending||preview||exporting)return;
     const point=renderer.scenePoint(e);
     if(gesture){
       stopHold();
@@ -1234,18 +1259,25 @@ async function start(){
     if(g.kind==='nav'){gesture=null;refresh();render();return;}
     if((g.kind==='erase'||g.kind==='flow')&&g.id===e.pointerId){restore(g.before);gesture=null;}
     else if(g.kind==='lasso'&&g.id===e.pointerId){if(g.correcting)proposal=g.before.proposal;gesture=null;endLiveLasso(g);}
+    else if(['dream-frame','dream-move','typo'].includes(g.kind)&&g.id===e.pointerId){if(g.before)restore(g.before);gesture=null;invalidateDream();}
     else if(g.pointers?.has(e.pointerId)){
       restoreRecord(g);gesture=null;document.body.classList.remove('recording');
     }else return;
     message('Geste annulé.');refresh();render();
   };
   canvas.addEventListener('pointercancel',cancel);canvas.addEventListener('lostpointercapture',cancel);
+  // Run after the existing gesture handlers, including their early returns.
+  for(const name of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])
+    canvas.addEventListener(name,()=>{syncGestureChrome();if(name!=='pointermove')wakeChrome();});
+  document.addEventListener('pointerdown',wakeChrome,{capture:true,passive:true});
+  document.addEventListener('focusin',wakeChrome);
+
   $('project-menu').insertBefore($('project-name'),$('save-shortcut'));
-  const chooseTool=next=>{toolsOpen=true;closePanels();setWorkshop('animate');setTool(next);};
+  const chooseTool=next=>{toolsOpen=!['record','navigate'].includes(next);closePanels();setWorkshop('animate');setTool(next);};
   $('phase-toggle').onclick=()=>{if(gesture||pending)return;const open=!phaseOpen;closePanels();phaseOpen=open;syncDrawers();};
   $('tools-toggle').onclick=()=>{if(gesture)return;toolsOpen=!toolsOpen;closePanels();syncDrawers();};
   $('timeline-toggle').onclick=()=>{if(gesture)return;timelineOpen=!timelineOpen;closePanels();syncDrawers();};
-  $('fullscreen-toggle').onclick=()=>{if(gesture||exporting)return;freeView=!freeView;closePanels();syncDrawers();};
+  $('fullscreen-toggle').onclick=()=>{if(gesture||exporting||film?.busy)return;freeView=!freeView;closePanels();syncDrawers();render();};
   const openLibrary=mode=>{const different=libraryMode!==mode;libraryMode=mode;if(different)$('reserve-tray').hidden=true;refreshLibrary();togglePanel('reserve-tray','reserve-toggle');};
   $('reserve-toggle').onclick=()=>openLibrary('matter');
   $('scene-library').onclick=()=>openLibrary('scene');
@@ -1266,7 +1298,7 @@ async function start(){
   $('matter-erase').onclick=()=>chooseTool('erase');$('matter-flow').onclick=()=>chooseTool('flow');$('matter-text').onclick=()=>chooseTool('typo');
   $('assisted-cut').onclick=()=>{const a=assets.get(selection()?.clip.assetId);if(a&&!pending&&!gesture){setWorkshop('cut');showSource(a);}};
   $('matter-copy').onclick=()=>{closePanels();duplicateSelected();};
-  $('fit-view').onclick=()=>{renderer.resetView();render();};
+  $('fit-view').onclick=()=>{renderer.resetView();closePanels();render();};
   $('navigate-toggle').onclick=()=>{if(gesture||pending)return;const next=!navigating;setWorkshop('compose');navigating=next;refresh();render();};
   $('done-tool').onclick=()=>setWorkshop('compose');
   $('cut-whole').onclick=()=>switchPhase('compose');

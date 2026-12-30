@@ -25,8 +25,8 @@ function sceneGrade(entry,phase){
 }
 const visit=(roots,fn)=>{for(const root of roots){fn(root);visit(root.children,fn);}};
 export class FilmStudio {
-  constructor({renderer,editorAssets,message,onState}){
-    Object.assign(this,{renderer,editorAssets,message,onState,shots:[],scenes:[],cache:new Map(),audio:new AudioEngine(),sound:null,selected:null,time:0,playing:false,busy:false,active:false,shown:null,abort:null});
+  constructor({renderer,editorAssets,message,onState,onPlaybackStart}){
+    Object.assign(this,{renderer,editorAssets,message,onState,onPlaybackStart,shots:[],scenes:[],cache:new Map(),audio:new AudioEngine(),sound:null,selected:null,time:0,playing:false,busy:false,active:false,shown:null,abort:null});
     try{
       const data=JSON.parse(localStorage.getItem(KEY)||'null');
       if(data){this.shots=validateFilm(data.shots);this.sound=data.sound??null;}
@@ -133,7 +133,7 @@ export class FilmStudio {
     if(this.playing){this.pause();return;}if(this.busy||!this.ready())return;
     if(this.time>=filmDuration(this.shots))this.seek(0);
     this.busy=true;this.ui();
-    try{await this.ensureSound();this.audio.playAt(this.time);this.start=performance.now()-this.time;this.playing=true;}
+    try{await this.ensureSound();this.audio.playAt(this.time);this.start=performance.now()-this.time;this.playing=true;this.onPlaybackStart?.();}
     catch(error){this.message(error.message);}
     finally{this.busy=false;this.ui();}
   }
