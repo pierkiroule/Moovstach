@@ -3,7 +3,7 @@ import {evaluateScene} from '../core/index.js';
 import {motionFromRest} from '../mosh/material.js';
 import {materialFrames} from '../mosh/deform.js';
 import {sampleShape} from '../mosh/loop-record.js';
-import {fitViewport,screenToScene,SCENE,withinScene} from './geometry.js';
+import {fitViewport,screenToScene,SCENE,withinScene,portraitCrop} from './geometry.js';
 import {createPhotoMesh,photoSoftness,photoMask,destroyPhotoMesh} from './photo-mesh.js';
 import {effectiveMask,maskAt,maskEmpty} from '../core/actor.js';
 
@@ -19,7 +19,7 @@ function updateMesh(item,map){
 
 export class MoovRenderer {
   #app; #viewport; #paper; #art; #overlay; #assets; #sprites=new Map(); #frames=[];
-  #view={scale:1,x:0,y:0}; #screen=null; #last=null; #lastPhase=0;
+  #view={scale:1,x:0,y:0}; #screen=null; #last=null; #lastPhase=0; #recording=null;
   constructor(assets){this.#assets=assets;}
   get canvas(){return this.#app.canvas;}
   get frames(){return this.#frames;}
@@ -130,15 +130,34 @@ export class MoovRenderer {
       this.#overlay.poly(lasso.flatMap(p=>[p.x,p.y]),true).fill({color:0xb45f45,alpha:.15}).stroke({color:0xb45f45,width:2/this.#view.scale});
     }
     this.#app.render();
+    if(this.#recording)this.#copyRecording();
   }
+  // The drawing buffer is read synchronously after each rendered frame,
+  // before WebGL may clear it. A small portrait copy keeps the exported
+  // video format independent of the screen and drawer sizes.
+  #copyRecording(){
+    const canvas=this.#recording,source=this.canvas;
+    const c=portraitCrop(source.width,source.height);
+    canvas.getContext('2d').drawImage(source,c.x,c.y,c.width,c.height,0,0,canvas.width,canvas.height);
+  }
+  beginRecording(){
+    if(!this.#last)throw new Error('Aucune scène à exporter.');
+    const crop=portraitCrop(this.canvas.width,this.canvas.height);
+    const width=Math.max(18,Math.floor(Math.min(1080,crop.width)/18)*18);
+    const canvas=document.createElement('canvas');canvas.width=width;canvas.height=width*16/9;
+    this.#recording=canvas;this.render(...this.#last);
+    return canvas;
+  }
+  endRecording(){this.#recording=null;}
+
   // Full-resolution still of the current scene, without editor overlay.
   async capture({width=1080}={}){
     if(!this.#last)throw new Error('Aucune scène à exporter.');
     const last=this.#last;
     try{
       this.render(last[0],this.#lastPhase,null,last[3],[],last[5],{...last[6],focusIds:null});
-      const {width:w,height:h}=this.#screen;
-      const canvas=this.#app.renderer.extract.canvas({target:this.#app.stage,frame:new Rectangle(0,0,w,h),resolution:width/w});
+      const {width:w,height:h}=this.#screen,crop=portraitCrop(w,h);
+      const canvas=this.#app.renderer.extract.canvas({target:this.#app.stage,frame:new Rectangle(crop.x,crop.y,crop.width,crop.height),resolution:width/crop.width});
       const output=document.createElement('canvas');output.width=width;output.height=Math.round(width*16/9);
       output.getContext('2d').drawImage(canvas,0,0,output.width,output.height);
       return await new Promise((resolve,reject)=>output.toBlob(blob=>blob?resolve(blob):reject(new Error('Capture impossible.')),'image/png'));

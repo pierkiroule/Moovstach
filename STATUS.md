@@ -1,4 +1,8 @@
 # Statut — 2026-12-30
+## v0.13.1 — Toile plein écran, menus escamotables
+- Surface stable sur toute la fenêtre ; choix d'espace, outils, réserve et timeline en superposition, vue libre réversible.
+- Guide de cadrage 9:16 et recadrage identique image/vidéo, sans étirement.
+- 135 tests Node et build Vite réussis ; validation tactile et vidéo sur smartphone à faire.
 ## v0.13.0 — Découper, Coller, Animer
 - Trois espaces distincts : découpe source et réserve persistante, collage de fragments et groupes, timeline des calques avec lecture et déplacement du curseur.
 - Rendu classique sans liant, traînées, cicatrisation ou flux de pixels ; masques, boucles et documents v4 préservés.

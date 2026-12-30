@@ -39,6 +39,7 @@ const binder={mode:'off',intensity:0};
 const audio=new AudioEngine();
 let audioState=null,currentId=null,musicPulse=1,exporting=false,look='neutre';
 let editorPhase='cut',focusId=null,navigating=false,preview=false,holdTimer=null,lastTap=null,cutView=null;
+let toolsOpen=false,timelineOpen=false,phaseOpen=false,freeView=false,lastDrawerSelection=null,lastDrawerProposal=null;
 const stopHold=()=>{clearTimeout(holdTimer);holdTimer=null;};
 const client=()=>cutter??=new CutterClient();
 const source=()=>assets.get(cutSource);
@@ -56,9 +57,28 @@ function syncFocus(){
   if(selected&&!levelRoots().some(clip=>clip.id===selected))selected=null;
 }
 function closePanels(){
+  phaseOpen=false;syncDrawers();
   for(const [panel,button] of [['reserve-tray','reserve-toggle'],['matter-menu','matter-toggle'],['project-menu','project-toggle'],['pieces-panel','pieces-toggle']]){
     $(panel).hidden=true;$(button).setAttribute('aria-expanded','false');
   }
+}
+function syncDrawers(){
+  $('phase-toggle').textContent=({cut:'Découper',compose:'Coller',animate:'Animer'})[editorPhase]+' '+(phaseOpen?'▴':'▾');
+  $('phase-toggle').setAttribute('aria-expanded',String(phaseOpen&&!freeView));
+  $('phase-tabs').hidden=!phaseOpen||freeView;
+  $('tool-drawer').hidden=!toolsOpen;
+  $('tools-toggle').setAttribute('aria-expanded',String(toolsOpen));
+  $('tools-toggle').textContent=toolsOpen?'Outils ▾':'Outils ▴';
+  const timelineAvailable=editorPhase==='animate'&&workshop!=='cut';
+  $('timeline-toggle').hidden=!timelineAvailable;
+  $('timeline-drawer').hidden=!timelineAvailable||!timelineOpen;
+  $('timeline-toggle').setAttribute('aria-expanded',String(timelineAvailable&&timelineOpen));
+  $('timeline-toggle').textContent=timelineOpen?'Timeline ▾':'Timeline ▴';
+  document.body.classList.toggle('free-view',freeView);
+  $('fullscreen-toggle').setAttribute('aria-pressed',String(freeView));
+  $('fullscreen-toggle').setAttribute('aria-label',freeView?'Afficher les menus':'Masquer les menus');
+  $('fullscreen-toggle').title=freeView?'Afficher les menus':'Masquer les menus';
+  $('fullscreen-toggle').textContent=freeView?'▣':'⛶';
 }
 function togglePanel(panel,button){
   const show=$(panel).hidden;closePanels();$(panel).hidden=!show;$(button).setAttribute('aria-expanded',String(show));
@@ -293,7 +313,7 @@ function syncPlay(){
 }
 function switchPhase(next){
   if(pending||gesture||preview||exporting)return;
-  editorPhase=next;
+  editorPhase=next;phaseOpen=false;toolsOpen=false;timelineOpen=next==='animate';
   if(next==='animate'){focusId=null;if(!project.roots.some(c=>c.id===selected))selected=project.roots.at(-1)?.id??null;}
   setWorkshop(next==='cut'?'cut':'compose');
 }
@@ -391,7 +411,14 @@ function refresh(){
   $('binder-controls').hidden=workshop==='cut';
   $('preset').value=look;
   
-  refreshTimeline();
+  // A new contour must expose confirmation even after a fullscreen lasso.
+  if(proposal&&proposal!==lastDrawerProposal){toolsOpen=true;freeView=false;}
+  lastDrawerProposal=proposal;
+  if(!freeView&&item&&selected!==lastDrawerSelection&&ui.idle&&editorPhase!=='cut')toolsOpen=true;
+  lastDrawerSelection=selected;
+  if(ui.active&&ui.active!=='source'&&!freeView)toolsOpen=true;
+  $('fullscreen-toggle').disabled=!!gesture||exporting;
+  refreshTimeline();syncDrawers();
 
 }
 function refreshTimeline(){
@@ -441,7 +468,7 @@ async function importFiles(files){
   for(const file of files.slice(0,1))try{const asset=await assets.import(file);asset.matter={kind:'photo'};added.push(asset);}
   catch(e){errors.push(file.name+' : '+e.message);}
   pending=false;importing=false;
-  if(added.length){switchPhase('cut');showSource(added[0]);edited(before);closePanels();}
+  if(added.length){switchPhase('cut');showSource(added[0]);toolsOpen=true;edited(before);closePanels();}
   refresh();render();message(errors.join(' · ')||(added.length?'Photo prête à découper.':''));
 }
 async function propose(g){
@@ -959,7 +986,8 @@ async function exportVideo(){
   clock.pause(performance.now());clock.seek(0,performance.now());clock.play(performance.now());
   if(audioState)audio.restart();
   try{
-    const {blob,extension}=await recordLoop({canvas:renderer.canvas,
+    render();const captureCanvas=renderer.beginRecording();
+    const {blob,extension}=await recordLoop({canvas:captureCanvas,
       audioStream:audioState?audio.recordingStream:null,durationMs:project.durationMs,fps:30,
       onProgress:value=>{$('export-progress').value=value;}});
     download(blob,`daliloop-${timestamp()}.${extension}`);
@@ -967,7 +995,7 @@ async function exportVideo(){
   }catch(error){
     message(error.name==='AbortError'?'Export annulé.':'Export vidéo impossible : '+error.message);
   }finally{
-    exporting=false;$('export-video').disabled=false;$('export-progress').hidden=true;
+    renderer.endRecording();exporting=false;$('export-video').disabled=false;$('export-progress').hidden=true;
     setWorkshop('compose');
     if(!wasPlaying)clock.pause(performance.now());
     syncPlay();refresh();
@@ -1186,7 +1214,11 @@ async function start(){
   };
   canvas.addEventListener('pointercancel',cancel);canvas.addEventListener('lostpointercapture',cancel);
   $('project-menu').insertBefore($('project-name'),$('save-shortcut'));
-  const chooseTool=next=>{closePanels();setWorkshop('animate');setTool(next);};
+  const chooseTool=next=>{toolsOpen=true;closePanels();setWorkshop('animate');setTool(next);};
+  $('phase-toggle').onclick=()=>{if(gesture||pending)return;const open=!phaseOpen;closePanels();phaseOpen=open;syncDrawers();};
+  $('tools-toggle').onclick=()=>{if(gesture)return;toolsOpen=!toolsOpen;closePanels();syncDrawers();};
+  $('timeline-toggle').onclick=()=>{if(gesture)return;timelineOpen=!timelineOpen;closePanels();syncDrawers();};
+  $('fullscreen-toggle').onclick=()=>{if(gesture||exporting)return;freeView=!freeView;closePanels();syncDrawers();};
   $('reserve-toggle').onclick=()=>togglePanel('reserve-tray','reserve-toggle');
   $('start-import').onclick=()=>editorPhase==='cut'?$('import').click():togglePanel('reserve-tray','reserve-toggle');
   $('add-photo').onclick=()=>$('import').click();
@@ -1209,7 +1241,7 @@ async function start(){
   $('done-tool').onclick=()=>setWorkshop('compose');
   $('cut-whole').onclick=()=>switchPhase('compose');
   $('frames-toggle').onclick=()=>{if(lensOn())setWorkshop('compose');else{switchPhase('animate');chooseTool('frames');}};
-  $('preview-toggle').onclick=()=>{if(pending||gesture||exporting)return;closePanels();preview=!preview;document.body.classList.toggle('preview',preview);$('preview-toggle').setAttribute('aria-pressed',String(preview));$('preview-toggle').lastChild.textContent=preview?'Retour':'Voir';if(preview){setWorkshop('animate');if(dream.frames.length){setTool('frames');dream.voyage=true;}}else setWorkshop('compose');refresh();render();};
+  $('preview-toggle').onclick=()=>{if(pending||gesture||exporting)return;closePanels();preview=!preview;freeView=false;document.body.classList.toggle('preview',preview);$('preview-toggle').setAttribute('aria-pressed',String(preview));$('preview-toggle').lastChild.textContent=preview?'Retour':'Voir';if(preview){setWorkshop('animate');if(dream.frames.length){setTool('frames');dream.voyage=true;}}else setWorkshop('compose');refresh();render();};
   $('save-shortcut').onclick=()=>{closePanels();saveProject();};
   $('project-new').onclick=()=>{if(pending||gesture)return;if(project.roots.length&&!confirm('Commencer une nouvelle composition ? Enregistrez votre création si nécessaire.'))return;const before=snapshot();project.roots.length=0;effects.clear();shapes.clear();selected=null;focusId=null;currentId=null;dream.frames=[];invalidateDream();$('project-name').value='';edited(before);switchPhase('compose');renderer.resetView();refresh();render();};
   $('import').onchange=e=>{const files=[...e.target.files];e.target.value='';importFiles(files);};

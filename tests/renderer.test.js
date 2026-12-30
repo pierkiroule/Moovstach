@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {identity,localMatrix,transformPoint,createClip,evaluateScene} from '../src/core/index.js';
-import {fitViewport,screenToScene,imageFit,pickFrame,invertMatrix,toLocal,SCENE,sceneFit,withinScene} from '../src/renderer/geometry.js';
+import {fitViewport,screenToScene,imageFit,pickFrame,invertMatrix,toLocal,SCENE,sceneFit,withinScene,portraitCrop} from '../src/renderer/geometry.js';
 import {movePivot,beginTransform,updateTransform} from '../src/editor/transforms.js';
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`);
@@ -84,4 +84,14 @@ test('story 9:16 fits portrait and landscape screens without altering aspect',()
   assert.equal(withinScene({x:-1,y:320}),false);
   assert.equal(withinScene({x:180,y:641}),false);
   assert.equal(withinScene({x:180,y:320}),true);
+});
+
+test('fullscreen portrait export is centered without stretching at any screen ratio',()=>{
+  for(const [w,h] of [[393,873],[1080,1920],[1024,600],[320,450]]){
+    const c=portraitCrop(w,h);
+    near(c.width/c.height,9/16);
+    near(c.x+c.width/2,w/2);near(c.y+c.height/2,h/2);
+    assert.ok(c.x>=-1e-8&&c.y>=-1e-8&&c.x+c.width<=w+1e-8&&c.y+c.height<=h+1e-8);
+  }
+  assert.throws(()=>portraitCrop(0,100),/Dimensions/);
 });

@@ -42,3 +42,10 @@ export function pickFrame(frames,point,getBounds) {
   }
   return null;
 }
+
+// Export frame is centered in the full-screen viewport, with no stretching.
+export function portraitCrop(width,height){
+  if(!(width>0&&height>0))throw new RangeError('Dimensions de cadrage invalides');
+  const w=Math.min(width,height*SCENE.width/SCENE.height),h=w*SCENE.height/SCENE.width;
+  return {x:(width-w)/2,y:(height-h)/2,width:w,height:h};
+}

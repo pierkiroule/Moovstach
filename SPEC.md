@@ -3,6 +3,15 @@
 Matière photographique vivante : sélectionner, modeler, boucler, imbriquer. Un MoovClip est une pièce ou un
 groupe récursif, animé dans une boucle globale. Aucun serveur requis.
 
+## Toile plein écran (v0.13.1)
+
+- La surface de dessin occupe toute la fenêtre ; les menus de phase,
+  les outils et la timeline se replient indépendamment en superposition.
+- Le bouton de vue libre masque les menus sans perdre la sélection ni
+  modifier le zoom. Une nouvelle proposition de découpe rend la validation accessible.
+- Cadrage portrait central 9:16 partagé entre PNG et vidéo ; une ouverture
+  de panneau ne redimensionne jamais le rendu.
+
 ## Atelier classique en trois espaces (v0.13.0)
 
 - Découper : une photo source indépendante, contour modifiable, validation

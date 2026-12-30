@@ -138,3 +138,55 @@ body.preview .workspace { padding: 3px; }
 body.preview .timeline { display:none !important; }
 body[data-phase=cut] .action-strip { min-height:32px; }
 body[data-phase=cut] #done-tool { display:none !important; }
+
+/* The work surface is independent of every panel, including playback.
+   Panels overlay it; opening a drawer never resizes the Pixi canvas. */
+body { height:100dvh; }
+main { position:fixed; inset:0; height:100dvh; display:block; }
+.workspace { position:absolute; inset:0; display:block; padding:0; overflow:hidden; }
+.stage { position:absolute; inset:0; width:100%; height:100%; max-width:none; max-height:none; min-height:0; aspect-ratio:auto; border-radius:0; box-shadow:none; }
+.stage canvas { width:100%; height:100%; }
+header { position:fixed; z-index:40; top:calc(6px + env(safe-area-inset-top)); left:8px; right:8px; height:auto; min-height:44px; margin:auto; max-width:540px; padding:3px; border:1px solid var(--line); border-radius:12px; box-shadow:0 2px 9px #272d2814; background:#fffdf8f5; gap:4px; }
+#phase-toggle { flex:0 0 auto; border:0; font-size:14px; font-weight:700; padding:6px 9px; }
+.top-actions { margin-left:auto; }
+.top-actions button { min-width:36px; }
+#fullscreen-toggle { min-width:42px; font-size:21px; padding:5px; border:0; background:transparent; }
+.phase-tabs { position:absolute; z-index:39; top:calc(60px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); width:min(calc(100% - 16px),540px); box-shadow:var(--shadow); background:var(--surface); }
+.stage-chrome { top:calc(65px + env(safe-area-inset-top)); left:9px; right:9px; max-width:540px; margin:auto; }
+#level-name { flex:0 1 auto; max-width:38%; }
+#fit-view { margin-left:auto; }
+#export-guide { z-index:3; pointer-events:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:min(100vw, calc(100dvh * 9 / 16)); height:min(100dvh, calc(100vw * 16 / 9)); border:1px solid #5e695b38; }
+body[data-phase=cut] #export-guide, body.preview #export-guide, body.free-view #export-guide { display:none; }
+.bottom-panel { position:absolute; z-index:12; left:50%; transform:translateX(-50%); bottom:calc(5px + env(safe-area-inset-bottom)); width:min(calc(100% - 16px),540px); display:flex; flex-direction:column; gap:5px; pointer-events:none; }
+.bottom-panel > * { pointer-events:auto; }
+.tool-drawer, #timeline-drawer { display:flex; flex-direction:column; gap:4px; padding:6px; border:1px solid var(--line); border-radius:12px; background:#fffdf8f5; box-shadow:0 3px 14px #272d281a; max-height:40dvh; overflow-y:auto; }
+.action-strip { width:100%; min-height:0; gap:2px; }
+.selection-line { min-height:20px; }
+.selection-actions button { min-height:40px; }
+.tool-controls { width:100%; max-height:130px; }
+.dock { min-height:0; padding:0; background:transparent; border:0; }
+.dock button { min-height:42px; max-width:none; background:#f0eee7; }
+.feedback { height:auto; max-height:44px; width:auto; align-self:center; padding:4px 10px; background:#fffdf8f2; border-radius:8px; box-shadow:0 1px 5px #272d2814; }
+.feedback:empty { display:none; }
+.transport,.timeline { width:100%; }
+.timeline { max-height:114px; border:0; padding:0 3px; background:transparent; }
+.drawer-tabs { display:flex; gap:5px; align-items:center; justify-content:center; padding:3px; border-radius:12px; background:#fffdf8f5; border:1px solid var(--line); box-shadow:0 3px 14px #272d2814; }
+.drawer-tabs button { flex:1; border:0; min-height:40px; font-size:13px; font-weight:600; }
+.drawer-tabs button[aria-expanded=true] { background:#e6ece5; }
+#reserve-tray,.floating-panel { bottom:calc(60px + env(safe-area-inset-bottom)); max-height:min(65dvh,550px); }
+#project-menu { top:calc(60px + env(safe-area-inset-top)); max-height:calc(100dvh - 75px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+body.free-view header { left:auto; width:auto; border:0; padding:0; background:#fffdf8e8; }
+body.free-view #phase-toggle, body.free-view .top-actions, body.free-view .phase-tabs, body.free-view .stage-chrome, body.free-view .bottom-panel { display:none !important; }
+body.preview header { display:none !important; }
+body.preview .tool-drawer, body.preview #timeline-drawer, body.preview #tools-toggle, body.preview #timeline-toggle { display:none !important; }
+body.preview .drawer-tabs { margin-left:auto; width:auto; }
+body.preview #preview-toggle { min-width:90px; }
+body.preview .workspace { padding:0; }
+@media (max-width:360px) {
+  #phase-toggle { font-size:12px; padding:5px; }
+  .top-actions button { min-width:32px; padding:4px; }
+}
+
+.bottom-panel { max-height:min(65dvh,560px); }
+.tool-drawer, #timeline-drawer { min-height:0; flex:0 1 auto; }
+.drawer-tabs, .feedback { flex-shrink:0; }
