@@ -34,7 +34,7 @@ in vec2 vUV;
 uniform sampler2D uSolid;uniform sampler2D uPast;uniform sampler2D uFallback;
 uniform sampler2D uNear;uniform sampler2D uSoft;uniform sampler2D uBloom;uniform sampler2D uWide;uniform sampler2D uGlobal;
 uniform vec2 uSize;uniform vec3 uPalette;
-uniform float uIntensity;uniform float uStyle;uniform float uWarp;uniform float uMemory;uniform float uPhase;uniform vec3 uTint;uniform float uSeam;
+uniform float uIntensity;uniform float uStyle;uniform float uWarp;uniform float uMemory;uniform float uPhase;uniform vec3 uTint;uniform float uSeam;uniform float uLift;uniform float uWarm;
 out vec4 finalColor;
 const float TAU=6.28318530718;
 float grain(vec2 p){return fract(sin(dot(mod(p,127.),vec2(12.9898,78.233)))*43758.5453);}
@@ -84,7 +84,12 @@ void main(){
   float wake=smoothstep(.01,.65,trail.a)*uMemory*uIntensity*(uStyle>1.5?.32:.83);
   color=mix(color,pigment(trail),wake);
   color=clamp(color+fibre*.012*uWarp+(grain(floor(p*.45))-.5)*.021,0.,1.);
-  finalColor=vec4(color*uTint,1.);
+  // Same split toning as the fragments, so the field and the matters share one
+  // pictorial unit instead of drifting apart.
+  float l=dot(color,vec3(.299,.587,.114));
+  color+=uWarm*mix(vec3(-.012,.0,.016),vec3(.018,.006,-.010),smoothstep(.2,.8,l));
+  color=color*(1.-uLift*.08)+uLift*.08*vec3(.9,.93,.98);
+  finalColor=vec4(clamp(color,0.,1.)*uTint,1.);
 }`;
 
 function makeTarget(resolution=.25){
@@ -132,7 +137,8 @@ export class BinderRenderer{
         uIntensity:{value:0,type:'f32'},uStyle:{value:0,type:'f32'},
         uWarp:{value:0,type:'f32'},uMemory:{value:0,type:'f32'},uPhase:{value:0,type:'f32'},
         uTint:{value:new Float32Array([1,1,1]),type:'vec3<f32>'},
-        uSeam:{value:.85,type:'f32'}
+        uSeam:{value:.85,type:'f32'},
+        uLift:{value:0,type:'f32'},uWarm:{value:0,type:'f32'}
       }
     }});
     this.#uniforms=this.#shader.resources.binder.uniforms;
@@ -191,7 +197,10 @@ export class BinderRenderer{
       this.#paint([],this.#past,true);this.#pastDirty=false;
     }
     Object.assign(this.#uniforms,{uIntensity:p.intensity,uStyle:p.style,uWarp:p.warp,uMemory:p.memory,uPhase:wrap(phase)});
-    if(grade){this.#uniforms.uTint[0]=grade.tint[0];this.#uniforms.uTint[1]=grade.tint[1];this.#uniforms.uTint[2]=grade.tint[2];}
+    if(grade){
+      this.#uniforms.uTint[0]=grade.tint[0];this.#uniforms.uTint[1]=grade.tint[1];this.#uniforms.uTint[2]=grade.tint[2];
+      this.#uniforms.uLift=grade.lift??0;this.#uniforms.uWarm=grade.warm??0;
+    }
     this.#renderer.render({container:this.#field,target:this.#output,clear:true,clearColor:[0,0,0,0]});
   }
 }

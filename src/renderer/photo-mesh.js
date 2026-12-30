@@ -23,15 +23,23 @@ uniform sampler2D uImage; uniform sampler2D uMatter; uniform sampler2D uDonor;
 uniform vec2 uPixels;
 uniform float uSoftness; uniform float uHalo; uniform float uRoughness;
 uniform float uSaturation; uniform vec3 uTint; uniform vec4 uColor;
+uniform float uClarity; uniform float uLift; uniform float uWarm;
 out vec4 finalColor;
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float valueNoise(vec2 p){
   vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);
 }
+float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
+// Vintage collage grade: chroma, warm highlights over cool shadows, lifted
+// blacks. Local contrast is added separately from a tiny luma difference, so
+// the photograph gains presence without a generic global contrast push.
 vec3 grade(vec3 c){
-  float l=dot(c,vec3(.299,.587,.114));
-  return mix(vec3(l),c,uSaturation)*uTint;
+  float l=luma(c);
+  vec3 g=mix(vec3(l),c,uSaturation)*uTint;
+  g+=uWarm*mix(vec3(-.014,.002,.020),vec3(.024,.010,-.012),smoothstep(.2,.8,l));
+  g=g*(1.-uLift*.10)+uLift*.10*vec3(.90,.93,.99);
+  return clamp(g,0.,1.);
 }
 void main(){
   vec4 c=texture(uImage,vUV);
@@ -48,9 +56,16 @@ void main(){
   float border=min(min(vUV.x,1.-vUV.x),min(vUV.y,1.-vUV.y));
   rim*=smoothstep(0.,.09,border);
   float aHalo=uSoftness*uHalo*rim*(1.-step(.02,c.a))*(.3+.7*sparkle)*.45;
+  vec2 tap=1.5/max(uPixels,vec2(1.));
+  float blurred=.25*(luma(texture(uImage,vUV+vec2(tap.x,0.)).rgb)
+    +luma(texture(uImage,vUV-vec2(tap.x,0.)).rgb)
+    +luma(texture(uImage,vUV+vec2(0.,tap.y)).rgb)
+    +luma(texture(uImage,vUV-vec2(0.,tap.y)).rgb));
+  vec3 graded=grade(c.rgb);
+  graded=clamp(graded+(luma(c.rgb)-blurred)*uClarity*c.a,0.,1.);
   vec3 donor=grade(texture(uDonor,vUV).rgb);
   float a=aCore+aHalo*(1.-aCore);
-  vec3 rgb=a>.002?(c.rgb*aCore+donor*aHalo*(1.-aCore))/a:c.rgb;
+  vec3 rgb=a>.002?(graded*aCore+donor*aHalo*(1.-aCore))/a:c.rgb;
   // Pixi v8 blends premultiplied alpha, so the colour carries its own alpha.
   finalColor=vec4(rgb*a*uColor.rgb,a*uColor.a);
 }`;
@@ -99,6 +114,9 @@ export function createPhotoMesh(asset){
       uHalo:{value:wearsHalo(asset)&&donorCanvasOf(asset)?1:0,type:'f32'},
       uRoughness:{value:isCutMatter(asset)?.58:.32,type:'f32'},
       uSaturation:{value:1,type:'f32'},
+      uClarity:{value:0,type:'f32'},
+      uLift:{value:0,type:'f32'},
+      uWarm:{value:0,type:'f32'},
       uTint:{value:new Float32Array([1,1,1]),type:'vec3<f32>'},
       uPixels:{value:new Float32Array([asset.source.width,asset.source.height]),type:'vec2<f32>'},
       uColor:{value:new Float32Array([1,1,1,1]),type:'vec4<f32>'},
@@ -114,6 +132,9 @@ export function photoSoftness(item,amount,grade=null){
   if(grade){
     u.uTint[0]=grade.tint[0];u.uTint[1]=grade.tint[1];u.uTint[2]=grade.tint[2];
     u.uSaturation=grade.saturation;
+    if(grade.clarity!==undefined)u.uClarity=grade.clarity;
+    if(grade.lift!==undefined)u.uLift=grade.lift;
+    if(grade.warm!==undefined)u.uWarm=grade.warm;
     if(grade.roughness!==undefined)u.uRoughness=grade.roughness;
     u.uHalo=wearsHalo(item.asset)&&donorCanvasOf(item.asset)?(grade.halo??1):0;
   }

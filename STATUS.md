@@ -1,5 +1,16 @@
 # Statut — 2026-12-30
 
+## v0.9.2 — grade vintage par défaut
+
+- Rendu par défaut « Rêve argentique » : chroma légère, contraste local (différence
+  de luma sur 1,5 px source, borné par l'alpha), split-toning chaud/froid et
+  noirs relevés. Le liant reçoit le même split-toning, donc champ et matières
+  restent une seule unité picturale.
+- Réglages bornés et testés (clarté ≤ 0,6, relevé ≤ 0,5, dominante −0,6…1) pour
+  ne pas transformer les sujets en filtre générique.
+- Aucun pipeline supplémentaire : mêmes uniforms pour les cinq ambiances.
+- Validation : 80 tests Node, build Vite, export PNG 1080×1920 contrôlé à l'image
+  sur une composition réelle (trois découpes approximatives superposées).
 ## v0.9.1 — moteur esthétique (P0)
 
 - Périphérie organique : champ de distance double (profondeur intérieure,
