@@ -1,5 +1,5 @@
 import {createClip} from './scene.js';
-import {wrap, localMatrix, multiply} from './math.js';
+import {wrap, localMatrix, multiply, transformPoint, invertMatrix, identity} from './math.js';
 import {sampleTrack} from './motion.js';
 import {encodeBytes, decodeBytes} from './base64.js';
 
@@ -47,6 +47,40 @@ export function maskAt(mask, u, v) {
   const y = Math.min(mask.h - 1, Math.max(0, Math.floor(v * mask.h)));
   return maskBytes(mask)[y * mask.w + x];
 }
+
+export const maskEmpty = mask => !mask || !maskBytes(mask).some(v => v > 0);
+
+// Grow a hole so the piece that leaves and the matter it leaves behind overlap
+// instead of merely touching: their dissolved borders interleave and the seam
+// reads as a living suture rather than a cut line.
+export function dilateMask(mask, radius = 0) {
+  if (!mask || radius <= 0) return mask;
+  const {w, h} = mask, source = maskBytes(mask), pixels = Uint8Array.from(source);
+  const r = Math.max(1, Math.round(radius));
+  const horizontal = new Uint8Array(source.length);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let value = 0;
+      for (let k = Math.max(0, x - r); k <= Math.min(w - 1, x + r); k++) {
+        value = Math.max(value, pixels[y * w + k]);
+      }
+      horizontal[y * w + x] = value;
+    }
+  }
+  const out = new Uint8Array(source.length);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let value = 0;
+      for (let k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++) {
+        value = Math.max(value, horizontal[k * w + x]);
+      }
+      out[y * w + x] = value;
+    }
+  }
+  return maskFromBytes(w, h, out);
+}
+
+export const seamRadius = mask => Math.max(1, Math.round(Math.max(mask.w, mask.h) / 64));
 
 export function sameMaskSize(a, b) {
   return a && b && a.w === b.w && a.h === b.h;
@@ -131,7 +165,7 @@ export function maskPolygon(w, h, points) {
 export function createActor({
   id, name = id, assetId = null, pivot = {}, transform = {}, tracks = [],
   children = [], phase = 0, sourceId = null, sourceMode = 'extract',
-  mask = null, holes = null, erase = null, matter = null,
+  mask = null, holes = null, erase = null, matter = null, originId = null,
 } = {}) {
   const clip = createClip({id, name, assetId, pivot, transform, tracks, children});
   const actor = {...clip, phase: wrap(phase)};
@@ -141,6 +175,7 @@ export function createActor({
   if (holes) actor.holes = holes;
   if (erase) actor.erase = erase;
   if (matter) actor.matter = matter;
+  if (originId) actor.originId = originId;
   return actor;
 }
 
@@ -169,7 +204,7 @@ export function cutActor(parent, {id, name, mask, mode = 'extract', phase = 0} =
     id, name: name ?? (parent.name + ' · prélèvement'), assetId: parent.assetId,
     sourceId: parent.id, sourceMode: mode, mask: childMask, phase,
   });
-  if (mode === 'extract') parent.holes = unionMasks(parent.holes, mask);
+  if (mode === 'extract') parent.holes = unionMasks(parent.holes, dilateMask(mask, seamRadius(mask)));
   return child;
 }
 
@@ -178,6 +213,71 @@ export function eraseActor(actor, mask) {
   if (actor.mask && !sameMaskSize(actor.mask, mask)) throw new TypeError('Erase mask must match the actor mask');
   actor.erase = unionMasks(actor.erase, mask);
   return actor;
+}
+
+// Cut a container without rendering it: the region is projected into each
+// leaf's own space, so every leaf keeps sharing its photograph. Nothing is
+// copied, no intermediate texture is needed, and the pieces stay stable while
+// the group animates because the masks travel with the matter they cut.
+export function cutGroup(group, {points, mode = 'extract', newId, dims} = {}) {
+  if (!group || !Array.isArray(group.children) || !group.children.length) throw new TypeError('Group required');
+  if (!Array.isArray(points) || points.length < 3) throw new TypeError('Contour required');
+  if (!SOURCE_MODES.includes(mode)) throw new TypeError('Invalid cut mode');
+  if (typeof dims !== 'function') throw new TypeError('Asset dimensions required');
+
+  const leaves = [];
+  const ancestry = (node, matrix, chain) => {
+    for (const child of node.children) {
+      const acc = multiply(matrix, localMatrix(child.transform, child.pivot));
+      if (child.assetId) leaves.push({actor: child, matrix: acc, chain: [...chain, child]});
+      ancestry(child, acc, [...chain, child]);
+    }
+  };
+  ancestry(group, identity(), []);
+
+  const masks = new Map();
+  for (const leaf of leaves) {
+    const size = dims(leaf.actor.assetId);
+    if (!size || !(size.width > 0) || !(size.height > 0)) continue;
+    const {w, h} = leaf.actor.mask ?? maskSize(size.width, size.height);
+    let inverse;
+    try { inverse = invertMatrix(leaf.matrix); } catch { continue; }
+    const normalized = points.map(p => {
+      const q = transformPoint(inverse, p);
+      return {x: q.x / size.width, y: q.y / size.height};
+    });
+    const cut = maskPolygon(w, h, normalized);
+    // A contour that misses this leaf must not create a useless mask nor a hole.
+    if (!maskEmpty(cut)) masks.set(leaf.actor, cut);
+  }
+  if (!masks.size) throw new Error('Aucune matière photographique dans ce contour.');
+
+  // Only the matter the contour touches is cloned; untouched leaves would only
+  // add empty masks and cost memory.
+  const copyOf = node => {
+    if (node.assetId) {
+      const cut = masks.get(node);
+      if (!cut) return null;
+      const copy = structuredClone(node);
+      copy.id = newId();
+      copy.originId = node.id;
+      const visible = effectiveMask(node);
+      copy.mask = visible ? composeMasks(visible, cut) : cut;
+      if (mode === 'extract') node.holes = unionMasks(node.holes, dilateMask(cut, seamRadius(cut)));
+      return copy;
+    }
+    const children = node.children.map(copyOf).filter(Boolean);
+    if (!children.length) return null;
+    const copy = structuredClone(node);
+    copy.id = newId();
+    copy.children = children;
+    return copy;
+  };
+  const copies = group.children.map(copyOf).filter(Boolean);
+  if (!copies.length) throw new Error('Aucune matière photographique dans ce contour.');
+  const container = createActor({id: newId(), name: (group.name ?? 'Groupe') + ' · prélevé', children: copies});
+  group.children.push(container);
+  return container;
 }
 
 // Bake a group's static transform into its children, then fold its tracks into
@@ -271,6 +371,9 @@ export function validateActorTree(roots) {
       if (!SOURCE_MODES.includes(actor.sourceMode ?? 'extract')) throw new TypeError('Invalid cut mode');
     }
     for (const key of ['mask', 'holes', 'erase']) validateMaskField(actor[key], key);
+    if (actor.originId !== undefined && (typeof actor.originId !== 'string' || !actor.originId.trim())) {
+      throw new TypeError('Invalid origin id');
+    }
     if (actor.matter !== undefined) {
       const m = actor.matter;
       if (!m || typeof m !== 'object' || Array.isArray(m)) throw new TypeError('Invalid actor matter');

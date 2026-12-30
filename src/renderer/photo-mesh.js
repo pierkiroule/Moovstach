@@ -27,7 +27,7 @@ uniform vec2 uPixels;
 uniform float uSoftness; uniform float uHalo; uniform float uRoughness;
 uniform float uSaturation; uniform vec3 uTint; uniform vec4 uColor;
 uniform float uClarity; uniform float uLift; uniform float uWarm; uniform float uGlow;
-uniform float uSoft; uniform float uGrain;
+uniform float uSoft; uniform float uGrain; uniform float uDissolve;
 out vec4 finalColor;
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float valueNoise(vec2 p){
@@ -47,14 +47,19 @@ vec3 grade(vec3 c){
 }
 void main(){
   vec4 c=texture(uImage,vUV);
-  // Non-destructive actor mask: the photograph itself is never rewritten.
-  float vis=1.;
-  if(uMaskOn>.5)vis*=texture(uMask,vUV).r;
-  if(uHoleOn>.5)vis*=1.-texture(uHole,vUV).r;
-  c.a*=vis;
-  vec4 edge=texture(uMatter,vUV);
   vec2 cells=vUV*uPixels/2.6;
   float n=valueNoise(cells)*.62+valueNoise(cells*2.7+17.3)*.38;
+  // Non-destructive actor mask: the photograph itself is never rewritten.
+  float m=1.;
+  if(uMaskOn>.5)m=texture(uMask,vUV).r;
+  if(uHoleOn>.5)m*=1.-texture(uHole,vUV).r;
+  // The threshold wanders only where the mask is mid-transition, so cores stay
+  // solid while the border crumbles into grains of the photograph itself.
+  float band=4.*m*(1.-m);
+  m=smoothstep(.26,.74,m+(n-.5)*uDissolve*band*1.7);
+  float vis=m;
+  c.a*=vis;
+  vec4 edge=texture(uMatter,vUV);
   float core=smoothstep(0.,.55,edge.r+(n-.5)*uRoughness);
   float aCore=c.a*mix(1.,core,uSoftness);
   // Reversed smoothstep edges are undefined in GLSL: use 1 - smoothstep.
@@ -65,6 +70,7 @@ void main(){
   float border=min(min(vUV.x,1.-vUV.x),min(vUV.y,1.-vUV.y));
   rim*=smoothstep(0.,.09,border);
   float aHalo=uSoftness*uHalo*rim*(1.-step(.02,c.a))*(.3+.7*sparkle)*.45;
+  float aMatHalo=uDissolve*band*sparkle*.5;
   vec2 pixel=max(uPixels,vec2(1.));
   vec2 tap=1.5/pixel,wide=4.5/pixel;
   float blurred=.25*(luma(texture(uImage,vUV+vec2(tap.x,0.)).rgb)
@@ -90,8 +96,8 @@ void main(){
   graded=clamp(graded+fleck*uGrain*(.5+.5*(1.-abs(2.*luma(graded)-1.))),0.,1.);
   vec4 donorSample=texture(uDonor,vUV);
   vec3 donor=grade(donorSample.rgb);
-  float a=aCore+aHalo*(1.-aCore);
-  vec3 rgb=a>.002?(graded*aCore+donor*aHalo*(1.-aCore)*(donorSample.a))/a:c.rgb;
+  float a=min(1.,aCore+aHalo*(1.-aCore)+aMatHalo*(1.-aCore));
+  vec3 rgb=a>.002?(graded*(aCore+aMatHalo)+donor*aHalo*(1.-aCore)*(donorSample.a))/a:c.rgb;
   // Pixi v8 blends premultiplied alpha, so the colour carries its own alpha.
   finalColor=vec4(rgb*a*uColor.rgb,a*uColor.a);
 }`;
@@ -147,6 +153,7 @@ export function createPhotoMesh(asset){
       uWarm:{value:0,type:'f32'},
       uGlow:{value:0,type:'f32'},
       uSoft:{value:0,type:'f32'},
+      uDissolve:{value:.85,type:'f32'},
       uGrain:{value:0,type:'f32'},
       uTint:{value:new Float32Array([1,1,1]),type:'vec3<f32>'},
       uPixels:{value:new Float32Array([asset.source.width,asset.source.height]),type:'vec2<f32>'},

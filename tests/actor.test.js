@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import {
   createActor, createMask, maskAt, maskBytes, maskFromBytes, maskPolygon, maskSize,
   composeMasks, unionMasks, subtractMasks, invertMask, cutActor, eraseActor,
-  effectiveMask, ungroupActor, cloneActor, validateActorTree, actorPhase, MAX_MASK,
+  effectiveMask, ungroupActor, cloneActor, validateActorTree, actorPhase, MAX_MASK, cutGroup, dilateMask,
 } from '../src/core/index.js';
 import {encodeBytes, decodeBytes} from '../src/core/base64.js';
+import {invertMatrix, multiply} from '../src/core/index.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 const ids = () => { let n = 0; return () => 'id' + (++n); };
@@ -89,6 +90,7 @@ test('validation rejects a reference that is not an ancestor and bad masks', () 
   assert.throws(() => validateActorTree([root]), /ancestor/);
   assert.throws(() => validateActorTree([createActor({id: 'z', assetId: 'a', mask: {w: 4, h: 4, data: 'AA=='}})]), /payload|size/);
   assert.throws(() => validateActorTree([{...createActor({id: 'y', assetId: 'a'}), phase: 1}]), /phase/);
+  assert.throws(() => validateActorTree([{...createActor({id: 'y', assetId: 'a'}), originId: 3}]), /origin/);
 });
 
 test('cloneActor renames every actor, remaps internal sources and stays independent', () => {
@@ -131,3 +133,73 @@ test('a clone keeps its own phase so loops can drift apart', () => {
 function bottomHalf() {
   return maskPolygon(8, 8, [{x: -.5, y: 0}, {x: .5, y: 0}, {x: .5, y: .5}, {x: -.5, y: .5}]);
 }
+
+const box = (x0, y0, x1, y1) => [
+  {x: x0, y: y0}, {x: x1, y: y0}, {x: x1, y: y1}, {x: x0, y: y1},
+];
+
+test('cutting a group projects the contour into every leaf and keeps textures shared', () => {
+  const sizes = {a1: {width: 100, height: 100}, a2: {width: 100, height: 100}};
+  const left = createActor({id: 'l', assetId: 'a1', transform: {x: -100, y: 0}});
+  const right = createActor({id: 'r', assetId: 'a2', transform: {x: 100, y: 0}});
+  const group = createActor({id: 'g', name: 'Duo', children: [left, right]});
+  const sub = cutGroup(group, {points: box(-150, -50, -100, 50), newId: ids(), dims: id => sizes[id]});
+
+  assert.ok(!['g','l','r'].includes(sub.id), 'the cut container gets a fresh id');
+  assert.equal(sub.children.length, 1, 'untouched leaves are not cloned');
+  assert.equal(sub.children[0].assetId, 'a1');
+  assert.equal(sub.children[0].originId, 'l', 'lineage is kept without a cycle');
+  assert.equal(sub.children[0].mask.w, 100);
+  assert.equal(maskAt(sub.children[0].mask, .1, .5), 255, 'left leaf keeps the region');
+  assert.equal(maskAt(sub.children[0].mask, .9, .5), 0, 'outside is gone');
+  assert.ok(left.holes && maskAt(left.holes, .1, .5) === 255, 'extract punches the originals');
+  assert.equal(right.holes, undefined);
+  assert.equal(group.children.at(-1), sub);
+  validateActorTree([group]);
+});
+
+test('group cut honours rotation and scale of the group and of its leaves', () => {
+  const sizes = {a1: {width: 100, height: 100}};
+  const leaf = createActor({id: 'l', assetId: 'a1', transform: {x: 40, y: 0}, pivot: {x: 10, y: 0}});
+  const group = createActor({id: 'g', children: [leaf], transform: {x: 200, y: 100, rotation: Math.PI / 2, scaleX: 2, scaleY: 2}});
+  // The pivot puts the leaf centre at (30,0) in group space.
+  const sub = cutGroup(group, {points: box(20, -10, 40, 10), mode: 'duplicate', newId: ids(), dims: id => sizes[id]});
+  assert.equal(maskAt(sub.children[0].mask, .5, .5), 255);
+  assert.equal(leaf.holes, undefined, 'duplicate leaves the group untouched');
+  validateActorTree([group]);
+});
+
+test('a group cut respects what its leaves still show and nests groups', () => {
+  const sizes = {a1: {width: 80, height: 80}, a2: {width: 80, height: 80}};
+  const inner = createActor({id: 'inner', children: [
+    createActor({id: 'x', assetId: 'a1', transform: {x: -40, y: 0}}),
+    createActor({id: 'y', assetId: 'a2', transform: {x: 40, y: 0}}),
+  ]});
+  const outer = createActor({id: 'outer', children: [inner]});
+  const sub = cutGroup(outer, {points: box(-90, -40, 0, 40), newId: ids(), dims: id => sizes[id]});
+  const leaves = [];
+  const collect = node => { if (node.assetId) leaves.push(node); node.children.forEach(collect); };
+  collect(sub);
+  assert.equal(leaves.length, 1, 'the nested group keeps only the cut leaf');
+  assert.equal(leaves[0].assetId, 'a1');
+  assert.ok(maskAt(leaves[0].mask, .5, .5) === 255);
+  validateActorTree([outer]);
+});
+
+test('invertMatrix undoes a composition and refuses degenerate matrices', () => {
+  const m = multiply([2, 0, 0, 2, 10, 20], [0, 1, -1, 0, 5, 0]);
+  const back = invertMatrix(m);
+  const round = multiply(m, back);
+  for (let i = 0; i < 6; i++) near(round[i], [1, 0, 0, 1, 0, 0][i]);
+  assert.throws(() => invertMatrix([0, 0, 0, 0, 0, 0]));
+});
+
+test('the parent hole grows past the cut so the two borders overlap', () => {
+  const cut = maskPolygon(16, 16, [{x: 0, y: -.5}, {x: .5, y: -.5}, {x: .5, y: .5}, {x: 0, y: .5}]);
+  const wide = dilateMask(cut, 2);
+  assert.equal(maskAt(cut, .5, .5), 255);
+  assert.equal(maskAt(wide, .5, .5), 255);
+  assert.equal(maskAt(wide, .45, .5), 255, 'the hole reaches beyond the piece');
+  assert.equal(maskAt(cut, .45, .5), 0);
+  assert.equal(maskBytes(dilateMask(cut, 0)).length, 256);
+});

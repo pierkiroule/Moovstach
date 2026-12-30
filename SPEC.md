@@ -29,8 +29,17 @@ groupe récursif, animé dans une boucle globale. Aucun serveur requis.
   rotation s'ajoutent, échelle se multiplie, la phase se décale.
 - Document v3 : validation explicite de la phase, de la filiation et des masques ;
   migration v2 → v3 et v1 → v3 sans perte de scène.
-- Limites assumées : le prélèvement d'un groupe animé (rendu de sous-arbre en
-  texture) et le pinceau de flux ne sont pas encore implémentés.
+- **Découpe de conteneur sans texture intermédiaire** : le contour est projeté
+  dans le repère de chaque feuille (matrice inverse), seules les matières
+  touchées sont clonées avec leur animation, les originales reçoivent un trou
+  dilaté. Un groupe animé se découpe donc sans rendu de sous-arbre.
+- **Bords dissous** : dans le shader commun, le seuil du masque dérive avec un
+  bruit procédural uniquement sur la bande de transition, et les miettes
+  échantillonnent la photographie partagée. Aucune passe supplémentaire.
+- **Coutures** : les trous sont dilatés (`seamRadius`) pour que les périphéries
+  se chevauchent ; la suture est granulaire, jamais une ligne de coupe.
+- Limites assumées : pinceau de flux non implémenté ; l'ancien découpage photo
+  (paire positive/négative) coexiste encore avec LiveCut.
 
 ## Couche 1 (MoovCore)
 

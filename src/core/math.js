@@ -15,3 +15,12 @@ export function localMatrix({x,y,rotation,scaleX,scaleY}, pivot) {
   const a = cos*scaleX, b = sin*scaleX, c = -sin*scaleY, d = cos*scaleY;
   return [a,b,c,d,x-a*pivot.x-c*pivot.y,y-b*pivot.x-d*pivot.y];
 }
+
+// Affine inverse; throws on degenerate matrices so a mask can never be
+// projected into a flat space.
+export function invertMatrix([a,b,c,d,e,f]) {
+  const det = a*d - b*c;
+  if (!det || !Number.isFinite(det)) throw new RangeError('Singular matrix');
+  const k = 1/det;
+  return [d*k, -b*k, -c*k, a*k, (c*f - d*e)*k, (b*e - a*f)*k];
+}

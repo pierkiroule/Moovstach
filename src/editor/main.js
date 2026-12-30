@@ -1,4 +1,4 @@
-import {createClip,createProject,createDocument,cloneClip,groupClips,offsetRoots,deserializeDocument,LoopClock,localMatrix,wrap,defaultTransform,maskSize,createMask,maskPolygon,cutActor,paintMask,flushMask,ungroupActor} from '../core/index.js';
+import {createClip,createProject,createDocument,cloneClip,groupClips,offsetRoots,deserializeDocument,LoopClock,localMatrix,wrap,defaultTransform,maskSize,createMask,maskPolygon,cutActor,cutGroup,paintMask,flushMask,ungroupActor} from '../core/index.js';
 import {ImageAssets,assetRecord} from '../renderer/assets.js';
 import {encodeMedia,decodeMedia,restoreDocument,exportDocumentFile,dataURLToBlob,blobToCanvas} from '../storage/codec.js';
 import {projectStore,mediaStore} from '../storage/database.js';
@@ -262,6 +262,24 @@ function liveCutActor(g){
   actor.children.push(child);selected=child.id;effects.set(child.id,{mode:3,intensity:.65});
   edited(g.before);refresh();render();
   message('Prélèvement vivant · même photographie, masque indépendant.');
+}
+// A container is cut without rendering it: the contour is projected into each
+// leaf, so an animated group yields living pieces that share their textures.
+// A selected container wins over the leaf under the finger: the user chose
+// what to move, cut or animate.
+function containerFrame(picked){
+  const chosen=selection()?.clip;
+  if(!chosen||chosen.assetId||!chosen.children.length)return null;
+  const contains=(node,id)=>node.children.some(c=>c.id===id||contains(c,id));
+  if(picked&&!contains(chosen,picked.id))return null;
+  return renderer.frames.find(f=>f.id===chosen.id)??null;
+}
+function cutGroupActor(g){
+  const group=selection()?.clip;
+  if(!group||group.assetId||!group.children.length)throw new Error('Sélectionnez un groupe dans la liste.');
+  const sub=cutGroup(group,{points:g.local,newId:()=>crypto.randomUUID(),dims:id=>assets.get(id)});
+  selected=sub.id;edited(g.before);refresh();render();
+  message('Prélèvement de groupe · masques projetés, aucune image intermédiaire.');
 }
 function brushRadius(asset,mask){
   const size=Number($('erase-size').value)||12;
@@ -632,6 +650,17 @@ async function start(){
       const before=snapshot();selected=frame.id;gesture=beginErase(frame,point,e.pointerId,before);
       canvas.setPointerCapture(e.pointerId);refresh();render();return;
     }
+    // The selection commands the target: a selected container is cut as a
+    // container (contour projected into its leaves); a selected photograph or
+    // fragment is cut as matter. Tapping a descendant selects it for the lasso.
+    if(tool==='subclip'){
+      const frame=containerFrame(picked);
+      const local=frame?.unmap(point);
+      if(frame&&local){
+        gesture={kind:'lasso',id:e.pointerId,frame,points:[point],local:[local],correcting:false,before:snapshot(),add:true,group:true};
+        canvas.setPointerCapture(e.pointerId);return;
+      }
+    }
     if(workshop==='cut'||tool==='subclip'){
       if(!picked)return;
       const local=picked.unmap(point);if(!local)return;
@@ -642,7 +671,7 @@ async function start(){
       if(correcting)correctProposal(proposal,source(),[local],gesture.add);
     }else{
       // Record the touched matter, not the entire scene.
-      const frame=workshop==='compose'?picked:(picked??selectedFrame());if(!frame)return;
+      const frame=containerFrame(picked)??(workshop==='compose'?picked:(picked??selectedFrame()));if(!frame)return;
       const before=snapshot();selected=frame.id;
       const clip=frame.clip,oldTracks=clip.tracks,oldTransform=clip.transform,oldShape=shapes.get(clip.id),field=currentField(clip.id);
       clip.transform={...frame.transform};clip.tracks=[];shapes.set(clip.id,{live:true,field});
@@ -676,7 +705,12 @@ async function start(){
     if(g.kind==='lasso'&&g.id===e.pointerId){
       const p=renderer.scenePoint(e),local=renderer.frames.find(f=>f.id===g.frame.id)?.unmap(p);
       if(local){if(g.correcting)correctProposal(proposal,source(),[g.local.at(-1),local],g.add);g.points.push(p);g.local.push(local);}gesture=null;
-      try{if(g.correcting){edited(g.before);refresh();render();}else if(workshop==='cut')propose(g);else liveCutActor(g);}catch(err){message(err.message);refresh();render();}
+      try{
+        if(g.correcting){edited(g.before);refresh();render();}
+        else if(workshop==='cut')propose(g);
+        else if(g.group)cutGroupActor(g);
+        else liveCutActor(g);
+      }catch(err){message(err.message);refresh();render();}
     }else if(g.kind!=='lasso'&&g.pointers.has(e.pointerId)){
       g.pointers.set(e.pointerId,renderer.scenePoint(e));updateRecord(g,true);
       g.pointers.delete(e.pointerId);
