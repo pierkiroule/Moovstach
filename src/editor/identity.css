@@ -436,3 +436,32 @@ body[data-mode=expert] .simple-effects{display:none!important}
 #cut-brush-controls label {display:flex;align-items:center;gap:8px;width:100%}
 #cut-brush-size {flex:1}
 @media(max-width:350px){#correction button{font-size:11px}}
+
+/* A compact coach that never blocks the editor. Hide it while fingers move. */
+#learn-open {min-height:54px;padding:12px 24px;border-radius:999px;background:#424bd1;color:#fff;border:0;font-size:16px}
+#welcome-start {margin-top:0;background:#fffdf7;color:#343bb8;border:1px solid #d5d4ec}
+#learn-reset {font-size:13px;border:0;background:transparent;color:var(--green)}
+#learning-error {color:#a52a35;font-size:13px;margin:0}
+.learning-settings {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:13px}
+.learning-settings label {display:flex;align-items:center;gap:6px;min-height:44px}
+.learning-settings input {width:20px;height:20px;accent-color:var(--green)}
+.learning-settings button {font-size:12px}
+.learning-card {position:fixed;z-index:23;top:calc(132px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(calc(100% - 24px),390px);padding:9px 10px 10px;border:1px solid #d0cef7;background:#f8f6ff;color:#202138;border-radius:14px;box-shadow:0 4px 16px #20213820;pointer-events:none}
+.learning-card[data-kind=tip] {background:#fffaf0;border-color:#e4ca85}
+.learning-heading {display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:26px}
+.learning-heading strong {font-size:11px;color:#424bd1;text-transform:uppercase;letter-spacing:.04em}
+.learning-card[data-kind=tip] .learning-heading strong {color:#795c16}
+#learning-copy {font-size:13px;line-height:1.35;margin:0;white-space:normal;overflow-wrap:anywhere}
+#learning-close {display:grid;place-items:center;pointer-events:auto;font-size:22px;min-height:44px;min-width:44px;border:0;background:transparent;margin:-8px -7px -5px 0;padding:0;color:#626174}
+.learning-actions {display:flex;gap:6px}
+.learning-actions:not(:has(button:not([hidden]))) {display:none}
+.learning-actions button {pointer-events:auto;min-height:44px;font-size:12px;margin-top:6px;padding:5px 9px}
+.learning-target {outline:3px solid #b96824!important;outline-offset:2px!important}
+body.chrome-gesture #learning-card,body.free-view #learning-card,body.preview #learning-card,body.drawing #learning-card,body.film-recording #learning-card {display:none!important}
+@media(min-width:1000px){.learning-card {left:16px;top:calc(135px + env(safe-area-inset-top));transform:none;width:250px}}
+@media(max-height:500px) and (orientation:landscape){.learning-card {left:12px;top:calc(125px + env(safe-area-inset-top));transform:none;width:220px}}
+@media(max-width:720px){#learn-open {width:100%}}
+/* Mobile help is in the step bar, leaving the compact header intact. */
+#phase-help{display:none;color:#424bd1;background:#eeedfa}
+@media(max-width:440px){#phase-help{display:inline-flex}}
+#learning-inline-error {font-size:12px;color:#a52a35;margin:5px 0 0}

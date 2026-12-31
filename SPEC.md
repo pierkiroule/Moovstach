@@ -3,6 +3,11 @@
 Matière photographique vivante : sélectionner, modeler, boucler, imbriquer. Un MoovClip est une pièce ou un
 groupe récursif, animé dans une boucle globale. Aucun serveur requis.
 
+## Apprentissage guidé (v0.28.0)
+
+- Learn by doing démarre une scène d’exercice indépendante, depuis une photo CC0 locale, après écriture de la scène active. Les gestes de Cut, Stick, Loop et Export sont ceux de l’atelier existant. Les étapes avancent sur les événements de réussite ; la soustraction peut être passée et la fin ne requiert pas de modifier le film. Les créations d’exercice restent dans Library ; Export n’amorce pas automatiquement le film pendant l’exercice.
+- Tutoriel et astuces sont bilingues FR/EN, tandis que les commandes de l’atelier restent internationales. Les préférences, astuces vues et jalons de reprise sont locaux, indépendants du document de scène. Une sélection non validée est temporaire ; les fragments/scènes persistés sont les jalons de reprise après rechargement. Pas de nouvelle dépendance.
+
 ## Découpe cumulative (v0.27.0)
 
 - Dans Cut, un masque temporaire unique à la résolution de la source (768 px max) accepte plusieurs gestes et outils successifs : lasso, forme, pinceau, segmentation intelligente et IA locale. Add utilise une union de couvertures ; Subtract retire la couverture de l’opérande. L’aperçu des formes est ajustable avant Apply shape ou Done.

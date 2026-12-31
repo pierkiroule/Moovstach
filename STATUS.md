@@ -1,4 +1,9 @@
 # Statut — 2026-12-31
+## v0.28.0 — Apprendre en jouant
+- Tutoriel FR/EN en 11 gestes réels : découper, soustraire, garder, composer, dupliquer, déplacer, boucler et découvrir Export. Aide accessible depuis l’accueil, le bouton d’aide et le menu projet ; consigne courte, mise en évidence des contrôles, progression à l’action réussie.
+- Scène d’exercice distincte après sauvegarde de la scène ouverte ; photo CC0 locale et créations gardées dans Library. Pas d’ajout automatique au montage pendant l’exercice ; ajout/export restent explicites. Pause/reprise locale aux jalons enregistrés, reprise d’une sélection non validée depuis le début après rechargement.
+- Astuces contextuelles Simple/Expert, dismissibles et réactivables. Pas de dépendance ni format de projet modifié. Validation : 209 tests Node et build Vite ; contrôle tactile/visuel non réalisé (Chromium local indisponible).
+
 ## v0.27.0 — Découpe cumulative
 - Lasso, Shape, Brush, Smart selection et Local AI combinables sur le même masque Add/Subtract avant Done. Aperçu des formes repositionnable ; correction au pinceau avec taille réglable. Annulation locale par geste et effacement annulable. Une seule découpe enregistrée automatiquement à la validation, source inchangée.
 - Masque commun jusqu’à 768 px, interpolation des masques détectés et contours anticrénelés. Aucun changement de format ni de dépendance ; la redécoupe directe dans Stick/Loop reste inchangée.

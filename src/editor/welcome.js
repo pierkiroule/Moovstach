@@ -23,6 +23,7 @@ export function initWelcome(){
       heading.textContent=step.label;text.textContent=fr?step.fr:step.text;copy.append(heading,text);item.append(number,icon,copy);return item;
     }));
     try{localStorage.setItem('dalicut-guide-language',lang);}catch{}
+    document.dispatchEvent(new Event('dalicut-guide-language'));
   }
   let preferred='en';try{preferred=localStorage.getItem('dalicut-guide-language')==='fr'?'fr':'en';}catch{}
   language(preferred);
@@ -31,6 +32,7 @@ export function initWelcome(){
   function open(){if(dialog.open)return;returnTo=document.activeElement;dialog.showModal();start.focus({preventScroll:true});}
   start.addEventListener('click',()=>dialog.close());
   $('help-open').addEventListener('click',open);
+  $('phase-help')?.addEventListener('click',open);
   dialog.addEventListener('close',()=>{
     try{sessionStorage.setItem('dalicut-welcome-seen','1');}catch{}
     if(returnTo?.isConnected&&returnTo!==document.body)returnTo.focus({preventScroll:true});

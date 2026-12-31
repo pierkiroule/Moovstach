@@ -18,7 +18,7 @@ test('all phase defaults point to an existing library category',()=>{
 });
 test('there are five visible primary destinations and no manual save shortcuts',()=>{
   const nav=html.match(/<nav id="phase-tabs"[\s\S]*?<\/nav>/)[0];
-  assert.equal([...nav.matchAll(/<button[^>]*>/g)].filter(m=>!m[0].includes(' hidden')).length,5);
+  assert.equal([...nav.matchAll(/<button[^>]*>/g)].filter(m=>!m[0].includes(' hidden')&&!m[0].includes('id="phase-help"')).length,5);
   for(const id of ['add-photo','matter-stash','radial-keep','library-handle'])assert.match(html,new RegExp('<button[^>]*id="'+id+'"[^>]*hidden'));
   assert.match(main,/onOpenLibrary:\(\)=>openLibrary\('scenes'\)/);
 });

@@ -29,8 +29,8 @@ function sceneGrade(entry,phase){
 }
 const visit=(roots,fn)=>{for(const root of roots){fn(root);visit(root.children,fn);}};
 export class FilmStudio {
-  constructor({renderer,editorAssets,message,onState,onPlaybackStart,onOpenLibrary,onCloseLibrary}){
-    Object.assign(this,{renderer,editorAssets,message,onState,onPlaybackStart,onOpenLibrary,onCloseLibrary,shots:[],scenes:[],cache:new Map(),audio:new AudioEngine(),sound:null,selected:null,time:0,playing:false,busy:false,active:false,shown:null,abort:null,formatOverride:null,hasSavedFilm:false,preferredScene:null,resumePreview:false,scrubbed:false,sceneOnly:false,pickerIds:[]});
+  constructor({renderer,editorAssets,message,onState,onPlaybackStart,onLearning,onOpenLibrary,onCloseLibrary}){
+    Object.assign(this,{renderer,editorAssets,message,onState,onPlaybackStart,onLearning,onOpenLibrary,onCloseLibrary,shots:[],scenes:[],cache:new Map(),audio:new AudioEngine(),sound:null,selected:null,time:0,playing:false,busy:false,active:false,shown:null,abort:null,formatOverride:null,hasSavedFilm:false,preferredScene:null,resumePreview:false,scrubbed:false,sceneOnly:false,pickerIds:[]});
     try{
       const data=JSON.parse(localStorage.getItem(KEY)||'null');
       if(data){this.shots=validateFilm(data.shots);this.sound=data.sound??null;this.hasSavedFilm=true;}
@@ -50,7 +50,7 @@ export class FilmStudio {
     $('film-duration').onchange=e=>this.changeDuration(Number(e.target.value));
     $('film-title').oninput=e=>this.presentation({title:e.target.value});
     $('film-title-position').onchange=e=>this.presentation({titlePosition:e.target.value});
-    $('film-transition').onchange=e=>this.presentation({transition:e.target.value});
+    $('film-transition').onchange=e=>{this.presentation({transition:e.target.value});if(e.target.value==='morph')this.onLearning?.('morph-chosen');};
     $('film-morph-duration').onchange=e=>this.presentation({morphDurationMs:Number(e.target.value)*1000});
     $('film-morph-fluidity').oninput=e=>this.presentation({morphFluidity:Number(e.target.value)/100});
     $('film-morph-preview').onclick=()=>this.previewMorph();
@@ -68,14 +68,14 @@ export class FilmStudio {
   }
   references(id){return this.shots.some(s=>s.sceneId===id);}
   persist(){this.hasSavedFilm=true;try{localStorage.setItem(KEY,JSON.stringify({shots:this.shots,sound:this.sound}));$('film-save-state').textContent='Film saved';$('film-save-state').dataset.state='saved';}catch{$('film-save-state').textContent='Not saved';$('film-save-state').dataset.state='error';this.message('The film cannot be saved on this device.');}}
-  async enter(preferredScene=null,referenceViewport=null){
+  async enter(preferredScene=null,referenceViewport=null,{seed:allowSeed=true}={}){
     this.active=true;this.lastPose=null;this.resumePreview=false;this.preferredScene=preferredScene;
     $('film-save-state').textContent=this.hasSavedFilm?'Film saved':'Film draft';$('film-save-state').dataset.state='saved';
     this.previousView=this.renderer.view;this.referenceViewport=referenceViewport??{width:this.renderer.canvas.clientWidth,height:this.renderer.canvas.clientHeight};this.renderer.resetView();this.shown=null;this.renderer.setAssets(new ImageAssets());
     this.busy=true;this.ui();this.draw();
     try{
       this.scenes=(await projectStore.list()).filter(s=>s.kind!=='matter'&&s.kind!=='reserve'&&s.clipCount>0);
-      const seed=initialScene(this.shots,this.scenes,preferredScene,this.hasSavedFilm);
+      const seed=allowSeed?initialScene(this.shots,this.scenes,preferredScene,this.hasSavedFilm):null;
       if(seed){
         const {shots,added}=appendScenes(this.shots,this.scenes,[seed],()=>crypto.randomUUID());
         if(added.length){this.history.commit(this.snapshot());this.shots=shots;this.selected=added[0].id;this.time=0;this.persist();}
@@ -254,7 +254,7 @@ export class FilmStudio {
     if(fromStart||this.time>=filmDuration(this.shots))this.seek(0);
     this.resumePreview=false;this.scrubbed=false;this.sceneOnly=false;
     this.busy=true;this.ui();
-    try{await this.ensureSound();this.audio.playAt(this.time);this.start=performance.now()-this.time;this.playing=true;this.onPlaybackStart?.();}
+    try{await this.ensureSound();this.audio.playAt(this.time);this.start=performance.now()-this.time;this.playing=true;this.onPlaybackStart?.();this.onLearning?.('film-played');}
     catch(error){this.message(error.message);}
     finally{this.busy=false;this.ui();}
   }
@@ -372,7 +372,7 @@ export class FilmStudio {
         onStart:()=>{this.start=performance.now();this.playing=true;this.audio.playAt(0);},
         onProgress:p=>{$('film-progress').value=p;$('film-progress-label').textContent=Math.round(p*100)+'%';}});
       if(result.extension!==format)throw new Error('Requested format unavailable.');
-      download(result.blob,'DaliCut-'+timestamp()+'.'+result.extension);this.message('Video ready · '+result.extension.toUpperCase()+' download started.');
+      download(result.blob,'DaliCut-'+timestamp()+'.'+result.extension);this.message('Video ready · '+result.extension.toUpperCase()+' download started.');this.onLearning?.('film-exported');
     }catch(error){if(!this.morphFailure&&error.name!=='AbortError'&&format==='mp4'&&recordingSupport('webm')&&(['NotSupportedError','EncodingError'].includes(error.name)||error.message==='Requested format unavailable.')){this.formatOverride='webm';this.message('MP4 export failed. Try Save video again in WebM.');}else this.message(this.morphFailure??(error.name==='AbortError'?'Export cancelled.':'Export failed: '+error.message));}
     finally{this.pause();this.renderer.endRecording();this.abort=null;this.busy=false;this.ui();}
   }

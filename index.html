@@ -31,8 +31,15 @@
         <button data-icon="animate" id="phase-animate" class="icon-only" aria-pressed="false" aria-label="Loop" title="Loop">Loop</button>
         <button data-icon="export" id="phase-mount" class="icon-only" aria-pressed="false" aria-label="Export" title="Export">Export</button>
         <button data-icon="reserve" id="top-library" class="icon-only" aria-expanded="false" aria-controls="reserve-tray" aria-label="Library" title="Library">Library</button>
+        <button data-icon="help" id="phase-help" class="icon-only" aria-label="Learn and tips" title="Learn and tips">Learn</button>
         <button data-icon="new" id="top-keep" hidden class="icon-only" aria-label="New scene" title="New scene">New</button>
       </nav>
+      <aside id="learning-card" hidden aria-label="Learning" class="learning-card">
+        <div class="learning-heading"><strong id="learning-kicker"></strong><button id="learning-close" type="button" aria-label="Dismiss">×</button></div>
+        <p id="learning-copy" role="status" aria-live="polite"></p>
+        <p id="learning-inline-error" role="alert" hidden></p>
+        <div class="learning-actions"><button id="learning-action" type="button" class="primary" hidden></button><button id="learning-skip" type="button" hidden>Skip</button></div>
+      </aside>
       <div class="stage" id="stage">
         <div id="export-guide" aria-hidden="true"></div>
         <div id="film-preview-empty" hidden><strong>Your film preview</strong><span>Add scenes to see your film here.</span></div>
@@ -363,11 +370,16 @@
         <h1 id="welcome-name">DaliCut</h1>
         <p class="welcome-tagline" id="welcome-tagline">Cut the real. Animate the imaginary.</p>
         <p class="welcome-description" id="welcome-description">A playful studio for surreal photo collage and animation.</p>
+        <button id="learn-open" class="primary" type="button" disabled>Learn by doing</button>
+        <p id="learn-description" class="welcome-description">Practice in a new scene. Your existing scenes stay safe.</p>
+        <button id="learn-reset" type="button" hidden>Restart exercise</button>
+        <p id="learning-error" hidden role="alert"></p>
         <button id="welcome-start" class="primary">Start creating <span aria-hidden="true">→</span></button>
       </section>
       <section class="welcome-guide" aria-labelledby="guide-heading">
         <div class="guide-head"><h2 id="guide-heading">Quick guide</h2><div class="guide-langs" aria-label="Tutorial language"><button id="guide-en" type="button" aria-pressed="true" lang="en">EN</button><button id="guide-fr" type="button" aria-pressed="false" lang="fr">FR</button></div></div>
         <ol id="guide-list"></ol>
+        <div class="learning-settings"><label><input id="learn-tips" type="checkbox" checked> <span id="learn-tips-label">Contextual tips</span></label><button id="learn-reset-tips" type="button">Show tips again</button></div>
       </section>
     </div>
   </dialog>
