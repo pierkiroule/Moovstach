@@ -6,7 +6,7 @@ import {ICONS,GUIDE,iconMarkup,setControlIcon} from '../src/editor/ui-icons.js';
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 
 test('each of the six guide gestures has the same local icon in the studio',()=>{
-  assert.deepEqual(GUIDE.map(x=>x.id),['cut','compose','animate','export','reserve','save']);
+  assert.deepEqual(GUIDE.map(x=>x.id),['cut','compose','animate','export','reserve','new']);
   for(const step of GUIDE){
     assert.ok(step.label&&step.text);
     assert.ok(ICONS[step.id]);

@@ -347,3 +347,9 @@ dérivé ; un MoovClip est une instance réutilisable dans la composition.
   le RGBA non modifié. Les ressources sont libérées avec la matière.
 - Les contours de sélection rectangulaires deviennent quatre repères
   courts. Boucles déterministes, cadence, histoire et matériaux conservés.
+
+### Sauvegarde automatique (v0.19)
+
+- Une file sérialisée écrit après les gestes terminés (400 ms de temporisation), avec état visible et reprise des écritures échouées. Export, changement de scène et suppression attendent la sauvegarde.
+- Une scène garde son identifiant ; le bouton + ouvre une scène vierge. La dernière scène active est restaurée au démarrage. La palette active est indépendante des scènes et conservée dans un document reserve interne, sans modifier le format v5.
+- Les fragments validés restent indépendants en bibliothèque. L’utilisateur effectue le rangement lui-même. Les données restent sur l’appareil ; l’export projet permet de créer une sauvegarde transportable.

@@ -11,6 +11,7 @@ export const ICONS=Object.freeze({
   export:'<path d="M12 16V3m-5 5 5-5 5 5M4 13v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/>',
   reserve:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M9 10v9M15 10v9"/>',
   record:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>',
+  new:'<path d="M12 5v14M5 12h14"/>',
   save:'<path d="M5 3h12l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M7 3v6h10V3M7 21v-7h10v7"/>',
   tools:'<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="white"/><circle cx="15" cy="17" r="2.5" fill="white"/>',
   layers:'<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/>',
@@ -29,12 +30,12 @@ export const ICONS=Object.freeze({
 });
 
 export const GUIDE=Object.freeze([
-  {id:'cut',label:'Cut',text:'Choose an image. Trace a shape or use a stencil, then confirm the cut.',fr:'Choisis une image. Trace une forme ou utilise un emporte-pièce, puis valide.'},
+  {id:'cut',label:'Cut',text:'Choose an image. Trace a shape or use a stencil. Confirm to keep the fragment automatically.',fr:'Choisis une image. Trace une forme ou utilise un emporte-pièce. Valide pour conserver automatiquement le fragment.'},
   {id:'compose',label:'Stick',text:'Drag fragments from your library. Move, resize, rotate and layer them.',fr:'Glisse tes fragments depuis la bibliothèque. Déplace, redimensionne et superpose.'},
   {id:'animate',label:'Loop',text:'Select an object, record a gesture or apply a motion effect.',fr:'Sélectionne une pièce, enregistre un geste ou applique un effet de mouvement.'},
-  {id:'export',label:'Export',text:'Sequence your kept scenes, add titles, transitions and sound, then export.',fr:'Assemble tes scènes conservées, ajoute textes, transitions et son, puis exporte.'},
+  {id:'export',label:'Export',text:'Sequence your automatically saved scenes, add titles, transitions and sound, then export.',fr:'Assemble tes scènes sauvegardées automatiquement, ajoute textes, transitions et son, puis exporte.'},
   {id:'reserve',label:'Library',text:'Find your images, shapes, cutouts and reusable collages.',fr:'Retrouve tes images, formes, découpes et collages réutilisables.'},
-  {id:'save',label:'Keep',text:'Keep your current scene or a selected fragment locally for later.',fr:'Conserve ta scène ou un fragment sélectionné sur ton appareil.'}
+  {id:'new',label:'New scene',text:'Start another collage. Your scenes, cuts and library are saved automatically on this device.',fr:'Commence un autre collage. Scènes, découpes et bibliothèque sont sauvegardées automatiquement sur cet appareil.'}
 ]);
 
 export function iconMarkup(name){

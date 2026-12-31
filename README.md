@@ -5,9 +5,11 @@ A local-first studio for surreal photo collage and animation, with a portrait ca
 - **Cut:** import multiple photos or choose local CC0 materials and original stencils. Cut with a lasso, shape, magnetic selection or optional local AI.
 - **Stick:** assemble fragments and groups using touch or mouse; apply material filters.
 - **Loop:** record continuous gestures, use transform handles or apply motion effects.
-- **Export:** assemble kept scenes, add titles, transitions and a soundtrack; preview and export MP4 or WebM depending on browser support. Export the current scene as PNG or a project file.
-- **Library:** local materials, fragments, shapes, kept scenes and saved palettes.
-- **Keep:** save a scene or selected fragment on the device.
+- **Export:** assemble automatically saved scenes, add titles, transitions and a soundtrack; preview and export MP4 or WebM depending on browser support. Export the current scene as PNG or a project file.
+- **Library:** local materials, fragments, shapes, automatically saved scenes and saved palettes.
+- **New scene (+):** start a fresh scene; the previous scene remains in Library. No manual save needed.
+
+Changes are automatically saved on this device after each completed edit. Validated cuts, the active material palette and film edits are kept locally; the last scene reopens on launch. Library is where you delete or organize creations. Use portable project exports for backups or transfers. Live microphone input is not recorded.
 
 No new engine or storage format. Existing DaliLoop project files (.daliloop) remain readable; new files use .dalicut. Existing local storage keys remain unchanged. The optional local SAM model is not precached.
 

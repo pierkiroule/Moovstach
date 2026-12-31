@@ -56,10 +56,10 @@ export class FilmStudio {
   }
   references(id){return this.shots.some(s=>s.sceneId===id);}
   persist(){try{localStorage.setItem(KEY,JSON.stringify({shots:this.shots,sound:this.sound}));}catch{this.message('The film cannot be saved on this device.');}}
-  async enter(){
+  async enter(preferredScene=null){
     this.active=true;this.lastPose=null;this.previousView=this.renderer.view;this.renderer.resetView();this.shown=null;this.renderer.setAssets(new ImageAssets());
     this.busy=true;this.ui();this.draw();
-    try{this.scenes=(await projectStore.list()).filter(s=>s.kind!=='matter'&&s.kind!=='reserve'&&s.clipCount>0);await this.prepare();}
+    try{this.scenes=(await projectStore.list()).filter(s=>s.kind!=='matter'&&s.kind!=='reserve'&&s.clipCount>0);this.ui();if(this.scenes.some(s=>s.id===preferredScene))$('film-scene-select').value=preferredScene;await this.prepare();}
     catch(error){this.message(error.message);}
     finally{this.busy=false;this.seek(Math.min(this.time,filmDuration(this.shots)));this.ui();}
   }
@@ -188,7 +188,7 @@ export class FilmStudio {
       row.onclick=()=>{this.pause();this.select(shot.id);};list.append(row);
     }
     const selected=this.shots.find(s=>s.id===this.selected),index=this.shots.indexOf(selected);
-    $('film-empty').hidden=this.shots.length>0;$('film-empty').textContent=this.scenes.length?'Add a scene to begin.':'Keep a scene in Loop, then return here.';
+    $('film-empty').hidden=this.shots.length>0;$('film-empty').textContent=this.scenes.length?'Add a scene to begin.':'Create a collage. Your scene will appear here automatically.';
     $('film-edit').hidden=!selected;$('film-duration').value=selected?selected.durationMs/1000:1;
     const presentation=shotPresentation(selected);
     $('film-presentation').hidden=!selected;

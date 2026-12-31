@@ -69,7 +69,7 @@ export const projectStore = {
     const record = {id, name, document, kind, thumbnail, updatedAt: Date.now()};
     await transaction('documents', 'readwrite', store => store.put(record));
     const kept = new Set(mediaIdsOf(document));
-    for (const old of mediaIdsOf(previous?.document ?? {})) if (!kept.has(old)) await mediaStore.remove(old);
+    for (const old of mediaIdsOf(previous?.document ?? {})) if (!kept.has(old)) await mediaStore.remove(old).catch(() => {});
     window.dispatchEvent(new CustomEvent('daliloop:library'));
     return record;
   },

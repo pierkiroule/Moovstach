@@ -47,14 +47,16 @@ export async function blobToCanvas(blob) {
 
 // Media pixels stay outside the document: every asset references blobs by id.
 // The same document therefore feeds both IndexedDB and the portable file.
-export async function encodeMedia(document, assets, write) {
+export async function encodeMedia(document, assets, write, previous = null) {
   const stored = structuredClone(document);
+  const known = new Map((previous?.assets ?? []).map(record => [record.id, record]));
   for (const record of stored.assets) {
     const asset = assets.get(record.id);
     if (!asset) throw new Error('Média manquant : ' + record.name);
-    record.mediaId = await write(await masterBlob(asset), 'source');
+    const prior = known.get(record.id);
+    record.mediaId = prior?.mediaId ?? await write(await masterBlob(asset), 'source');
     const donorCanvas = donorCanvasOf(asset);
-    if (donorCanvas) record.donorId = await write(await canvasToBlob(donorCanvas), 'donor');
+    if (donorCanvas) record.donorId = prior?.donorId ?? await write(await canvasToBlob(donorCanvas), 'donor');
     else delete record.donorId;
     delete record.media;
     delete record.donor;

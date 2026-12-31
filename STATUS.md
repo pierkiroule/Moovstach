@@ -1,4 +1,8 @@
 # Statut — 2026-12-31
+## v0.19.0 — Sauvegarde automatique
+- Scène courante mise à jour après chaque geste terminé, réouverte au démarrage ; palette active indépendante et persistante. Découpes validées conservées en bibliothèque ; export/montage attend la sauvegarde.
+- Nouveau bouton + pour une scène, état de sauvegarde visible ; suppression explicite dans Library. Pas de changement de format ni de moteur ; médias existants réutilisés pour éviter les réencodages.
+- Stockage local uniquement ; microphone direct non enregistré. Tests Node et build Vite réussis ; validation physique mobile et desktop à effectuer.
 ## v0.18.1 — Correctif rendu production
 - Enregistrement explicite des extensions Pixi graphics, mesh et text avant Application.init pour préserver le rendu en build de production. WebGL seul (le fallback Canvas ne prend pas en charge les shaders Mesh personnalisés) ; message clair si indisponible.
 ## v0.18.0 — DaliCut

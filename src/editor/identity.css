@@ -125,3 +125,11 @@ body.free-view header {top:calc(6px + env(safe-area-inset-top))}
 body.chrome-quiet:not(.free-view):not(.preview) .phase-tabs:not(:focus-within):not(:hover) {opacity:.75}
 
 .library-modes {display:flex;gap:6px;margin:6px 0}.library-modes button {flex:1;min-height:44px}.library-modes button[aria-pressed=true] {background:#424bd1;color:white}
+
+[data-step=new]{--step-color:#e4caf2}
+#autosave-state {pointer-events:none;align-self:center;white-space:nowrap;font-size:11px;font-weight:650;color:#356e59;background:var(--chrome-glass);border-radius:99px;padding:7px 9px;margin-right:auto}
+#autosave-state::before{content:'·';font-weight:900;margin-right:4px}
+#autosave-state[data-state=dirty],#autosave-state[data-state=saving]{color:#806000}
+#autosave-state[data-state=error]{color:#aa3030}
+body.free-view #autosave-state,body.preview #autosave-state{display:none!important}
+@media(max-width:350px){#autosave-state{font-size:10px;padding:5px 4px}}
