@@ -1,4 +1,4 @@
-import {createClip,createProject,captureBranch,evaluateScene,createDocument,cloneClip,groupClips,offsetRoots,deserializeDocument,LoopClock,localMatrix,wrap,defaultTransform,maskSize,createMask,maskPolygon,composeMasks,effectiveMask,cutActor,cutGroup,paintMask,flushMask,ungroupActor,createFlow,paintFlow,flushFlow,eraseActor,maskEmpty,planDream,cameraAt,createDreamFrame,moveDreamFrame,styleMixAt,STYLES} from '../core/index.js';
+import {createClip,createProject,captureBranch,evaluateScene,createDocument,cloneClip,groupClips,offsetRoots,deserializeDocument,LoopClock,localMatrix,wrap,defaultTransform,assetMaskSize,resampleMask,createMask,maskPolygon,composeMasks,effectiveMask,cutActor,cutGroup,paintMask,flushMask,ungroupActor,createFlow,paintFlow,flushFlow,eraseActor,maskEmpty,planDream,cameraAt,createDreamFrame,moveDreamFrame,styleMixAt,STYLES} from '../core/index.js';
 import {ImageAssets,assetRecord} from '../renderer/assets.js';
 import {encodeMedia,decodeMedia,restoreDocument,exportDocumentFile,dataURLToBlob,blobToCanvas} from '../storage/codec.js';
 import {projectStore,mediaStore} from '../storage/database.js';
@@ -682,7 +682,7 @@ function liveCutActor(g){
   const actor=g.frame.clip,asset=assets.get(actor.assetId);
   if(!asset)throw new Error('Choose a photo object.');
   if(g.local.length<3)throw new Error('Trace an area to extract it.');
-  const {w,h}=actor.mask??maskSize(asset.width,asset.height);
+  const {w,h}=assetMaskSize(asset);
   const mask=maskPolygon(w,h,g.local.map(p=>({x:p.x/asset.width,y:p.y/asset.height})));
   const visible=effectiveMask(actor);
   if(maskEmpty(visible?composeMasks(visible,mask):mask))throw new Error('Nothing inside this outline.');
@@ -760,7 +760,7 @@ function openTypo(){
 }
 function typoMaskFor(actor,frame,{perGrapheme=false}={}){
   const asset=assets.get(actor.assetId);
-  const {w,h}=actor.mask??maskSize(asset.width,asset.height);
+  const {w,h}=assetMaskSize(asset);
   const local=frame.unmap({x:typo.x,y:typo.y});
   if(!local)throw new Error('The cutter is outside the object.');
   const worldAngle=Math.atan2(frame.world[1],frame.world[0]);
@@ -817,8 +817,8 @@ function maskDab(g,point){
 }
 function beginErase(frame,point,id,before){
   const asset=assets.get(frame.clip.assetId);
-  const {w,h}=maskSize(asset.width,asset.height);
-  const mask=frame.clip.erase??createMask(w,h,0);
+  const {w,h}=assetMaskSize(asset);
+  const mask=resampleMask(frame.clip.erase,w,h)??createMask(w,h,0);
   frame.clip.erase=mask;
   const g={kind:'erase',id,frame,asset,mask,before};
   maskDab(g,point);return g;
@@ -1254,10 +1254,10 @@ async function refreshKits(){
 }
 async function refreshLibrary(){
   const list=$('library');
-  list.replaceChildren();
   try{
     const request=++libraryRequest,mode=libraryMode,items=(await projectStore.list()).filter(item=>mode==='scene'?!['matter','reserve'].includes(item.kind):item.kind==='matter');
     if(mode!==libraryMode||request!==libraryRequest)return;
+    list.replaceChildren();
     $('library-mode-matter').setAttribute('aria-pressed',String(mode==='matter'));$('library-mode-scene').setAttribute('aria-pressed',String(mode==='scene'));
     $('library-title').textContent=mode==='scene'?'My scenes':'Library';
     $('library-heading').textContent=mode==='scene'?'Scenes · saved automatically':'Fragments · newest first';
@@ -1275,15 +1275,16 @@ async function refreshLibrary(){
       open.onclick=()=>{if(mode==='scene'){closePanels();openDocument(item.id).catch(error=>message(error.message));}else insertDocument(item.id).catch(error=>message(error.message));};
       if(mode==='matter'&&open.querySelector('img')){const insertAt=e=>insertDocument(item.id,e).catch(error=>message(error.message));attachPaletteGesture(open,item,open.querySelector('img'),{tap:()=>insertAt(null),drop:insertAt});}
       const insert=document.createElement('button');insert.type='button';insert.className='library-act';
-      insert.textContent='Open separately';insert.title='Open in a separate composition';
+      insert.textContent='Open';insert.title='Open in a separate composition';
       insert.setAttribute('aria-label','Open '+item.name);
       insert.onclick=()=>{closePanels();openDocument(item.id).catch(error=>message(error.message));};
       const remove=document.createElement('button');remove.type='button';remove.className='library-act';
-      remove.textContent='✕';remove.setAttribute('aria-label','Delete '+item.name);
-      let armed=false;
+      remove.classList.add('library-delete');remove.textContent='Delete';remove.setAttribute('aria-label','Delete '+item.name);
       remove.onclick=async()=>{
         if(film?.references(item.id)){message('Remove this scene from the film before deleting it.');return;}
-        if(!armed){armed=true;remove.textContent='?';setTimeout(()=>{armed=false;remove.textContent='✕';},2500);return;}
+        if(pending||gesture)return;
+        const fragment=item.kind==='matter';
+        if(!confirm(fragment?'Delete this fragment from the library? Copies already used in scenes stay intact.':'Delete this saved scene?'))return;
         await deleteLibraryItem(item);
       };
       row.append(open);if(mode!=='scene')row.append(insert);else{const copy=document.createElement('button');copy.className='library-act';copy.textContent='Duplicate';copy.setAttribute('aria-label','Duplicate '+item.name);copy.onclick=()=>duplicateScene(item.id);row.append(copy);}row.append(remove);list.append(row);

@@ -1,4 +1,8 @@
 # Statut — 2026-12-31
+## v0.22.1 — Bibliothèque et contours
+- Suppression explicite des fragments (bouton Delete et confirmation), sans minuterie ; les copies dans les scènes restent indépendantes. La liste ne disparaît plus pendant les lectures asynchrones.
+- Masques de découpe jusqu’à 768 px au lieu de 192 : calcul d’après les dimensions réelles de la photo, anticrénelage sous-pixel et interpolation des anciennes grilles si redécoupées. Pas de changement de structure de document ; anciens masques conservés.
+
 ## v0.22.0 — Navigation tactile
 - Raccourcis facultatifs : balayage des étapes, tiroir bibliothèque, glisser-déposer des fragments, menu radial, double-tap recentrage (ou entrée de groupe), alignement angulaire et duplication indépendante des scènes.
 - Annuler/rétablir étendu aux plans et transitions du montage ; la piste audio reste gérée séparément. Découpes et scènes toujours sauvegardées automatiquement, sans nouvelle dépendance.

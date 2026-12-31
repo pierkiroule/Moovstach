@@ -1,6 +1,6 @@
 import {symbolOf} from '../core/materials.js';
 import {proposalSize} from './proposal.js';
-import {maskSize,maskFromBytes} from '../core/actor.js';
+import {assetMaskSize,maskFromBytes,resampleMask} from '../core/actor.js';
 export function symbolSVG(id){
   const symbol=symbolOf(id);if(!symbol)throw new Error('Forme inconnue.');
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="#292e2a" fill-rule="evenodd" d="'+symbol.path+'"/></svg>';
@@ -13,7 +13,7 @@ export function symbolCanvas(id){
 let shapeScratch=null;
 export function shapeProposal(asset,{id,x=.5,y=.5,size=.6,angle=0}){
   const symbol=symbolOf(id);if(!symbol)throw new Error('Forme inconnue.');
-  const p=proposalSize(asset),factor=Math.min(1,320/Math.max(p.width,p.height)),width=Math.max(1,Math.round(p.width*factor)),height=Math.max(1,Math.round(p.height*factor));
+  const {width,height}=proposalSize(asset);
   const c=shapeScratch??=document.createElement('canvas');if(c.width!==width)c.width=width;if(c.height!==height)c.height=height;
   const g=c.getContext('2d',{willReadFrequently:true});g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,width,height);const side=Math.min(width,height)*size;
   g.translate(x*width,y*height);g.rotate(angle);g.scale(side/100,side/100);g.translate(-50,-50);
@@ -23,7 +23,9 @@ export function shapeProposal(asset,{id,x=.5,y=.5,size=.6,angle=0}){
   return {width,height,mask};
 }
 export function actorMask(asset,proposal){
-  const {w,h}=maskSize(asset.width,asset.height),out=new Uint8Array(w*h);
+  const {w,h}=assetMaskSize(asset);
+  if(proposal.width<=w&&proposal.height<=h)return resampleMask(maskFromBytes(proposal.width,proposal.height,proposal.mask),w,h);
+  const out=new Uint8Array(w*h);
   // Average coverage in downsampled cells; source alpha remains a separate texture.
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     let sum=0,count=0;

@@ -173,3 +173,8 @@ body.preview #loop-controls {display:none!important;}
 #radial-menu #radial-close {left:0;top:0;width:38px;min-width:38px;height:38px}
 body[data-phase=mount]:not(.free-view):not(.preview) .top-actions :is(#undo-top,#redo-top) {display:inline-flex!important}
 body.free-view .grab-handle,body.preview .grab-handle {display:none!important}
+
+/* Explicit, accessible library removal: no hidden double-tap or timer. */
+#reserve-tray .library-act.library-delete {min-height:44px;color:#a52a35;background:#fff2f1;border-color:#e8c1c4;font-weight:650}
+#reserve-tray .library-act {min-height:44px}
+#reserve-tray .library-item {min-width:106px;flex-shrink:0}

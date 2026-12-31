@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   createActor, createMask, maskAt, maskBytes, maskFromBytes, maskPolygon, maskSize,
   composeMasks, unionMasks, subtractMasks, invertMask, cutActor, eraseActor,
-  effectiveMask, maskEmpty, ungroupActor, cloneActor, validateActorTree, actorPhase, MAX_MASK, cutGroup, dilateMask,
+  effectiveMask, maskEmpty, ungroupActor, cloneActor, validateActorTree, actorPhase, MAX_MASK, cutGroup, dilateMask,assetMaskSize,resampleMask,
 } from '../src/core/index.js';
 import {encodeBytes, decodeBytes} from '../src/core/base64.js';
 import {invertMatrix, multiply} from '../src/core/index.js';
@@ -22,9 +22,9 @@ test('base64 survives every padding case', () => {
   assert.throws(() => decodeBytes('!!!!'));
 });
 
-test('mask size keeps the aspect ratio and the 192 ceiling', () => {
-  assert.deepEqual(maskSize(600, 900), {w: 128, h: 192});
-  assert.deepEqual(maskSize(900, 600), {w: 192, h: 128});
+test('mask size keeps the aspect ratio and the 768 ceiling', () => {
+  assert.deepEqual(maskSize(600, 900), {w: 512, h: 768});
+  assert.deepEqual(maskSize(900, 600), {w: 768, h: 512});
   assert.deepEqual(maskSize(40, 40), {w: 40, h: 40});
   assert.throws(() => createMask(MAX_MASK + 1, 4));
 });
@@ -75,7 +75,8 @@ test('three nested cuts keep a stable lineage and avoid cycles', () => {
   second.children.push(third);
   validateActorTree([root]);
   assert.equal(third.sourceId, 'a2');
-  assert.equal(maskAt(third.mask, .4, .5), 0);
+  assert.equal(maskAt(third.mask, .6, .5), 0);
+  assert.ok(maskAt(third.mask, .4, .5)>0&&maskAt(third.mask, .4, .5)<255,'edge pixels retain partial coverage');
 
   for (const parent of [root, first, second]) {
     assert.ok(maskBytes(parent.holes).some(v => v > 0), 'each cut leaves a hole in its parent');
@@ -253,4 +254,39 @@ test('a duplicate cut of photographic composition leaves source and child intact
   assert.equal(parent.children[0].holes,undefined);
   assert.equal(sub.children[0].sourceMode,'duplicate');
   validateActorTree([parent]);
+});
+
+
+test('mask resolution is based on actual photograph pixels, not the small logical stage coordinates',()=>{
+  assert.deepEqual(assetMaskSize({width:260,height:130,source:{width:2048,height:1024}}),{w:768,h:384});
+});
+test('diagonal live cuts contain fractional antialiased edge pixels and solid interiors',()=>{
+  const mask=maskPolygon(768,384,[{x:-.4,y:-.4},{x:.4,y:.4},{x:-.4,y:.4}]);
+  assert.ok(maskBytes(mask).some(a=>a>0&&a<255));
+  assert.equal(maskAt(mask,.2,.7),255);
+  assert.equal(maskAt(mask,.8,.2),0);
+});
+test('recutting a legacy 192 mask with holes preserves old geometry and uses the new resolution',()=>{
+  const parent=createActor({id:'p',assetId:'original',mask:maskPolygon(192,96,box(-.5,-.5,.4,.5))});
+  eraseActor(parent,maskPolygon(192,96,box(-.5,-.5,-.25,.5)));
+  const child=cutActor(parent,{id:'fresh',mask:maskPolygon(768,384,box(-.5,-.4,.5,.4))});
+  assert.equal(child.assetId,'original');
+  assert.equal(child.mask.w,768);
+  assert.equal(maskAt(child.mask,.1,.5),0);
+  assert.equal(maskAt(child.mask,.99,.5),0);
+  assert.equal(maskAt(child.mask,.5,.5),255);
+  assert.equal(parent.mask.w,192);
+  assert.equal(parent.holes.w,768);
+  assert.equal(maskAt(effectiveMask(parent),.5,.5),0);
+  assert.equal(resampleMask(parent.mask,192,96),parent.mask);
+  validateActorTree([parent]);
+});
+test('group recut uses each leaf native pixels and does not flatten independent images',()=>{
+  const left=createActor({id:'left',assetId:'a',mask:createMask(192,96)});
+  const group=createActor({id:'group',children:[left]});
+  const sub=cutGroup(group,{points:box(-50,-25,50,25),dims:()=>({width:100,height:50,source:{width:1024,height:512}}),newId:ids()});
+  assert.equal(sub.children[0].mask.w,768);
+  assert.equal(sub.children[0].assetId,'a');
+  assert.ok(left.holes);
+  validateActorTree([group]);
 });

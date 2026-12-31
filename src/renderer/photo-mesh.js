@@ -217,7 +217,7 @@ function maskTexture(item,slot,mask){
     image.data[i*4]=bytes[i];image.data[i*4+1]=bytes[i];image.data[i*4+2]=bytes[i];image.data[i*4+3]=255;
   }
   canvas.getContext('2d').putImageData(image,0,0);
-  texture=Texture.from(canvas);cache.set(slot,{mask,version,texture});return texture;
+  texture=Texture.from(canvas);texture.source.scaleMode='linear';cache.set(slot,{mask,version,texture});return texture;
 }
 // Masks live in the actor's own pixel space, so any depth of LiveCut can be
 // sampled from the same photograph without duplicating its pixels.

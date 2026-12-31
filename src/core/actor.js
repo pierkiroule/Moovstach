@@ -7,7 +7,7 @@ import {validateFlowField} from './flow.js';
 // One universal object: a photograph, a fragment, an animated fragment, a
 // group, a region taken from a group, a clone, a whole composition. Everything
 // is a clip with optional actor data, so every tool can act on anything.
-export const MAX_MASK = 192;
+export const MAX_MASK = 768;
 export const SOURCE_MODES = Object.freeze(['extract', 'duplicate']);
 
 const cache = new WeakMap();
@@ -17,6 +17,9 @@ export function maskSize(width, height) {
   const side = Math.min(MAX_MASK, longest);
   return {w: Math.max(1, Math.round(width * side / longest)), h: Math.max(1, Math.round(height * side / longest))};
 }
+
+// Logical actor dimensions are often capped at 260; use the actual texture when available.
+export function assetMaskSize(asset){return maskSize(asset.source?.width??asset.width,asset.source?.height??asset.height);}
 
 export function createMask(w, h, fill = 255) {
   if (!Number.isSafeInteger(w) || !Number.isSafeInteger(h) || w < 1 || h < 1) throw new TypeError('Invalid mask size');
@@ -38,7 +41,7 @@ export function maskBytes(mask) {
 
 export function maskFromBytes(w, h, bytes) {
   if (bytes.length !== w * h) throw new TypeError('Mask payload does not match its size');
-  return {w, h, data: encodeBytes(Uint8Array.from(bytes))};
+  const copy=Uint8Array.from(bytes),mask={w,h,data:encodeBytes(copy)};cache.set(mask,copy);return mask;
 }
 
 // Sample a mask with normalised coordinates (0..1), nearest neighbour.
@@ -56,28 +59,24 @@ export const maskEmpty = mask => !mask || !maskBytes(mask).some(v => v > 0);
 // reads as a living suture rather than a cut line.
 export function dilateMask(mask, radius = 0) {
   if (!mask || radius <= 0) return mask;
-  const {w, h} = mask, source = maskBytes(mask), pixels = Uint8Array.from(source);
-  const r = Math.max(1, Math.round(radius));
-  const horizontal = new Uint8Array(source.length);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      let value = 0;
-      for (let k = Math.max(0, x - r); k <= Math.min(w - 1, x + r); k++) {
-        value = Math.max(value, pixels[y * w + k]);
+  const {w,h}=mask,source=maskBytes(mask),r=Math.max(1,Math.round(radius));
+  // Sliding maximum: linear in the mask area, independent of seam width.
+  const horizontal=new Uint8Array(source.length),out=new Uint8Array(source.length);
+  const queue=new Int32Array(Math.max(w,h));
+  function line(input,target,offset,stride,n){
+    let head=0,tail=0,next=0;
+    for(let i=0;i<n;i++){
+      while(next<Math.min(n,i+r+1)){
+        const value=input[offset+next*stride];
+        while(tail>head&&input[offset+queue[tail-1]*stride]<=value)tail--;
+        queue[tail++]=next++;
       }
-      horizontal[y * w + x] = value;
+      while(tail>head&&queue[head]<i-r)head++;
+      target[offset+i*stride]=input[offset+queue[head]*stride];
     }
   }
-  const out = new Uint8Array(source.length);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      let value = 0;
-      for (let k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++) {
-        value = Math.max(value, horizontal[k * w + x]);
-      }
-      out[y * w + x] = value;
-    }
-  }
+  for(let y=0;y<h;y++)line(source,horizontal,y*w,1,w);
+  for(let x=0;x<w;x++)line(horizontal,out,x,w,h);
   return maskFromBytes(w, h, out);
 }
 
@@ -87,13 +86,32 @@ export function sameMaskSize(a, b) {
   return a && b && a.w === b.w && a.h === b.h;
 }
 
-function combine(a, b, op) {
-  if (!a) return b;
-  if (!b) return a;
-  if (!sameMaskSize(a, b)) throw new TypeError('Masks must share a size');
-  const x = maskBytes(a), y = maskBytes(b), out = new Uint8Array(x.length);
-  for (let i = 0; i < out.length; i++) out[i] = op(x[i], y[i]);
-  return maskFromBytes(a.w, a.h, out);
+// Legacy documents keep their encoded masks. When editing/composing with a new
+// higher-resolution contour, resample coverage in the same UV space.
+export function resampleMask(mask,w,h){
+  if(!mask||mask.w===w&&mask.h===h)return mask;
+  const source=maskBytes(mask),out=new Uint8Array(w*h);
+  for(let y=0;y<h;y++){
+    const sy=Math.max(0,Math.min(mask.h-1,(y+.5)*mask.h/h-.5)),y0=Math.floor(sy),y1=Math.min(mask.h-1,y0+1),fy=sy-y0;
+    for(let x=0;x<w;x++){
+      const sx=Math.max(0,Math.min(mask.w-1,(x+.5)*mask.w/w-.5)),x0=Math.floor(sx),x1=Math.min(mask.w-1,x0+1),fx=sx-x0;
+      const a=source[y0*mask.w+x0]*(1-fx)+source[y0*mask.w+x1]*fx;
+      const b=source[y1*mask.w+x0]*(1-fx)+source[y1*mask.w+x1]*fx;
+      out[y*w+x]=Math.round(a*(1-fy)+b*fy);
+    }
+  }
+  return maskFromBytes(w,h,out);
+}
+function combine(a,b,op){
+  if(!a)return b;
+  if(!b)return a;
+  if(!sameMaskSize(a,b)){
+    const w=Math.max(a.w,b.w),h=Math.max(a.h,b.h);
+    a=resampleMask(a,w,h);b=resampleMask(b,w,h);
+  }
+  const x=maskBytes(a),y=maskBytes(b),out=new Uint8Array(x.length);
+  for(let i=0;i<out.length;i++)out[i]=op(x[i],y[i]);
+  return maskFromBytes(a.w,a.h,out);
 }
 
 // Non-destructive erasing paints dabs into the mask bytes in place. The
@@ -143,24 +161,29 @@ export const subtractMasks = (a, b) => a
   ? combine(a, b, (x, y) => Math.round(x * (255 - y) / 255))
   : invertMask(b);
 
-// Rasterise a closed polygon given in normalised coordinates.
-export function maskPolygon(w, h, points) {
-  if (!Array.isArray(points) || points.length < 3) throw new TypeError('Polygon required');
-  const bytes = new Uint8Array(w * h);
-  const px = points.map(p => [(p.x + .5) * w, (p.y + .5) * h]);
-  for (let y = 0; y < h; y++) {
-    const cy = y + .5;
-    for (let x = 0; x < w; x++) {
-      const cx = x + .5;
-      let inside = false;
-      for (let i = 0, j = px.length - 1; i < px.length; j = i++) {
-        const [xi, yi] = px[i], [xj, yj] = px[j];
-        if ((yi > cy) !== (yj > cy) && cx < (xj - xi) * (cy - yi) / (yj - yi) + xi) inside = !inside;
+// Scanline fill with four vertical subpixel samples and exact horizontal
+// coverage. Avoids a polygon test for every pixel, including on mobile.
+export function maskPolygon(w,h,points){
+  if(!Array.isArray(points)||points.length<3)throw new TypeError('Polygon required');
+  if(w<1||h<1||w>MAX_MASK||h>MAX_MASK)throw new RangeError('Invalid mask dimensions');
+  const bytes=new Uint8Array(w*h),row=new Float32Array(w);
+  const px=points.map(p=>({x:(p.x+.5)*w,y:(p.y+.5)*h}));
+  const edges=px.map((a,i)=>[a,px[(i+1)%px.length]]).filter(([a,b])=>a.y!==b.y);
+  const minY=Math.max(0,Math.floor(Math.min(...px.map(p=>p.y)))),maxY=Math.min(h,Math.ceil(Math.max(...px.map(p=>p.y))));
+  for(let y=minY;y<maxY;y++){
+    row.fill(0);
+    for(let sub=0;sub<4;sub++){
+      const cy=y+(sub+.5)/4,intersections=[];
+      for(const [a,b] of edges)if((a.y>cy)!==(b.y>cy))intersections.push(a.x+(cy-a.y)*(b.x-a.x)/(b.y-a.y));
+      intersections.sort((a,b)=>a-b);
+      for(let i=0;i+1<intersections.length;i+=2){
+        const left=Math.max(0,intersections[i]),right=Math.min(w,intersections[i+1]);
+        for(let x=Math.floor(left);x<Math.ceil(right);x++)if(x>=0&&x<w)row[x]+=Math.max(0,Math.min(x+1,right)-Math.max(x,left));
       }
-      bytes[y * w + x] = inside ? 255 : 0;
     }
+    for(let x=0;x<w;x++)bytes[y*w+x]=Math.round(Math.min(4,row[x])*255/4);
   }
-  return maskFromBytes(w, h, bytes);
+  return maskFromBytes(w,h,bytes);
 }
 
 export function createActor({
@@ -199,7 +222,6 @@ export function cutActor(parent, {id, name, mask, mode = 'extract', phase = 0} =
   if (!parent) throw new TypeError('Parent actor required');
   if (!mask) throw new TypeError('Cut mask required');
   if (!SOURCE_MODES.includes(mode)) throw new TypeError('Invalid cut mode');
-  if (parent.mask && !sameMaskSize(parent.mask, mask)) throw new TypeError('Cut mask must match the parent mask');
   const visible = effectiveMask(parent);
   const childMask = visible ? composeMasks(visible, mask) : mask;
   const child = createActor({
@@ -212,7 +234,6 @@ export function cutActor(parent, {id, name, mask, mode = 'extract', phase = 0} =
 
 export function eraseActor(actor, mask) {
   if (!mask) throw new TypeError('Erase mask required');
-  if (actor.mask && !sameMaskSize(actor.mask, mask)) throw new TypeError('Erase mask must match the actor mask');
   actor.erase = unionMasks(actor.erase, mask);
   return actor;
 }
@@ -240,7 +261,7 @@ export function cutGroup(group, {points, mode = 'extract', newId, dims, unmap} =
   for (const leaf of leaves) {
     const size = dims(leaf.actor.assetId);
     if (!size || !(size.width > 0) || !(size.height > 0)) continue;
-    const {w, h} = leaf.actor.mask ?? maskSize(size.width, size.height);
+    const {w, h} = assetMaskSize(size);
     let inverse;
     try { inverse = invertMatrix(leaf.matrix); } catch { continue; }
     const normalized = points.map(p => {

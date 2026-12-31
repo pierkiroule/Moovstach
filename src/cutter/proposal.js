@@ -1,8 +1,9 @@
+import {MAX_MASK} from '../core/actor.js';
 import {selectionPolygon} from '../mosh/material.js';
 import {paintStroke,selectMask} from './segmentation.js';
 
 export function proposalSize(asset){
-  const k=Math.min(1,512/Math.max(asset.source.width,asset.source.height));
+  const k=Math.min(1,MAX_MASK/Math.max(asset.source.width,asset.source.height));
   return {width:Math.max(1,Math.round(asset.source.width*k)),height:Math.max(1,Math.round(asset.source.height*k))};
 }
 export function normalizedPoints(asset,points){

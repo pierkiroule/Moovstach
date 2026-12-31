@@ -61,6 +61,10 @@ groupe récursif, animé dans une boucle globale. Aucun serveur requis.
   Les filtres colorimétriques et déformations géométriques volontaires
   restent disponibles ; les anciennes données v4 restent lisibles.
 
+## Correctif v0.22.1
+- Le bouton Delete de la bibliothèque de fragments demande une confirmation unique et supprime la copie stockée, pas les instances collées.
+- Les masques utilisent les pixels de la texture, jusqu’à 768 px, avec couverture sous-pixel. Les anciens masques sont conservés sans migration obligatoire ; des grilles différentes sont combinées en coordonnées UV après interpolation. Les anciennes versions ne savent pas lire les nouveaux masques supérieurs à 192 px.
+
 ## Réserve de fragments (v0.12.1)
 
 - Importer place la photo sur la table sans remplir la réserve. Découper
@@ -108,7 +112,7 @@ groupe récursif, animé dans une boucle globale. Aucun serveur requis.
   optionnels : phase locale, sourceId (filiation LiveCut), sourceMode
   (extract ou duplicate), mask, holes, erase, matter. Photographie, fragment,
   fragment animé, groupe, région prélevée, clone et composition sont des acteurs.
-- Les masques sont **non destructifs** : bitmap 8 bits de 192 px au maximum,
+- Les masques sont **non destructifs** : bitmap 8 bits, 768 px au maximum depuis v0.22.1 (192 px pour les anciennes versions),
   encodé en base64 pur (identique en Node et dans le navigateur), exprimé dans
   l'espace pixel de la ressource photographique. Aucune copie de pixels.
 - `mask` = matière visible, `holes` = découpe (extract), `erase` = gomme.

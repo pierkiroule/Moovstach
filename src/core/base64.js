@@ -7,6 +7,7 @@ LOOKUP['='.charCodeAt(0)] = 0;
 // without btoa/Buffer and without touching the DOM.
 export function encodeBytes(bytes) {
   if (!(bytes instanceof Uint8Array)) throw new TypeError('Bytes required');
+  if(typeof bytes.toBase64==='function')return bytes.toBase64();
   let out = '';
   for (let i = 0; i < bytes.length; i += 3) {
     const a = bytes[i], b = bytes[i + 1], c = bytes[i + 2];
@@ -21,6 +22,7 @@ export function encodeBytes(bytes) {
 export function decodeBytes(text) {
   if (typeof text !== 'string') throw new TypeError('Base64 string required');
   if (text.length % 4) throw new TypeError('Invalid base64 length');
+  if(typeof Uint8Array.fromBase64==='function')return Uint8Array.fromBase64(text);
   const pad = text.endsWith('==') ? 2 : text.endsWith('=') ? 1 : 0;
   const out = new Uint8Array((text.length / 4) * 3 - pad);
   let o = 0;
