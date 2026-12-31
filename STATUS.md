@@ -1,4 +1,6 @@
 # Statut — 2026-12-31
+## v0.18.1 — Correctif rendu production
+- Enregistrement explicite des extensions Pixi graphics, mesh et text avant Application.init pour préserver le rendu en build de production. WebGL seul (le fallback Canvas ne prend pas en charge les shaders Mesh personnalisés) ; message clair si indisponible.
 ## v0.18.0 — DaliCut
 - Identité DaliCut, logo moustache-ciseaux statique, accueil aéré et guide FR/EN en liste.
 - Navigation persistante Cut / Stick / Loop / Export, Library et Keep. Montage, titres, transitions et export vidéo dans Export. Interface anglaise.

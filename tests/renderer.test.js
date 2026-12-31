@@ -95,3 +95,9 @@ test('fullscreen portrait export is centered without stretching at any screen ra
   }
   assert.throws(()=>portraitCrop(0,100),/Dimensions/);
 });
+
+test('production renderer explicitly retains Pixi mesh, graphics and text extensions', async()=>{
+  const {readFileSync}=await import('node:fs');
+  const source=readFileSync(new URL('../src/renderer/pixi-renderer.js',import.meta.url),'utf8');
+  for(const name of ['graphics','mesh','text'])assert.ok(source.includes("import 'pixi.js/"+name+"'"));
+});

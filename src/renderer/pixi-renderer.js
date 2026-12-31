@@ -1,3 +1,8 @@
+// Register the rendering pipes explicitly before Application.init. Vite's production
+// tree-shaking must not discard the mesh and text side-effect modules.
+import 'pixi.js/graphics';
+import 'pixi.js/mesh';
+import 'pixi.js/text';
 import {Application,Container,Graphics,Rectangle,Text} from 'pixi.js';
 import {evaluateScene} from '../core/index.js';
 import {motionFromRest} from '../mosh/material.js';
@@ -33,7 +38,7 @@ export class MoovRenderer {
     this.#app=new Application();
     await this.#app.init({width:Math.max(1,host.clientWidth),height:Math.max(1,host.clientHeight),
       resolution:Math.min(devicePixelRatio||1,2),autoDensity:true,antialias:true,
-      background:0xe8e5de,preference:'webgl',autoStart:false});
+      background:0xe8e5de,preference:['webgl'],failIfMajorPerformanceCaveat:false,autoStart:false});
     host.appendChild(this.canvas);
     this.canvas.setAttribute('aria-label','DaliCut collage canvas, portrait 9:16');
     this.#viewport=new Container();

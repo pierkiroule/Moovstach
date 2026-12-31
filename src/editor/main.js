@@ -1642,7 +1642,7 @@ async function start(){
     requestAnimationFrame(tick);
   };requestAnimationFrame(tick);
 }
-start().catch(e=>{message('Rendering unavailable: '+e.message);$('empty').querySelector('span').textContent='WebGL is required to work with photos.';});
+start().catch(e=>{message('Rendering unavailable: '+e.message);$('empty').querySelector('strong').textContent='Graphics unavailable';$('empty').querySelector('span').textContent='DaliCut requires WebGL. Use a browser with graphics acceleration enabled.';$('start-import').hidden=true;for(const id of ['phase-cut','phase-compose','phase-animate','phase-mount','top-library','top-keep','add-photo','tools-toggle','project-toggle','fullscreen-toggle'])$(id).disabled=true;});
 
 if(import.meta.env.PROD&&'serviceWorker' in navigator){
   window.addEventListener('load',()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('offline-status').textContent='Library available offline.';}).catch(()=>{$('offline-status').textContent='Offline cache unavailable.';}),{once:true});
