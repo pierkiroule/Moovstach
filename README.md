@@ -27,3 +27,5 @@ npm run build
 ```
 
 The MoovCore lab remains available at /core-lab.html. See SPEC.md and STATUS.md for implementation history.
+
+Touch shortcuts: swipe across the top steps; swipe up on the bottom handle to open materials (down to close). Hold an object for quick actions, or right-click on desktop. Double-tap a group to enter it, or empty space to center the view. Drag a saved fragment onto the scene. The scene library offers independent copies; Undo/Redo also works for film shots and their presentation settings.

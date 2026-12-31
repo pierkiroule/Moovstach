@@ -8,6 +8,7 @@ import {stopMotionPhase} from '../mosh/cadence.js';
 import {gradeOf} from '../mosh/presets.js';
 import {download,recordingSupport,recordLoop,timestamp} from '../export/output.js';
 
+import {EditHistory} from './history.js';
 import {setControlIcon} from './ui-icons.js';
 
 const $=id=>document.getElementById(id);
@@ -33,7 +34,7 @@ export class FilmStudio {
       const data=JSON.parse(localStorage.getItem(KEY)||'null');
       if(data){this.shots=validateFilm(data.shots);this.sound=data.sound??null;}
     }catch{this.message('The local film cannot be read.');}
-    this.selected=this.shots[0]?.id??null;
+    this.selected=this.shots[0]?.id??null;this.history=new EditHistory(24);this.presentationEdit=null;
     $('film-add').onclick=()=>this.add();
     $('film-play').onclick=()=>this.play();
     $('film-scrub').oninput=e=>{this.pause();this.seek(Number(e.target.value));};
@@ -97,9 +98,22 @@ export class FilmStudio {
       }catch(error){for(const key of [...assets.ids()])assets.remove(key);throw error;}
     }
   }
+  snapshot(){return {shots:structuredClone(this.shots),selected:this.selected,time:this.time};}
+  undo(){return this.restoreHistory('undo');}
+  redo(){return this.restoreHistory('redo');}
+  async restoreHistory(direction){
+    if(this.busy||!this.active)return;
+    const next=this.history[direction](this.snapshot());if(!next)return;
+    this.presentationEdit=null;this.pause();this.renderer.clearMorph();
+    if(next.shots.some(s=>!this.scenes.some(scene=>scene.id===s.sceneId))){this.history.clear();this.message('Undo unavailable: a referenced scene was deleted.');this.ui();return;}
+    this.shots=next.shots;this.selected=next.selected;this.time=next.time;this.persist();this.busy=true;this.ui();
+    try{await this.prepare();}catch(error){this.message(error.message);}
+    finally{this.busy=false;this.seek(Math.min(next.time,filmDuration(this.shots)));this.ui();}
+  }
   async edit(fn){
     if(this.busy)return;this.pause();this.renderer.clearMorph();
-    try{this.shots=fn();this.persist();this.busy=true;this.ui();await this.prepare();}
+    const before=this.snapshot();this.presentationEdit=null;
+    try{this.shots=fn();if(JSON.stringify(before.shots)!==JSON.stringify(this.shots))this.history.commit(before);this.persist();this.busy=true;this.ui();await this.prepare();}
     catch(error){this.message(error.message);}
     finally{this.busy=false;this.select(this.selected);this.ui();}
   }
@@ -114,7 +128,12 @@ export class FilmStudio {
   presentation(changes){
     if(this.busy||!this.selected)return;
     const morphChange=Object.hasOwn(changes,'transition')||Object.hasOwn(changes,'morphDurationMs')||Object.hasOwn(changes,'morphFluidity');
+    const before=this.snapshot(),key=this.selected+':'+Object.keys(changes).join(','),now=performance.now();
     this.pause();this.shots=updateShotPresentation(this.shots,this.selected,changes);
+    if(JSON.stringify(before.shots)!==JSON.stringify(this.shots)){
+      if(this.presentationEdit?.key!==key||now-this.presentationEdit.time>750||!['title','morphFluidity'].some(k=>Object.hasOwn(changes,k)))this.history.commit(before);
+      this.presentationEdit={key,time:now};
+    }
     this.persist();this.lastPose=null;
     const index=this.shots.findIndex(s=>s.id===this.selected),shot=this.shots[index],next=this.shots[index+1];
     let start=0;for(let i=0;i<index;i++)start+=this.shots[i].durationMs;
@@ -123,7 +142,7 @@ export class FilmStudio {
       // leaving an apparently inert slider at the beginning of a scene.
       this.time=start+shot.durationMs-.01;
     }else if(shotAt(this.shots,this.time)?.shot.id!==this.selected)this.time=start;
-    this.syncMorphControls(shot,index);this.draw();this.progress();
+    this.syncMorphControls(shot,index);this.draw();this.progress();this.onState?.();
   }
   syncMorphControls(shot,index){
     const show=shotPresentation(shot).transition==='morph',next=shot?this.shots[index+1]:null,settings=morphSettings(shot);
@@ -151,7 +170,7 @@ export class FilmStudio {
     this.edit(()=>setShotDuration(this.shots,this.selected,Math.round(seconds*1000)));
   }
   select(id){
-    this.selected=id;let time=0;
+    this.presentationEdit=null;this.selected=id;let time=0;
     for(const s of this.shots){if(s.id===id)break;time+=s.durationMs;}
     this.seek(id?time:0);this.ui();
   }

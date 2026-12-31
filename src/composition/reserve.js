@@ -23,3 +23,7 @@ export function snapCenter(transform,others,tolerance=7){
   const x=nearest(transform.x,[SCENE.width/2,...others.map(t=>t.x)]),y=nearest(transform.y,[SCENE.height/2,...others.map(t=>t.y)]);
   return {...transform,x:Math.abs(x-transform.x)<=tolerance?x:transform.x,y:Math.abs(y-transform.y)<=tolerance?y:transform.y};
 }
+export function snapRotation(rotation,tolerance=5*Math.PI/180){
+  const step=Math.PI/4,nearest=Math.round(rotation/step)*step;
+  return Math.abs(nearest-rotation)<=tolerance?nearest:rotation;
+}

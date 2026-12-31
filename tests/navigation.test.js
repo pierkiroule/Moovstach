@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {adjacentPhase,swipeDirection,doubleTap,radialCenter,copyMediaDocument} from '../src/editor/navigation.js';
+import {snapRotation} from '../src/composition/reserve.js';
+test('swipes travel in order and do not wrap',()=>{assert.equal(adjacentPhase('compose',-1),'animate');assert.equal(adjacentPhase('cut',1),'cut');assert.equal(adjacentPhase('mount',-1),'mount');assert.equal(swipeDirection(-60,12),-1);assert.equal(swipeDirection(60,55),0);assert.equal(swipeDirection(0,-50,'y'),-1);});
+test('a double tap must be nearby and fast, and radial actions stay in the viewport',()=>{const a={id:null,time:1,x:10,y:15};assert.ok(doubleTap(a,{...a,time:300,x:30}));assert.equal(doubleTap(a,{...a,time:400}),false);assert.equal(doubleTap(a,{...a,x:90}),false);assert.deepEqual(radialCenter({x:1,y:800},360,800),{x:105,y:695});});
+test('rotation snaps only near a 45 degree angle',()=>{assert.equal(snapRotation(.8),Math.PI/4);assert.equal(snapRotation(.3),.3);assert.equal(snapRotation(-.8),-Math.PI/4);});
+test('duplicating a scene assigns independent media IDs and preserves internal sharing',async()=>{const original={assets:[{mediaId:'a',donorId:'b'},{mediaId:'a'}],audio:{mediaId:'c'}};let n=0;const store={get:async id=>id,put:async()=>String(++n),remove:async()=>{}};const copy=await copyMediaDocument(original,store);assert.deepEqual(copy.document,{assets:[{mediaId:'1',donorId:'2'},{mediaId:'1'}],audio:{mediaId:'3'}});assert.deepEqual(copy.mediaIds,['1','2','3']);assert.equal(original.assets[0].mediaId,'a');});
+test('a missing source rolls back partially copied media',async()=>{const removed=[];await assert.rejects(copyMediaDocument({assets:[{mediaId:'a'},{mediaId:'missing'}]},{get:async id=>id==='a'?'blob':null,put:async()=>'copy',remove:async id=>removed.push(id)}),/Missing media/);assert.deepEqual(removed,['copy']);});

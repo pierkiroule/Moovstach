@@ -1,4 +1,8 @@
 # Statut — 2026-12-31
+## v0.22.0 — Navigation tactile
+- Raccourcis facultatifs : balayage des étapes, tiroir bibliothèque, glisser-déposer des fragments, menu radial, double-tap recentrage (ou entrée de groupe), alignement angulaire et duplication indépendante des scènes.
+- Annuler/rétablir étendu aux plans et transitions du montage ; la piste audio reste gérée séparément. Découpes et scènes toujours sauvegardées automatiquement, sans nouvelle dépendance.
+
 ## v0.21.0 — Transition Morph
 - Montage : transition organique entre deux scènes animées indépendantes, mêmes fragments ou non. Réglages Duration (0,5–5 s, défaut 3 s) et Fluidity, prévisualisation, titres non déformés, durée totale du film inchangée.
 - Deux textures WebGL temporaires bornées à 2 MP chacune ; caches de poses à cadence artistique, shader déterministe, rendu commun aperçu/export. Aucune IA/dépendance, format de scène inchangé, réglages facultatifs du film rétrocompatibles.

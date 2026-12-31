@@ -1,7 +1,7 @@
 // A tap is selection, not manipulation. Keep the contextual controls stable
 // until a piece actually moves; other gesture types are deliberate drawing.
 export function gestureHidesChrome(gesture){
-  return !!gesture&&(!['compose','record'].includes(gesture.kind)||!!gesture.moved);
+  return !!gesture&&(!['compose','record','background'].includes(gesture.kind)||!!gesture.moved);
 }
 
 // Resting chrome can fade, but never when validation or a tool needs attention.

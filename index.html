@@ -42,6 +42,7 @@
         <div class="empty" id="empty"><strong>Build a collage</strong><span>Import a photo or choose a fragment.</span><button data-icon="images" id="start-import" class="primary">+ Images</button></div>
       </div>
       <div id="bottom-panel" class="bottom-panel">
+      <button id="library-handle" class="grab-handle" aria-label="Open material library" title="Swipe up or tap to open library"><span></span></button>
       <div id="action-strip" class="action-strip">
         <div class="selection-line"><strong id="selection-name"></strong><span id="active-tool"></span></div>
         <div id="selection-actions" class="selection-actions">
@@ -154,6 +155,7 @@
       </div>
     </section>
     <aside id="reserve-tray" hidden>
+      <button id="library-drawer-handle" class="grab-handle" aria-label="Close library" title="Swipe down or tap to close"><span></span></button>
       <div class="tray-head"><h2 id="library-title">Library</h2><button id="reserve-import" data-icon="images" class="primary icon-only" aria-label="Add images" title="Add images">＋</button><button id="reserve-style-toggle" data-icon="palette" aria-label="Material style" aria-expanded="false" class="icon-only" title="Material style">◐</button><button id="reserve-close" data-icon="chevron" aria-label="Close library" class="icon-only" title="Close library">⌄</button></div>
       <nav class="library-modes" aria-label="Library sections"><button id="library-mode-matter" aria-pressed="true">Materials</button><button id="library-mode-scene" aria-pressed="false">Scenes</button></nav>
       <nav id="palette-tabs" class="palette-tabs" aria-label="Materials">
@@ -177,6 +179,14 @@
         <p class="note" id="library-status"></p>
       </section>
     </aside>
+    <div id="radial-menu" role="group" aria-label="Quick object actions" hidden>
+      <button id="radial-cut" data-icon="cut">Cut</button>
+      <button id="radial-copy" data-icon="compose">Copy</button>
+      <button id="radial-loop" data-icon="animate">Loop</button>
+      <button id="radial-group" data-icon="layers">Group all</button>
+      <button id="radial-keep" data-icon="save">Keep</button>
+      <button id="radial-close" aria-label="Close quick actions">✕</button>
+    </div>
     <section id="matter-menu" class="floating-panel" hidden aria-label="Object actions">
       <div class="tray-head"><strong id="matter-name">Object</strong><button id="matter-close" aria-label="Close menu">✕</button></div>
       <div class="matter-grid">
@@ -219,6 +229,7 @@
       <button id="pieces-toggle" aria-expanded="false">Objects</button>
       <button id="fit-view" title="Center scene">⌖ Center</button>
       <label class="file-action">Open project<input id="project-file" type="file" accept=".dalicut,.daliloop,application/json,text/plain"></label>
+      <button id="project-duplicate">Duplicate scene</button>
       <button id="project-new">New scene</button>
       <p class="note" id="offline-status"></p>
       <details id="look-toggle"><summary>Colors</summary>      <div class="workshop-actions binder-controls" id="binder-controls" hidden>
