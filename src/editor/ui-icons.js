@@ -2,6 +2,8 @@
 // All shapes are local, 24 × 24, monochrome and inherit the button colour.
 export const ICONS=Object.freeze({
   spark:'<path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2L12 2ZM20 16v6m-3-3h6"/>',
+  draw:'<path d="m4 20 4-1L20 7l-4-4L4 15zM13 6l5 5"/>',
+  sound:'<path d="M3 12h2m3-5v10m4-15v20m4-15v10m3-5h2"/>',
   text:'<path d="M4 5h16M12 5v15M8 20h8"/>',
   images:'<rect x="3" y="5" width="15" height="15" rx="3"/><path d="M7 5V3h12a2 2 0 0 1 2 2v12M3 16l5-5 4 4 3-3 3 3"/><circle cx="13" cy="9" r="1"/>',
   cut:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.2 8.2 20 20M8.2 15.8 20 4M14 14l-2-2"/>',
@@ -30,9 +32,9 @@ export const ICONS=Object.freeze({
 });
 
 export const GUIDE=Object.freeze([
-  {id:'cut',label:'Cut',text:'Choose an image. Trace a shape or use a stencil. Confirm to keep the fragment automatically, then cut again.',fr:'Choisis une image. Trace une forme ou utilise un emporte-pièce. Valide pour conserver automatiquement le fragment, puis découpe à nouveau.'},
+  {id:'cut',label:'Cut',text:'Choose an image and trace a shape, or create Text and Draw. Done saves a fragment.',fr:'Choisis une image et trace une forme, ou utilise Text et Draw. Done conserve le fragment.'},
   {id:'compose',label:'Stick',text:'Tap a fragment in Library. Move, resize and rotate with the handles.',fr:'Touche un fragment dans Library. Déplace, redimensionne et tourne avec les poignées.'},
-  {id:'animate',label:'Loop',text:'Tap to freeze an object; drag or use its handles and release to loop.',fr:'Touche une pièce pour figer la scène, manipule-la puis relâche pour créer sa boucle.'},
+  {id:'animate',label:'Loop',text:'Tap to freeze an object; drag and release to loop. Draw a living line, or add Effects and Sound.',fr:'Touche une pièce pour figer la scène, manipule-la puis relâche pour créer sa boucle. Dessine un trait vivant ou ajoute Effects et Sound.'},
   {id:'export',label:'Export',text:'Tap Add scene and choose saved scenes. Play your film, then export.',fr:'Touche Add scene et choisis tes scènes sauvegardées. Regarde ton film, puis exporte.'},
   {id:'reserve',label:'Library',text:'Tap Library to find your images, fragments, shapes and scenes.',fr:'Touche Library pour retrouver tes images, fragments, formes et scènes.'},
   {id:'new',label:'New scene',text:'Start another collage. Your scenes, cuts and library are saved automatically on this device.',fr:'Commence un autre collage. Scènes, découpes et bibliothèque sont sauvegardées automatiquement sur cet appareil.'}

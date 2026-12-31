@@ -9,7 +9,8 @@ import {motionFromRest} from '../mosh/material.js';
 import {materialFrames} from '../mosh/deform.js';
 import {sampleShape} from '../mosh/loop-record.js';
 import {fitViewport,screenToScene,SCENE,withinScene,portraitCrop} from './geometry.js';
-import {createPhotoMesh,photoSoftness,photoMask,destroyPhotoMesh} from './photo-mesh.js';
+import {createPhotoMesh,photoSoftness,photoMask,photoCreative,destroyPhotoMesh} from './photo-mesh.js';
+import {creativePose} from '../core/creative.js';
 import {effectiveMask,maskAt,maskEmpty} from '../core/actor.js';
 import {createMorphPass,morphResolution} from './morph-pass.js';
 
@@ -101,7 +102,7 @@ export class MoovRenderer {
     this.#last=[project,phase,selectedId,effects,lasso,shapes,options];this.#lastPhase=phase;
     this.#clearMorph();
     this.#frames=this.#paintScene({viewport:this.#viewport,paper:this.#paper,art:this.#art,overlay:this.#overlay,
-      assets:this.#assets,sprites:this.#sprites},project,phase,selectedId,lasso,shapes,options);
+      assets:this.#assets,sprites:this.#sprites},project,phase,selectedId,lasso,shapes,{...options,effects});
     this.#renderFilm(options.film);
     this.#app.render();
     if(this.#recording)this.#copyRecording();
@@ -117,7 +118,9 @@ export class MoovRenderer {
       viewport.scale.set(this.#view.scale);
     }
     const pulse=options.pulse??1;
-    const evaluate=(roots,shapeMap,p)=>materialFrames(evaluateScene(roots,p),id=>assets.get(id),id=>sampleShape(shapeMap.get(id),p),()=>pulse);
+    const poses=new Map();
+    const pose=f=>{if(!poses.has(f.id))poses.set(f.id,creativePose(options.effects?.get(f.id)?.creative,phase,{sample:options.audioSampleIds?.includes(f.id)?options.audioSample??null:null,staticView:options.staticCreative,kind:assets.get(f.clip.assetId)?.matter?.kind,durationMs:project.durationMs,inkDurationMs:assets.get(f.clip.assetId)?.matter?.durationMs}));return poses.get(f.id);};
+    const evaluate=(roots,shapeMap,p)=>materialFrames(evaluateScene(roots,p),id=>assets.get(id),id=>sampleShape(shapeMap.get(id),p),f=>pulse*pose(f).scale);
     const frames=evaluate(project.roots,shapes,phase);
     // Classical collage: only the paper and the masked photographic layers.
     // No binder, feedback, healing patches, pixel flow or trails, including
@@ -136,7 +139,7 @@ export class MoovRenderer {
       const image=assets.styleTexture?.(asset.id)??asset.texture;
       if(image&&item.displayTexture!==image){item.shader.resources.uImage=image.source;item.displayTexture=image;}
       photoSoftness(item,0,options.grade??null);
-      photoMask(item,frame.clip);
+      photoMask(item,frame.clip);const creative=pose(frame);photoCreative(item,creative);
       const atRest=asset.material&&frame.parentId&&motionFromRest(frame,asset.material.rest,asset.width,asset.height).magnitude<.00001;
       item.mesh.visible=!atRest;item.mesh.alpha=(options.focusIds&&!options.focusIds.has(frame.id))?0.24:1;
       if(!atRest)updateMesh(item,frame.map);
@@ -191,9 +194,9 @@ export class MoovRenderer {
       if(state.assets!==entry.assets){clearSceneMeshes(state);state.assets=entry.assets;state.renderKey=null;}
       // Artistic stop-motion has fewer distinct poses than the video clock.
       // Keep the offscreen pose until the phase, camera or grade changes.
-      const camera=entry.camera??this.#view,key=[entry.project,entry.assets,entry.phase,entry.shapes,entry.grade,camera.x,camera.y,camera.scale];
+      const camera=entry.camera??this.#view,key=[entry.project,entry.assets,entry.phase,entry.shapes,entry.effects,entry.grade,camera.x,camera.y,camera.scale];
       if(state.renderKey?.every((value,i)=>value===key[i]))return;
-      this.#paintScene(state,entry.project,entry.phase,null,[],entry.shapes,{camera:entry.camera,grade:entry.grade});
+      this.#paintScene(state,entry.project,entry.phase,null,[],entry.shapes,{camera:entry.camera,grade:entry.grade,effects:entry.effects});
       this.#app.renderer.render({container:state.viewport,target,clear:true});
       state.renderKey=key;
     };

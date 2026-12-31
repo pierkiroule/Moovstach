@@ -3,6 +3,12 @@
 Matière photographique vivante : sélectionner, modeler, boucler, imbriquer. Un MoovClip est une pièce ou un
 groupe récursif, animé dans une boucle globale. Aucun serveur requis.
 
+# Matières créatives (v0.24.0)
+
+- Text et Draw émettent des ressources transparentes autonomes, comme les fragments photo. Cut ne modifie pas la scène ; Stick ajoute une pièce statique ; Loop ajoute une pièce à révélation temporelle. L’horodatage normalisé et la durée du geste sont conservés dans le document v6. Les anciennes versions v2–v5 sont migrées sans transformation des scènes.
+- Une texture de temps est fabriquée à la demande (768 px max) ; le shader de collage commun applique apparition et déformation, y compris en montage et transition Morph. Les effets ne remplacent pas les pistes de mouvement.
+- Le son actif pilote les fragments réactifs en direct ; un cycle de 64 niveaux bornés est conservé dans leur effet et rejoué sans microphone en montage. Les données acoustiques brutes ne sont pas ajoutées au document. Simple/Expert ne modifie pas les données de création.
+
 ## Animation et montage enrichis (v0.17.0)
 
 - Poignées tactiles sur les pièces sélectionnées dans Animer. Au repos, elles modifient la pose sans écraser les pistes existantes ; en enregistrement, elles alimentent le Record Looper. Pas de poignées dans la projection ou l’export.

@@ -13,6 +13,7 @@
   <header>
     <button data-icon="cut" id="phase-toggle" hidden aria-expanded="false" aria-controls="phase-tabs">Cut</button>
     <span id="autosave-state" role="status" aria-live="polite" title="Changes are saved on this device">Autosave</span>
+    <button id="mode-toggle" aria-pressed="false" title="Switch to Expert mode">Simple</button>
     <div class="top-actions">
       <button id="help-open" data-icon="help" class="icon-only" aria-label="Home and guide" title="Home and guide">Guide</button>
       <button id="undo-top" data-icon="undo" aria-label="Undo" class="icon-only" title="Undo">↶</button>
@@ -120,7 +121,7 @@
           <button id="film-up" aria-label="Move earlier">←</button><button id="film-down" aria-label="Move later">→</button>
           <button id="film-duplicate" aria-label="Duplicate scene">Copy</button><button id="film-remove" aria-label="Remove from film">✕</button>
         </div>
-        <details id="film-presentation" hidden>
+        <details id="film-presentation" class="expert-only" hidden>
           <summary>Text and transition</summary>
           <div class="film-presentation-fields">
             <label>Title / text <textarea id="film-title" maxlength="140" rows="2" placeholder="Write on this scene"></textarea></label>
@@ -143,8 +144,20 @@
         <div class="film-add-row"><button data-icon="export" id="film-export-mp4" class="primary">Export MP4</button><button data-icon="export" id="film-export-webm" hidden>Export WebM</button><button id="film-cancel" hidden>Cancel</button></div>
         <progress id="film-progress" value="0" max="1" hidden></progress><p id="film-format-note" class="note"></p>
       </section>
+      <section id="ink-tools" hidden aria-label="Drawing tools">
+        <p id="ink-hint">Draw on the scene. Tap Done to keep it.</p>
+        <div class="ink-controls">
+          <label>Color <input id="ink-color" type="color" value="#202138" aria-label="Drawing color"></label>
+          <label>Size <select id="ink-width"><option value="3">Fine</option><option value="7" selected>Medium</option><option value="14">Wide</option></select></label>
+          <button id="ink-undo" aria-label="Undo stroke">Undo</button>
+          <button id="ink-cancel">Cancel</button><button id="ink-done" class="primary">Done ✓</button>
+        </div>
+      </section>
       <nav class="drawer-tabs" aria-label="Show controls">
         <button id="add-photo" data-icon="images" class="primary icon-only" aria-label="Add images" title="Add images"><span aria-hidden="true">＋</span> Images</button>
+        <button id="add-text" data-icon="text" class="icon-only" aria-label="Create text">Text</button>
+        <button id="add-drawing" data-icon="draw" class="icon-only" aria-label="Draw on scene">Draw</button>
+        <button id="loop-sound" data-icon="sound" class="icon-only" aria-label="Sound source" hidden>Sound</button>
         <button id="reserve-toggle" data-icon="reserve" class="primary icon-only" aria-expanded="false" aria-label="Library" title="Library"><span aria-hidden="true">▤</span> Library</button>
         <button id="save-scene" data-icon="save" class="primary icon-only" title="Keep scene" aria-label="Keep scene" hidden><span aria-hidden="true">✓</span> Keep</button>
         <button id="tools-toggle" data-icon="tools" aria-expanded="false" aria-controls="tool-drawer" class="icon-only" aria-label="Tools" title="Tools">Tools ▴</button>
@@ -191,14 +204,14 @@
       <div class="tray-head"><strong id="matter-name">Object</strong><button id="matter-close" aria-label="Close menu">✕</button></div>
       <div class="matter-grid">
         <button id="matter-copy">Duplicate</button>
-        <button id="matter-erase">Eraser</button>
+        <button id="matter-erase" class="expert-only">Eraser</button>
         <button id="matter-flow" hidden>Object motion</button>
-        <button id="matter-text">Text cut</button>
+        <button id="matter-text" class="expert-only">Text cut</button>
         <button id="assisted-cut">Assisted cut</button>
         <button id="remove" class="danger">Delete</button>
       </div>
       <section id="scene-controls">
-        <div class="mosh-options" id="fx" hidden>
+        <div class="mosh-options expert-only" id="fx" hidden>
           <label>Motion style <select id="style"><option value="0" selected>Rigid</option><option value="1">Elastic</option><option value="2">Soft</option></select></label>
           <label>Intensity <input id="intensity" type="range" min="0" max="100" value="65"></label>
         </div>
@@ -208,7 +221,7 @@
           <button id="ungroup" disabled>Ungroup</button><button id="reset-loop" disabled>Clear loop</button>
           <button id="clear-flow" disabled>Clear flow</button>
         </div>
-              <div class="workshop-actions advanced-only" id="compose-actions" hidden>
+              <div class="workshop-actions advanced-only expert-only" id="compose-actions" hidden>
         <button id="model" aria-pressed="false">Shape</button>
         <button id="magnet" aria-pressed="true">Snap</button>
         <button id="flip-h">Flip ↔</button>
@@ -226,25 +239,26 @@
       <div class="tray-head"><strong>My project</strong><button id="project-close" aria-label="Close">✕</button></div>
       <button id="save-shortcut" class="primary" hidden>Keep scene</button>
       <button id="scene-library" hidden>My scenes</button>
-      <button id="group-collage" hidden>Group collage</button>
+      <button id="group-collage" class="expert-only" hidden>Group collage</button>
       <button data-icon="export" id="export-open" aria-haspopup="dialog">Image / project</button>
       <button id="pieces-toggle" aria-expanded="false">Objects</button>
+      <button id="project-guide">Guide FR / EN</button>
       <button id="fit-view" title="Center scene">⌖ Center</button>
       <label class="file-action">Open project<input id="project-file" type="file" accept=".dalicut,.daliloop,application/json,text/plain"></label>
       <button id="project-duplicate">Duplicate scene</button>
       <button id="project-new">New scene</button>
       <p class="note" id="offline-status"></p>
-      <details id="look-toggle"><summary>Colors</summary>      <div class="workshop-actions binder-controls" id="binder-controls" hidden>
+      <details id="look-toggle" class="expert-only"><summary>Colors</summary>      <div class="workshop-actions binder-controls" id="binder-controls" hidden>
         <label>Mood <select id="preset" aria-label="Artistic mood"></select></label>
       </div>
 </details>
-      <details id="project-settings"><summary>Duration and frame rate</summary>
+      <details id="project-settings" class="expert-only"><summary>Duration and frame rate</summary>
         <label class="row">Loop duration <span><input id="duration" type="number" min="1" max="60" step="1" value="4" aria-label="Cycle duration"> s</span></label>
                 <label class="cadence">Frame rate <select id="cadence" aria-label="Stop-motion frame rate"><option value="4">4 fps</option><option value="8" selected>8 fps</option><option value="12">12 fps</option><option value="30">30 fps</option></select></label>
       </details>
-      <button id="navigate-toggle" aria-pressed="false">Navigate canvas</button>
-      <button id="frames-toggle" aria-pressed="false">Camera frames</button>
-      <button id="sound-open" aria-haspopup="dialog">Scene reactive audio</button>
+      <button id="navigate-toggle" class="expert-only" aria-pressed="false">Navigate canvas</button>
+      <button id="frames-toggle" class="expert-only" aria-pressed="false">Camera frames</button>
+      <button id="sound-open" class="expert-only" aria-haspopup="dialog">Scene sound settings</button>
     </section>
 
   </main>
@@ -278,10 +292,21 @@
       <p class="note" id="audio-status">Audio stays on your device and accompanies video export.</p>
     </div>
   </dialog>
+  <dialog id="text-sheet" aria-labelledby="text-title">
+    <div class="sheet-head"><h2 id="text-title">Text</h2><button id="text-close" aria-label="Close">×</button></div>
+    <label>Write <input id="creative-text" maxlength="120" type="text" placeholder="Your words"></label>
+    <label>Color <input id="text-color" type="color" value="#202138"></label>
+    <label>Font <select id="creative-font"><option value="sans">Sans</option><option value="serif">Serif</option><option value="mono">Mono</option><option value="slab">Slab</option></select></label>
+    <button id="text-add" class="primary">Done ✓</button>
+  </dialog>
   <dialog id="motion-sheet" aria-labelledby="motion-title">
     <div class="sheet-head"><h2 id="motion-title">Motion effect</h2><button id="motion-close" aria-label="Close">×</button></div>
-    <label>Motion <select id="motion-preset"></select></label>
-    <p class="note">Replaces this object's motion loop. Can be undone.</p>
+    <label>Movement <select id="motion-preset"></select></label>
+    <label>Appearance <select id="creative-preset"></select></label>
+    <label>Intensity <input id="creative-amount" type="range" min="0" max="100" value="35"></label>
+    <label class="expert-only">Speed <select id="creative-speed"><option value="0.5">Slow</option><option value="1" selected>Normal</option><option value="2">Fast</option></select></label>
+    <label class="reactive-row"><input id="creative-reactive" type="checkbox"> Sound reactive</label>
+    <p id="creative-note" class="note">Sound reacts live. The latest response is saved with the loop.</p>
     <button id="motion-apply" class="primary">Apply</button>
   </dialog>
   <dialog id="welcome" aria-labelledby="welcome-name">

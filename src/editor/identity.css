@@ -209,3 +209,30 @@ body.chrome-quiet .drawer-tabs:not(:hover):not(:focus-within) {opacity:1}
 #validate-cut {min-height:48px;flex:1}
 #film-add {min-height:48px;flex:1}
 #film-presentation summary,#film-panel details summary {min-height:44px;display:flex;align-items:center}
+
+/* Same workbench, progressive disclosure rather than two incompatible editors. */
+body[data-mode=simple] .expert-only {display:none!important}
+#mode-toggle {min-height:44px;padding:4px 8px;font-size:12px;font-weight:700;background:#e8e9ff;color:#343bb8;border-radius:12px}
+#mode-toggle[aria-pressed=true] {background:#424bd1;color:white}
+@media(max-width:440px){body:not([data-phase=mount]) #help-open{display:none!important}#autosave-state{font-size:10px;padding:4px}}
+#add-text{background:#e5dafa;color:#51368a}
+#add-drawing{background:#f9d8cb;color:#773122}
+#loop-sound{background:#d7eddd;color:#245a3e}
+#ink-tools {padding:8px;border:1px solid var(--chrome-border);border-radius:16px;background:var(--chrome-glass);box-shadow:var(--shadow)}
+#ink-hint {margin:0 0 7px;text-align:center;font-size:13px;font-weight:600}
+.ink-controls {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px}
+.ink-controls label {display:flex;align-items:center;gap:4px;font-size:12px}
+.ink-controls button,.ink-controls select,.ink-controls input {min-height:44px}
+.ink-controls input[type=color],#text-color {width:44px;height:44px;padding:3px}
+#ink-done {flex:1}
+body.drawing :is(.phase-tabs,header,.stage-chrome,#action-strip,#tool-drawer,#timeline-drawer,#loop-controls,.drawer-tabs,#library-handle,#empty) {display:none!important}
+body.drawing .bottom-panel {pointer-events:auto}
+#text-sheet,#motion-sheet {width:min(calc(100% - 24px),400px)}
+#text-sheet label,#motion-sheet label {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:9px 0}
+#text-sheet input[type=text] {min-width:0;flex:1}
+#motion-sheet select,#text-sheet select {max-width:65%;min-height:44px}
+#motion-sheet .reactive-row {justify-content:flex-start;min-height:44px}
+#creative-reactive {width:22px;height:22px}
+#text-add,#motion-apply {width:100%;min-height:48px}
+
+body.free-view #mode-toggle {display:none!important}

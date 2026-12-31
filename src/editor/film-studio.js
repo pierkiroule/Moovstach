@@ -94,7 +94,7 @@ export class FilmStudio {
         for(const key of used){if(!assets.get(key))throw new Error('Missing photo in '+record.name);assets.styleCanvas(key);}
         const shapes=new Map(doc.shapes.map(([key,s])=>[key,{...s,keys:s.keys.map(k=>({...k,field:Float32Array.from(k.field)}))}]));
         const frames=doc.dream?.frames??[];
-        this.cache.set(id,{doc,assets,shapes,frames,plan:frames.length?planDream(frames):null,grade:gradeOf(doc.look??'neutre')});
+        this.cache.set(id,{doc,assets,shapes,effects:new Map(doc.effects),frames,plan:frames.length?planDream(frames):null,grade:gradeOf(doc.look??'neutre')});
       }catch(error){for(const key of [...assets.ids()])assets.remove(key);throw error;}
     }
   }
@@ -217,7 +217,7 @@ export class FilmStudio {
     const duration=entry.doc.project.durationMs,phase=loopPhaseAt(position.localMs,duration);
     const c=entry.plan&&cameraAt(entry.plan,entry.frames,phase),camera=c?{scale:c.scale,x:c.x+this.renderer.canvas.clientWidth/2,y:c.y+this.renderer.canvas.clientHeight/2}:null;
     return {assets:entry.assets,project:entry.doc.project,phase:stopMotionPhase(phase,duration,entry.doc.cadence),
-      shapes:entry.shapes,camera,grade:sceneGrade(entry,phase)};
+      shapes:entry.shapes,effects:entry.effects,camera,grade:sceneGrade(entry,phase)};
   }
   draw(){
     const position=shotAt(this.shots,this.time),entry=this.frameFor(position),transition=filmTransitionAt(this.shots,this.time);
@@ -237,7 +237,7 @@ export class FilmStudio {
       }
     }
     if(this.shown!==position.shot.sceneId){this.renderer.setAssets(entry.assets);this.shown=position.shot.sceneId;}
-    this.renderer.render(entry.project,entry.phase,null,noEffects,[],entry.shapes,{camera:entry.camera,grade:entry.grade,film:{...shotPresentation(position.shot),transition}});
+    this.renderer.render(entry.project,entry.phase,null,entry.effects,[],entry.shapes,{camera:entry.camera,grade:entry.grade,film:{...shotPresentation(position.shot),transition}});
   }
   progress(){
     $('film-scrub').value=String(this.time);$('film-time').textContent=filmTime(this.time)+' / '+filmTime(filmDuration(this.shots));

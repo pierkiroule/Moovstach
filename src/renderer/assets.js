@@ -29,7 +29,7 @@ export class ImageAssets {
   }
   #styleEntry(id,small){
     const asset=this.get(id);if(!asset)return null;
-    if(asset.matter?.kind==='symbol'||this.#style.mode==='original'||!this.#style.intensity)return null;
+    if(['symbol','drawing','text'].includes(asset.matter?.kind)||this.#style.mode==='original'||!this.#style.intensity)return null;
     const key=id+'|'+(small?'thumb':'scene');
     let entry=this.#styled.get(key);
     if(!entry){entry={canvas:styledCanvas(asset.source,this.#style,small?160:this.#preview?480:1600)};this.#styled.set(key,entry);}
@@ -123,7 +123,7 @@ export class ImageAssets {
   remove(id){
     for(const key of [id+'|thumb',id+'|scene']){this.#styled.get(key)?.texture?.destroy(true);this.#styled.delete(key);}
     const asset=this.#items.get(id);
-    if(asset){asset.feather?.destroy(true);asset.donorTexture?.destroy(true);asset.healing?.texture.destroy(true);asset.healing?.material.texture.destroy(true);asset.material?.texture.destroy(true);asset.texture.destroy(true);this.#items.delete(id);}
+    if(asset){asset.timingTexture?.destroy(true);asset.feather?.destroy(true);asset.donorTexture?.destroy(true);asset.healing?.texture.destroy(true);asset.healing?.material.texture.destroy(true);asset.material?.texture.destroy(true);asset.texture.destroy(true);this.#items.delete(id);}
   }
 }
 

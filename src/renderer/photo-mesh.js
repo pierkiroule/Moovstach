@@ -4,6 +4,7 @@ import {matterField} from '../mosh/feather.js';
 import {isCutMatter,wearsHalo} from '../mosh/material.js';
 import {donorCanvasOf} from './assets.js';
 import {maskBytes, unionMasks} from '../core/actor.js';
+import {timingCanvas} from './creative-matter.js';
 import {flowBytes} from '../core/flow.js';
 
 const vertex=`
@@ -22,7 +23,8 @@ void main(){
 const fragment=`
 in vec2 vUV;
 uniform sampler2D uImage; uniform sampler2D uMatter; uniform sampler2D uDonor;
-uniform sampler2D uMask; uniform sampler2D uHole;
+uniform sampler2D uMask; uniform sampler2D uHole; uniform sampler2D uTiming;
+uniform float uCreativeAlpha; uniform float uReveal; uniform float uWobble; uniform float uInkPhase; uniform float uScatter; uniform float uTimingOn;
 uniform float uMaskOn; uniform float uHoleOn;
 uniform sampler2D uFlow;
 uniform float uFlowOn; uniform float uFlowPhase; uniform float uFlowAmp;
@@ -52,11 +54,17 @@ void main(){
   // Plain alpha compositing. No sampling outside the fragment, no noise,
   // diffusion, donor texture or flow. Color-only artistic filters are safe.
   if(uClean>.5){
-    vec4 c=texture(uImage,vUV);
+    vec2 p=vUV;
+    p.x+=uWobble*sin(p.y*18.+uInkPhase*6.283);
+    p.y+=uWobble*.45*sin(p.x*24.+uInkPhase*6.283);
+    p.y+=uScatter*sin(floor(p.x*12.)*7.13);
+    if(any(lessThan(p,vec2(0.)))||any(greaterThan(p,vec2(1.)))){finalColor=vec4(0.);return;}
+    vec4 c=texture(uImage,p);
     float m=1.;
-    if(uMaskOn>.5)m=texture(uMask,vUV).r;
-    if(uHoleOn>.5)m*=1.-texture(uHole,vUV).r;
-    float a=c.a*m;
+    if(uMaskOn>.5)m=texture(uMask,p).r;
+    if(uHoleOn>.5)m*=1.-texture(uHole,p).r;
+    if(uReveal<.999 && uTimingOn>.5)m*=step(texture(uTiming,p).r,uReveal);
+    float a=c.a*m*uCreativeAlpha;
     vec3 rgb=grade(c.rgb/max(c.a,.001));
     finalColor=vec4(rgb*a*uColor.rgb,a*uColor.a);
     return;
@@ -163,9 +171,10 @@ export function createPhotoMesh(asset,{clean=false}={}){
     uImage:asset.texture.source,
     uMatter:(clean?Texture.WHITE:prepareFeather(asset)).source,
     uDonor:(clean?Texture.WHITE:prepareDonor(asset)??asset.texture).source,
-    uMask:Texture.WHITE.source,uHole:Texture.WHITE.source,uFlow:Texture.WHITE.source,
+    uMask:Texture.WHITE.source,uHole:Texture.WHITE.source,uFlow:Texture.WHITE.source,uTiming:Texture.WHITE.source,
     photo:{
       uClean:{value:clean?1:0,type:'f32'},
+      uCreativeAlpha:{value:1,type:'f32'},uReveal:{value:1,type:'f32'},uWobble:{value:0,type:'f32'},uInkPhase:{value:0,type:'f32'},uScatter:{value:0,type:'f32'},uTimingOn:{value:0,type:'f32'},
       uSoftness:{value:0,type:'f32'},
       uMaskOn:{value:0,type:'f32'},uHoleOn:{value:0,type:'f32'},
       uFlowOn:{value:0,type:'f32'},uFlowPhase:{value:0,type:'f32'},uFlowAmp:{value:.045,type:'f32'},
@@ -260,4 +269,13 @@ export function photoFlow(item,actor,phase=0){
 export function destroyPhotoMesh(item){
   item.mesh.destroy();item.geometry.destroy();item.shader.destroy();
   for(const entry of item.maskSlots?.values()??[])entry.texture.destroy(true);item.maskSlots?.clear();
+}
+
+export function photoCreative(item,pose){
+  const u=item.uniforms,a=item.asset;
+  if(pose.reveal<.999&&['text','drawing'].includes(a.matter?.kind)&&!a.timingTexture){
+    const c=timingCanvas(a);if(c){a.timingTexture=Texture.from(c);a.timingTexture.source.scaleMode='nearest';}
+  }
+  if(a.timingTexture&&item.timingTexture!==a.timingTexture){item.shader.resources.uTiming=a.timingTexture.source;item.timingTexture=a.timingTexture;}
+  u.uCreativeAlpha=pose.alpha;u.uTimingOn=a.timingTexture?1:0;u.uReveal=pose.reveal;u.uWobble=pose.wobble+pose.drift*.002;u.uInkPhase=pose.phase;u.uScatter=pose.scatter;
 }

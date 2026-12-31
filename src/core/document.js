@@ -1,13 +1,14 @@
 import {SCHEMA_VERSION, validateProject} from './project.js';
 import {validateActorTree} from './actor.js';
 import {MATERIAL_STYLES,normalizeMaterialStyle,normalizeSymbols,DEFAULT_SYMBOLS} from './materials.js';
+import {validCreative,validGenerated} from './creative.js';
 import {validateDream} from './director.js';
 
 // The document wraps a validated project with everything the editor needs to
 // reopen a session. Media pixels live outside this structure: the storage
 // layer keeps them as blobs and refers to them by mediaId, so this module
 // stays pure and testable in Node.
-export const DOCUMENT_VERSION = 5;
+export const DOCUMENT_VERSION = 6;
 export const DOCUMENT_APP = 'daliloop';
 export const EDIT_CADENCES = Object.freeze([4, 8, 12, 30]);
 export const HEALING_MODES = Object.freeze(['off', 'natural', 'dream', 'dynamic']);
@@ -30,7 +31,7 @@ function validateAssets(assets) {
     require(finite(asset.width) && asset.width > 0 && finite(asset.height) && asset.height > 0, 'Invalid asset size');
     require(asset.mediaId === undefined || asset.mediaId === null || typeof asset.mediaId === 'string', 'Invalid asset media');
     if (asset.matter !== undefined) {
-      require(record(asset.matter) && typeof asset.matter.kind === 'string', 'Invalid asset matter');
+      require(record(asset.matter) && typeof asset.matter.kind === 'string' && validGenerated(asset.matter), 'Invalid asset matter');
     }
     if (asset.rest !== undefined) {
       require(record(asset.rest) && ['x','y','rotation','scaleX','scaleY'].every(k => finite(asset.rest[k])), 'Invalid asset rest pose');
@@ -52,6 +53,7 @@ function validateEditState(document, clipIds) {
     edited.add(id);
     require(record(effect) && Number.isInteger(effect.mode) && effect.mode >= 0 && effect.mode <= 3, 'Invalid effect mode');
     require(finite(effect.intensity) && effect.intensity >= 0 && effect.intensity <= 1, 'Invalid effect intensity');
+    require(effect.creative===undefined||validCreative(effect.creative),'Invalid creative effect');
     require(effect.heal === undefined || HEALING_MODES.includes(effect.heal), 'Invalid healing mode');
   }
   require(Array.isArray(document.shapes), 'Invalid shapes');
@@ -73,7 +75,7 @@ function validateEditState(document, clipIds) {
   }
 }
 
-const ACCEPTED = Object.freeze([2, 3, 4, DOCUMENT_VERSION]);
+const ACCEPTED = Object.freeze([2, 3, 4, 5, DOCUMENT_VERSION]);
 
 export function validateDocument(document) {
   require(record(document) && ACCEPTED.includes(document.version) && document.app === DOCUMENT_APP, 'Unsupported document version');

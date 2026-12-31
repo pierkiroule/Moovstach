@@ -1,4 +1,10 @@
 # Statut — 2026-12-31
+## v0.24.0 — Matières vivantes et modes
+- Simple par défaut, Expert mémorisé par appareil ; mêmes scènes et commandes principales. Expert révèle timeline, caméra, découpe texte sur photo, vitesse et transitions.
+- Text et Draw dans Cut/Stick/Loop. Dessin sur la scène en cours, y compris pendant sa lecture ; trace horodatée, affichage statique ou révélation en boucle. Créations autonomes enregistrées dans Library, instances de scène autosauvegardées.
+- Effets contextuels sur les fragments : Typewriter, Wave, Scatter, Draw on, Draw & erase, Live Ink, Breathing, Pulse, Shimmer, Bloom, Drift. Réaction live du micro ou fichier, enveloppe de 64 niveaux par fragment sauvegardée pour la restitution dans le montage et Morph ; aucun enregistrement brut supplémentaire. Shader de révélation partagé.
+- Document v6 : migration explicite v2–v5, données de tracé et effet facultatives. 185 tests Node, build Vite et compilation/link du shader OpenGL ES 3 (Mesa) réussis ; validation interactive mobile/desktop et esthétique des effets à réaliser.
+
 ## v0.23.0 — Prise en main simplifiée
 - Libellés visibles avec les icônes, quatre étapes colorées et cibles tactiles agrandies. Library contextuelle, onglets accessibles, ajout de plans par vignette sans quitter Export.
 - Cut visible sur les pièces dans Stick/Loop, poignées dans Stick, zoom et instruction contextualisée pour les photos. Panneau de découpe automatiquement visible ; réglages avancés contextuels, sauvegarde automatique conservée.
