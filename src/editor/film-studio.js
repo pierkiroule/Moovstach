@@ -8,6 +8,8 @@ import {stopMotionPhase} from '../mosh/cadence.js';
 import {gradeOf} from '../mosh/presets.js';
 import {download,recordingSupport,recordLoop,timestamp} from '../export/output.js';
 
+import {setControlIcon} from './ui-icons.js';
+
 const $=id=>document.getElementById(id);
 const KEY='daliloop:film:v1';
 const empty={roots:[],durationMs:4000};
@@ -112,7 +114,7 @@ export class FilmStudio {
     this.seek(id?time:0);this.ui();
   }
   seek(time){this.lastPose=null;this.time=Math.max(0,Math.min(filmDuration(this.shots),time));this.draw();this.progress();}
-  pause(){this.playing=false;this.audio.pause();$('film-play').textContent='Lire';}
+  pause(){this.playing=false;this.audio.pause();$('film-play').textContent='Lire';setControlIcon($('film-play'),'play','Lire le film');}
   async ensureSound(){
     if(!this.sound||this.audio.ready)return;
     const blob=await mediaStore.get(this.sound.mediaId);
@@ -183,7 +185,7 @@ export class FilmStudio {
     $('film-up').disabled=this.busy||index<=0;$('film-down').disabled=this.busy||index<0||index===this.shots.length-1;
     $('film-duplicate').disabled=this.busy||!selected||total+selected.durationMs>MAX_FILM_MS;
     $('film-remove').disabled=this.busy||!selected;$('film-duration').disabled=this.busy||!selected;
-    $('film-play').disabled=this.busy||!this.ready();$('film-play').textContent=this.playing?'Pause':'Lire';
+    $('film-play').disabled=this.busy||!this.ready();$('film-play').textContent=this.playing?'Pause':'Lire';setControlIcon($('film-play'),this.playing?'pause':'play',this.playing?'Mettre le film en pause':'Lire le film');
     $('film-scrub').disabled=this.busy||!this.ready();
     $('film-audio-name').textContent=this.sound?.name??'Aucune bande-son';$('film-audio-remove').hidden=!this.sound;
     $('film-audio-remove').disabled=this.busy;$('film-audio-file').disabled=this.busy;$('film-volume').disabled=this.busy||!this.sound;$('film-volume').value=Math.round((this.sound?.volume??.8)*100);

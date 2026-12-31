@@ -1,0 +1,169 @@
+/* DaliLoop — a warm paper palette, flat colour and one pictogram vocabulary.
+   Only interface surfaces are styled; pixels and scene geometry are untouched. */
+:root {
+  --paper:#f0ede7;--surface:#fffdf7;--ink:#202138;--muted:#626174;
+  --line:#dfdce5;--green:#424bd1;--accent:#b83a30;
+  --chrome-glass:rgba(255,253,247,.94);--chrome-border:rgba(32,33,56,.14);
+  --shadow:0 12px 40px #20213820;
+}
+[data-icon] {
+  --icon-size:21px;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+}
+[data-icon]::before {
+  content:"";display:inline-block;flex:0 0 var(--icon-size);
+  width:var(--icon-size);height:var(--icon-size);background:currentColor;
+  -webkit-mask:var(--ui-icon) center/contain no-repeat;
+  mask:var(--ui-icon) center/contain no-repeat;
+}
+button[data-icon].icon-only {
+  font-size:0!important;letter-spacing:0!important;gap:0;min-width:44px;
+  min-height:44px;padding:0;flex-shrink:0;white-space:nowrap;
+}
+button.icon-only > span, #export-open > span {display:none}
+button.icon-only::before {width:23px;height:23px;flex-basis:23px}
+#help-open {color:var(--green)}
+#phase-toggle {gap:6px;padding:7px 10px;white-space:nowrap}
+#phase-toggle::before {color:var(--green)}
+.phase-tabs button {flex-direction:column;gap:3px;min-height:55px}
+.phase-tabs button[aria-pressed=true] {background:#e8e9ff;color:#343bb8}
+.drawer-tabs {gap:3px;padding:4px}
+.drawer-tabs button.icon-only {border-radius:50%;width:44px}
+.drawer-tabs #add-photo {background:#424bd1;color:#fff}
+.drawer-tabs #reserve-toggle {background:#f8df91;color:#202138}
+.drawer-tabs #reserve-toggle[aria-expanded=true] {background:#edc75d;box-shadow:inset 0 0 0 2px #202138}
+.drawer-tabs #save-scene {background:#356e59;color:white}
+.drawer-tabs #tools-toggle[aria-expanded=true],
+.drawer-tabs #timeline-toggle[aria-expanded=true],
+#reserve-style-toggle[aria-expanded=true] {background:#e8e9ff;color:#343bb8}
+#matter-animate {background:#b83a30;border-color:#b83a30;color:white}
+#action-strip {border-radius:18px}
+.selection-actions button.icon-only {border-radius:12px;width:44px}
+#reserve-tray,#project-menu,.floating-panel,#film-panel,.tool-drawer,#timeline-drawer {border-radius:18px}
+#reserve-tray .tray-head button.icon-only {min-width:44px;min-height:44px}
+#image-picker,.palette-tabs {border-radius:18px}
+.palette-tabs button[aria-pressed=true] {color:#343bb8}
+.material-tile[aria-pressed=true] {background:#e8e9ff}
+body.preview #preview-toggle {width:44px;min-width:44px}
+@media(max-width:360px) {
+  header {gap:3px;left:5px;right:5px}
+  .top-actions {padding:0}
+  #phase-toggle {font-size:12px;padding:5px;gap:3px}
+  #phase-toggle::before {width:18px;height:18px;flex-basis:18px}
+}
+
+/* Accessible full-page guide, independent of the canvas and its state. */
+#welcome {
+  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+  margin:0;padding:0;border:0;background:#f9f6ee;color:#202138;
+  overflow:auto;overscroll-behavior:contain;
+}
+#welcome::backdrop {background:#f9f6ee}
+#welcome:not([open]) {display:none}
+.welcome-layout {
+  min-height:100%;max-width:980px;margin:auto;
+  padding:max(24px,env(safe-area-inset-top)) 36px max(24px,env(safe-area-inset-bottom));
+  display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:40px;
+}
+.welcome-hero {display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.welcome-logo {width:clamp(125px,18vw,220px);height:auto;overflow:visible}
+#welcome-name {
+  font-size:clamp(48px,7vw,87px);letter-spacing:-.085em;line-height:.95;
+  font-weight:850;margin:0;
+}
+#welcome-name span {color:#dc4f3e;letter-spacing:-.13em;margin-left:.06em}
+.welcome-tagline {margin:8px 0 0;font-size:clamp(25px,3.8vw,48px);font-weight:750;line-height:1.04;letter-spacing:-.045em}
+.welcome-description {max-width:320px;margin:0;color:#626174;line-height:1.5;font-size:15px}
+#welcome-start {margin-top:12px;min-height:54px;padding:12px 22px;gap:20px;border-radius:999px;background:#424bd1;border:0;font-size:16px;box-shadow:0 5px 0 #262b91}
+#welcome-start:active {transform:translateY(3px);box-shadow:0 2px 0 #262b91}
+#welcome-start span {font-size:24px;line-height:1}
+.welcome-guide {display:flex;flex-direction:column;align-items:center;min-width:0}
+#guide-heading {margin:0 0 6px;font-size:22px;line-height:1.1;letter-spacing:-.035em;font-weight:750;text-align:center}
+#guide-ring {position:relative;width:min(100%,360px);height:340px;isolation:isolate}
+.guide-orbit {position:absolute;inset:11% 13%;border:1.5px dashed #cbc5d2;border-radius:50%;pointer-events:none}
+.guide-step {
+  --step-color:#dbe0ff;position:absolute;z-index:1;transform:translate(-50%,-50%);
+  display:flex;flex-direction:column;align-items:center;gap:2px;min-width:80px;
+  padding:0 2px;border:0!important;background:transparent!important;
+  color:#202138!important;box-shadow:none;font-size:12px;font-weight:700;
+}
+[data-step=images]{--step-color:#f8df91}
+[data-step=cut]{--step-color:#ffb7a7}
+[data-step=compose]{--step-color:#bce5d2}
+[data-step=animate]{--step-color:#d6d8ff}
+[data-step=mount]{--step-color:#e4caf2}
+[data-step=export]{--step-color:#bce2ef}
+.guide-step[data-step=images] {left:50%;top:10%}
+.guide-step[data-step=cut] {left:86%;top:29%}
+.guide-step[data-step=compose] {left:86%;top:71%}
+.guide-step[data-step=animate] {left:50%;top:90%}
+.guide-step[data-step=mount] {left:14%;top:71%}
+.guide-step[data-step=export] {left:14%;top:29%}
+.guide-icon {
+  display:grid;place-items:center;width:54px;height:54px;border-radius:19px;
+  background:var(--step-color);border:2px solid transparent;
+  transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
+}
+.guide-icon svg {width:27px;height:27px}
+.guide-step[aria-pressed=true] .guide-icon {border-color:#202138;transform:scale(1.09);box-shadow:3px 4px 0 #202138}
+.guide-step:focus-visible {outline:2px solid #424bd1;outline-offset:5px;border-radius:15px}
+#guide-center {
+  --step-color:#f8df91;position:absolute;left:50%;top:50%;
+  transform:translate(-50%,-50%);width:46%;min-height:132px;padding:9px 7px;
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  text-align:center;gap:5px;
+}
+#guide-title {font-size:18px;font-weight:800;letter-spacing:-.035em;line-height:1.1}
+#guide-detail {font-size:13px;line-height:1.33;margin:0;color:#4f4e62}
+.guide-instruction {font-size:13px;color:#626174;margin:6px 0;text-align:center}
+#welcome[open] .logo-scissors {animation:scissors-arrive 2.4s ease both}
+#welcome[open] .logo-blade-a {transform-origin:151px 64px;animation:snip-a 2.4s ease both}
+#welcome[open] .logo-blade-b {transform-origin:151px 64px;animation:snip-b 2.4s ease both}
+#welcome[open] .logo-tip {transform-origin:158px 64px;animation:tip-fall 2.4s ease both}
+#welcome[open] .logo-snip {animation:snip-flash 2.4s ease both}
+@keyframes scissors-arrive {0%{transform:translate(22px,-18px);opacity:0}26%,62%{transform:translate(0);opacity:1}100%{transform:translate(9px,-7px);opacity:1}}
+@keyframes snip-a {0%,35%{transform:rotate(-8deg)}50%,100%{transform:rotate(12deg)}}
+@keyframes snip-b {0%,35%{transform:rotate(10deg)}50%,100%{transform:rotate(-10deg)}}
+@keyframes tip-fall {0%,49%{transform:none}72%{transform:translate(7px,5px) rotate(12deg)}100%{transform:translate(12px,12px) rotate(17deg)}}
+@keyframes snip-flash {0%,46%,76%,100%{opacity:0}53%,62%{opacity:1}}
+@media(max-width:720px) {
+  .welcome-layout {
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:max(16px,env(safe-area-inset-top)) 14px max(20px,env(safe-area-inset-bottom));gap:7px;
+  }
+  .welcome-hero {display:contents}
+  .welcome-logo {width:120px;max-height:68px}
+  #welcome-name {font-size:58px}
+  .welcome-tagline {font-size:26px;margin:1px 0 0;text-align:center}
+  .welcome-tagline br {display:none}
+  .welcome-description {text-align:center;font-size:13px;max-width:290px}
+  .welcome-guide {width:100%;margin-top:10px;order:1}
+  #guide-heading {font-size:19px;margin:0}
+  #guide-ring {height:304px;width:min(100%,340px)}
+  .guide-icon {width:48px;height:48px;border-radius:16px}
+  .guide-icon svg {width:24px;height:24px}
+  .guide-instruction {font-size:12px;margin:1px 0}
+  #welcome-start {order:2;margin-top:8px;min-height:50px}
+}
+@media(max-width:350px) {
+  #welcome-name {font-size:51px}
+  #guide-ring {height:286px}
+  #guide-center {width:46%}
+  #guide-detail {font-size:12px}
+  .guide-step {min-width:68px}
+  .guide-step[data-step=cut],.guide-step[data-step=compose] {left:87.5%}
+  .guide-step[data-step=mount],.guide-step[data-step=export] {left:12.5%}
+}
+@media(prefers-reduced-motion:reduce) {
+  #welcome *,#welcome *::before {animation:none!important;transition:none!important}
+  .logo-snip {opacity:0}
+  .logo-tip {transform:translate(9px,9px) rotate(10deg)}
+}
+/* Guide remains available in the montage phase, while its scene-only
+   history controls stay hidden as before. Free view still hides all chrome. */
+body[data-phase=mount]:not(.free-view):not(.preview) .top-actions {display:flex!important}
+body[data-phase=mount] .top-actions button:not(#help-open) {display:none!important}
+@media(max-width:350px) {
+  #phase-toggle {font-size:0!important;min-width:44px;width:44px;min-height:44px}
+  #phase-toggle::before {width:23px;height:23px;flex-basis:23px}
+}

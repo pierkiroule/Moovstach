@@ -26,9 +26,12 @@ import {symbolCanvas,shapeProposal,actorMask} from '../cutter/symbols.js';
 import {saveKit,loadKit} from './reserve-kit.js';
 import {styledCanvas} from '../renderer/material-style.js';
 import {FilmStudio} from './film-studio.js';
+import {initWelcome} from './welcome.js';
+import {setControlIcon} from './ui-icons.js';
 import {TEXT_FONTS,fontCss,textMask,fitFontSize} from '../mask/text.js';
 
 const $=id=>document.getElementById(id);
+initWelcome();
 const assets=new ImageAssets(),renderer=new MoovRenderer(assets);
 const project=createProject([],4000),clock=new LoopClock(project.durationMs),effects=new Map(),shapes=new Map();
 const cutProject=createProject([],4000),reserve=[],thumbs=new Map();
@@ -95,6 +98,7 @@ function closePanels(){
 function syncDrawers(){
   syncGestureChrome();wakeChrome();
   $('phase-toggle').textContent=({cut:'Découper',compose:'Coller',animate:'Animer',mount:'Monter'})[editorPhase]+' '+(phaseOpen?'▴':'▾');
+  setControlIcon($('phase-toggle'),editorPhase,({cut:'Découper',compose:'Coller',animate:'Animer',mount:'Monter'})[editorPhase]+' — étapes');
   $('phase-toggle').setAttribute('aria-expanded',String(phaseOpen&&!freeView));
   $('phase-tabs').hidden=!phaseOpen||freeView;
   $('tool-drawer').hidden=!toolsOpen||editorPhase==='mount';
@@ -113,11 +117,13 @@ function syncDrawers(){
   if(montage){$('fullscreen-toggle').disabled=!!film?.busy;$('timeline-toggle').disabled=!!film?.busy;}else $('timeline-toggle').disabled=false;
   $('timeline-toggle').setAttribute('aria-expanded',String(timelineAvailable&&timelineOpen));
   $('timeline-toggle').textContent=(montage?'Montage':'Calques')+(timelineOpen?' ▾':' ▴');
+  setControlIcon($('timeline-toggle'),montage?'mount':'layers',montage?'Montage':'Calques');
   document.body.classList.toggle('free-view',freeView);
   $('fullscreen-toggle').setAttribute('aria-pressed',String(freeView));
   $('fullscreen-toggle').setAttribute('aria-label',freeView?'Afficher les menus':'Masquer les menus');
   $('fullscreen-toggle').title=freeView?'Afficher les menus':'Masquer les menus';
   $('fullscreen-toggle').textContent=freeView?'▣':'⛶';
+  setControlIcon($('fullscreen-toggle'),freeView?'collapse':'expand',freeView?'Afficher les menus':'Masquer les menus');
 }
 function togglePanel(panel,button){
   const show=$(panel).hidden;closePanels();$(panel).hidden=!show;$(button).setAttribute('aria-expanded',String(show));
@@ -169,6 +175,7 @@ function restore(s){
   const a=source();cutProject.roots.splice(0,cutProject.roots.length);
   if(a){const scale=sceneFit(a.width,a.height);cutProject.roots.push(instantiate(a,'cut-'+a.id,{x:SCENE.width/2,y:SCENE.height/2,scaleX:scale,scaleY:scale}));}
   const now=performance.now();clock.pause(now);project.durationMs=s.duration;clock.setDuration(s.duration,now);clock.seek(s.phase,now);if(s.playing&&editorPhase==='animate'&&workshop!=='cut')clock.play(now);
+  setControlIcon($('play'),clock.playing?'pause':'play',clock.playing?'Mettre en pause':'Lire');
   $('play').textContent=clock.playing?'Pause':'Lire';$('play').ariaLabel=clock.playing?'Mettre en pause':'Lire';
   intensityBefore=null;refresh();render();if(workshop!=='cut')drawMask();pruneAssets();
 }
@@ -331,6 +338,7 @@ function setWorkshop(next){
   refresh();render();if(next!=='cut')drawMask();message('');
 }
 function syncPlay(){
+  setControlIcon($('play'),clock.playing?'pause':'play',clock.playing?'Mettre en pause':'Lire');
   $('play').textContent=clock.playing?'Pause':'Lire';
   $('play').ariaLabel=clock.playing?'Mettre en pause':'Lire';
 }
@@ -795,7 +803,7 @@ function finishRecord(g){
   g.clip.tracks=timelineTracks(timeline,offset);
   if(timeline.keys.some(k=>fieldActive(k.field)))shapes.set(g.clip.id,{cycles:timeline.cycles,offset,keys:timeline.keys.map(k=>({phase:k.phase,field:k.field}))});
   else shapes.delete(g.clip.id);
-  if(!clock.playing){clock.play(performance.now());$('play').textContent='Pause';$('play').ariaLabel='Mettre en pause';}
+  if(!clock.playing){clock.play(performance.now());setControlIcon($('play'),'pause','Mettre en pause');$('play').textContent='Pause';$('play').ariaLabel='Mettre en pause';}
   workshop='compose';tool='record';edited(g.before);message('Boucle créée. Sélectionnez une autre pièce ou enregistrez à nouveau.');
 }
 function finishCompose(g){
@@ -887,7 +895,7 @@ function applyDocument(document){
   if(selected){const frames=evaluateScene(project.roots,0);focusId=frames.find(f=>f.id===selected)?.parentId??null;}
   renderer.resetView();
   const now=performance.now();clock.setDuration(project.durationMs,now);clock.seek(0,now);clock.pause(now);
-  $('play').textContent='Lire';$('play').ariaLabel='Lire';
+  setControlIcon($('play'),'play','Lire');$('play').textContent='Lire';$('play').ariaLabel='Lire';
   pending=false;refresh();render();
 }
 async function applyAudio(entry){
@@ -1449,7 +1457,7 @@ async function start(){
   $('done-tool').onclick=()=>setWorkshop('compose');
   $('cut-whole').onclick=()=>switchPhase('compose');
   $('frames-toggle').onclick=()=>{if(lensOn())setWorkshop('compose');else{switchPhase('animate');chooseTool('frames');}};
-  $('preview-toggle').onclick=()=>{if(pending||gesture||exporting)return;closePanels();preview=!preview;freeView=false;document.body.classList.toggle('preview',preview);$('preview-toggle').setAttribute('aria-pressed',String(preview));$('preview-toggle').lastChild.textContent=preview?'Retour':'Voir';if(preview){setWorkshop('animate');if(dream.frames.length){setTool('frames');dream.voyage=true;}}else setWorkshop('compose');refresh();render();};
+  $('preview-toggle').onclick=()=>{if(pending||gesture||exporting)return;closePanels();preview=!preview;freeView=false;document.body.classList.toggle('preview',preview);$('preview-toggle').setAttribute('aria-pressed',String(preview));$('preview-toggle').lastChild.textContent=preview?'Retour':'Voir';setControlIcon($('preview-toggle'),preview?'collapse':'play',preview?'Retour à l’atelier':'Voir');if(preview){setWorkshop('animate');if(dream.frames.length){setTool('frames');dream.voyage=true;}}else setWorkshop('compose');refresh();render();};
   $('save-shortcut').onclick=()=>{closePanels();saveProject();};
   $('project-new').onclick=()=>{if(pending||gesture)return;if(project.roots.length&&!confirm('Commencer une nouvelle composition ? Enregistrez votre création si nécessaire.'))return;const before=snapshot();project.roots.length=0;effects.clear();shapes.clear();selected=null;focusId=null;currentId=null;dream.frames=[];invalidateDream();audio.stop();audioState=null;refreshSound();$('project-name').value='';edited(before);switchPhase('compose');renderer.resetView();refresh();render();};
 
@@ -1545,8 +1553,8 @@ async function start(){
   $('playhead').oninput=e=>{if(gesture||pending)return;const now=performance.now();clock.pause(now);clock.seek(Number(e.target.value)/1000,now);syncPlay();render();};
   $('play').onclick=()=>{
     if(gesture?.kind==='lasso')return;
-    if(clock.playing){clock.pause(performance.now());$('play').textContent='Lire';$('play').ariaLabel='Lire';}
-    else{clock.play(performance.now());$('play').textContent='Pause';$('play').ariaLabel='Mettre en pause';}
+    if(clock.playing){clock.pause(performance.now());setControlIcon($('play'),'play','Lire');$('play').textContent='Lire';$('play').ariaLabel='Lire';}
+    else{clock.play(performance.now());setControlIcon($('play'),'pause','Mettre en pause');$('play').textContent='Pause';$('play').ariaLabel='Mettre en pause';}
   };
   $('duration').onchange=e=>{
     const secs=Number(e.target.value);if(gesture||!Number.isFinite(secs)||secs<1||secs>60){e.target.value=project.durationMs/1000;return;}

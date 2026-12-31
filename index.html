@@ -3,28 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f5f2eb">
+  <meta name="theme-color" content="#f9f6ee">
   <meta name="description" content="DaliLoop, atelier de photocollage surréaliste animé. Découper le réel. Animer l'imaginaire.">
-  <title>DaliLoop•° v0.15.0 — Découper le réel. Animer l'imaginaire.</title>
+  <title>DaliLoop•° v0.16.0 — Découper le réel. Animer l'imaginaire.</title>
   <link rel="stylesheet" href="./src/editor/style.css">
+  <link rel="stylesheet" href="./src/editor/identity.css">
 </head>
 <body>
   <header>
-    <button id="phase-toggle" aria-expanded="false" aria-controls="phase-tabs">Découper ▾</button>
+    <button data-icon="cut" id="phase-toggle" aria-expanded="false" aria-controls="phase-tabs">Découper ▾</button>
     <div class="top-actions">
-      <button id="undo-top" aria-label="Annuler">↶</button>
-      <button id="redo-top" aria-label="Rétablir">↷</button>
-      <button id="project-toggle" aria-label="Projet et réglages" title="Projet et réglages" aria-expanded="false">•••</button>
+      <button id="help-open" data-icon="help" class="icon-only" aria-label="Accueil et guide" title="Accueil et guide">Guide</button>
+      <button id="undo-top" data-icon="undo" aria-label="Annuler" class="icon-only" title="Annuler">↶</button>
+      <button id="redo-top" data-icon="redo" aria-label="Rétablir" class="icon-only" title="Rétablir">↷</button>
+      <button id="project-toggle" data-icon="more" aria-label="Projet et réglages" title="Projet et réglages" aria-expanded="false" class="icon-only">•••</button>
     </div>
-    <button id="fullscreen-toggle" aria-pressed="false" aria-label="Masquer les menus" title="Masquer les menus">⛶</button>
+    <button id="fullscreen-toggle" data-icon="expand" aria-pressed="false" aria-label="Masquer les menus" title="Masquer les menus" class="icon-only">⛶</button>
   </header>
   <main>
     <section class="workspace" aria-label="Atelier">
       <nav id="phase-tabs" class="phase-tabs" aria-label="Étapes de création" hidden>
-        <button id="phase-cut" aria-pressed="true">Découper</button>
-        <button id="phase-compose" aria-pressed="false">Coller</button>
-        <button id="phase-animate" aria-pressed="false">Animer</button>
-        <button id="phase-mount" aria-pressed="false">Monter</button>
+        <button data-icon="cut" id="phase-cut" aria-pressed="true">Découper</button>
+        <button data-icon="compose" id="phase-compose" aria-pressed="false">Coller</button>
+        <button data-icon="animate" id="phase-animate" aria-pressed="false">Animer</button>
+        <button data-icon="mount" id="phase-mount" aria-pressed="false">Monter</button>
       </nav>
       <div class="stage" id="stage">
         <div id="export-guide" aria-hidden="true"></div>
@@ -34,17 +36,17 @@
 
         </div>
         <div id="gesture-indicator" aria-hidden="true">● REC</div>
-        <div class="empty" id="empty"><strong>Composer un collage</strong><span>Importez une photo ou choisissez une matière.</span><button id="start-import" class="primary">+ Images</button></div>
+        <div class="empty" id="empty"><strong>Composer un collage</strong><span>Importez une photo ou choisissez une matière.</span><button data-icon="images" id="start-import" class="primary">+ Images</button></div>
       </div>
       <div id="bottom-panel" class="bottom-panel">
       <div id="action-strip" class="action-strip">
         <div class="selection-line"><strong id="selection-name"></strong><span id="active-tool"></span></div>
         <div id="selection-actions" class="selection-actions">
-          <button id="matter-cut"><span>✂</span> Découper</button>
-          <button id="matter-animate" class="primary"><span>●</span> Enregistrer</button>
-          <button id="matter-stash"><span>↓</span> Ranger</button>
-          <button id="matter-enter"><span>▣</span> Entrer</button>
-          <button id="matter-toggle" aria-label="Autres outils de la pièce" aria-expanded="false"><span>•••</span> Plus</button>
+          <button id="matter-cut" data-icon="cut" class="icon-only" aria-label="Découper" title="Découper"><span>✂</span> Découper</button>
+          <button id="matter-animate" data-icon="record" class="primary icon-only" aria-label="Enregistrer le geste" title="Enregistrer le geste"><span>●</span> Enregistrer</button>
+          <button id="matter-stash" data-icon="save" class="icon-only" aria-label="Ranger le fragment" title="Ranger le fragment"><span>↓</span> Ranger</button>
+          <button id="matter-enter" data-icon="enter" class="icon-only" aria-label="Entrer dans le groupe" title="Entrer dans le groupe"><span>▣</span> Entrer</button>
+          <button id="matter-toggle" data-icon="more" aria-label="Autres outils de la pièce" aria-expanded="false" class="icon-only" title="Autres outils de la pièce"><span>•••</span> Plus</button>
         </div>
         <button id="done-tool" hidden>Terminer</button>
       </div>
@@ -87,13 +89,13 @@
       </div>
       <nav class="dock" aria-label="Actions globales">
         <button id="group-collage" hidden>Grouper le collage</button>
-        <button id="export-open" aria-haspopup="dialog"><span>↑</span> Image / projet</button>
+        <button data-icon="export" id="export-open" aria-haspopup="dialog"><span>↑</span> Image / projet</button>
       </nav>
       </section>
       <p class="feedback" id="status" role="status" aria-live="polite"></p>
       <section id="timeline-drawer" aria-label="Timeline et lecture" hidden>
       <div class="transport" id="transport" hidden>
-        <button id="play" aria-label="Lire">Lire</button>
+        <button id="play" data-icon="play" aria-label="Lire" class="icon-only" title="Lire">Lire</button>
         <input id="playhead" type="range" min="0" max="999" value="0" aria-label="Position dans la boucle"><span id="timecode">0.0 s</span>
       </div>
       <section id="timeline" class="timeline" hidden aria-label="Timeline des collages"><div class="timeline-head"><strong>Calques</strong><span>0 s — <span id="timeline-duration">4 s</span></span></div><div id="timeline-rows"></div></section>
@@ -113,22 +115,22 @@
           <div class="film-add-row"><label class="file-action">Importer un son<input id="film-audio-file" type="file" accept="audio/*"></label><button id="film-audio-remove" hidden>Retirer</button></div>
           <label class="row">Volume <input id="film-volume" type="range" min="0" max="100" value="80"></label>
         </details>
-        <div class="film-add-row"><button id="film-export-mp4" class="primary">Exporter MP4</button><button id="film-export-webm" hidden>Exporter WebM</button><button id="film-cancel" hidden>Annuler</button></div>
+        <div class="film-add-row"><button data-icon="export" id="film-export-mp4" class="primary">Exporter MP4</button><button data-icon="export" id="film-export-webm" hidden>Exporter WebM</button><button id="film-cancel" hidden>Annuler</button></div>
         <progress id="film-progress" value="0" max="1" hidden></progress><p id="film-format-note" class="note"></p>
       </section>
       <nav class="drawer-tabs" aria-label="Afficher les menus">
-        <button id="add-photo" class="primary" aria-label="Ajouter des images"><span aria-hidden="true">＋</span> Images</button>
-        <button id="reserve-toggle" class="primary" aria-expanded="false"><span aria-hidden="true">▤</span> Réserve</button>
-        <button id="save-scene" class="primary" title="Enregistrer la scène" aria-label="Enregistrer la scène" hidden><span aria-hidden="true">✓</span> Sauver</button>
-        <button id="tools-toggle" aria-expanded="false" aria-controls="tool-drawer">Outils ▴</button>
-        <button id="timeline-toggle" aria-expanded="false" aria-controls="timeline-drawer" hidden>Timeline ▴</button>
-        <button id="preview-toggle" aria-pressed="false"><span aria-hidden="true">▷</span>Voir</button>
-        <button id="film-play" class="primary" hidden>Lire</button>
+        <button id="add-photo" data-icon="images" class="primary icon-only" aria-label="Ajouter des images" title="Ajouter des images"><span aria-hidden="true">＋</span> Images</button>
+        <button id="reserve-toggle" data-icon="reserve" class="primary icon-only" aria-expanded="false" aria-label="Réserve" title="Réserve"><span aria-hidden="true">▤</span> Réserve</button>
+        <button id="save-scene" data-icon="save" class="primary icon-only" title="Enregistrer la scène" aria-label="Enregistrer la scène" hidden><span aria-hidden="true">✓</span> Sauver</button>
+        <button id="tools-toggle" data-icon="tools" aria-expanded="false" aria-controls="tool-drawer" class="icon-only" aria-label="Outils" title="Outils">Outils ▴</button>
+        <button id="timeline-toggle" data-icon="layers" aria-expanded="false" aria-controls="timeline-drawer" hidden class="icon-only" aria-label="Calques" title="Calques">Timeline ▴</button>
+        <button id="preview-toggle" data-icon="play" aria-pressed="false" class="icon-only" aria-label="Voir" title="Voir"><span aria-hidden="true">▷</span>Voir</button>
+        <button id="film-play" data-icon="play" class="primary icon-only" hidden aria-label="Lire le film" title="Lire le film">Lire</button>
       </nav>
       </div>
     </section>
     <aside id="reserve-tray" hidden>
-      <div class="tray-head"><h2 id="library-title">Mes matières</h2><button id="reserve-import" class="primary" aria-label="Ajouter des images">＋</button><button id="reserve-style-toggle" aria-label="Style des matières" aria-expanded="false">◐</button><button id="reserve-close" aria-label="Replier la réserve">⌄</button></div>
+      <div class="tray-head"><h2 id="library-title">Mes matières</h2><button id="reserve-import" data-icon="images" class="primary icon-only" aria-label="Ajouter des images" title="Ajouter des images">＋</button><button id="reserve-style-toggle" data-icon="palette" aria-label="Style des matières" aria-expanded="false" class="icon-only" title="Style des matières">◐</button><button id="reserve-close" data-icon="chevron" aria-label="Replier la réserve" class="icon-only" title="Replier la réserve">⌄</button></div>
       <nav id="palette-tabs" class="palette-tabs" aria-label="Matières">
         <button data-palette="sources" aria-pressed="true">Réserve</button><button data-palette="fragments" aria-pressed="false">Fragments</button><button data-palette="forms" aria-pressed="false">Formes</button>
       </nav>
@@ -236,6 +238,38 @@
       <label class="row">Volume <input id="audio-volume" type="range" min="0" max="100" value="80"></label>
       <label class="row">Réactivité <input id="audio-reactivity" type="range" min="0" max="100" value="0"></label>
       <p class="note" id="audio-status">Le son reste sur l’appareil et accompagne l’export vidéo.</p>
+    </div>
+  </dialog>
+  <dialog id="welcome" aria-labelledby="welcome-name">
+    <div class="welcome-layout">
+      <section class="welcome-hero">
+        <svg class="welcome-logo" viewBox="0 0 220 122" role="img" aria-label="Une paire de ciseaux coupe une moustache surréaliste">
+          <path fill="#202138" d="M108 74C89 57 74 78 54 74 28 68 20 43 33 22 17 61 54 58 75 54 91 51 103 58 110 67Z"/>
+          <path fill="#202138" d="M112 74c11-15 25-23 42-18l8 3-5 14c-19-2-31 13-45 1Z"/>
+          <g class="logo-tip"><path fill="#202138" d="M153 56c16 5 37-3 34-34 11 20 1 47-30 51Z"/></g>
+          <g class="logo-scissors" fill="none" stroke="#dc4f3e" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round">
+            <g class="logo-blade-a"><circle cx="164" cy="25" r="9"/><path d="m160 33-9 31-4 14"/></g>
+            <g class="logo-blade-b"><circle cx="190" cy="35" r="9"/><path d="m182 39-31 25-12 8"/></g>
+            <circle cx="151" cy="64" r="2" fill="#dc4f3e" stroke="none"/>
+          </g>
+          <g class="logo-snip" stroke="#dc4f3e" stroke-width="2.5" stroke-linecap="round"><path d="m162 78 6 7m-13-3 1 7"/></g>
+        </svg>
+        <h1 id="welcome-name">DaliLoop<span>•°</span></h1>
+        <p class="welcome-tagline">Découpe le réel.<br>Anime l’imaginaire.</p>
+        <p class="welcome-description">Un atelier de photocollage pour inventer tes propres univers animés.</p>
+        <button id="welcome-start" class="primary">Entrer dans l’atelier <span aria-hidden="true">→</span></button>
+      </section>
+      <section class="welcome-guide" aria-labelledby="guide-heading">
+        <h2 id="guide-heading">Six gestes pour créer</h2>
+        <div id="guide-ring">
+          <div class="guide-orbit" aria-hidden="true"></div>
+          <div id="guide-center" aria-live="polite">
+            <strong id="guide-title"></strong>
+            <p id="guide-detail"></p>
+          </div>
+        </div>
+        <p class="guide-instruction">Touche une icône pour découvrir son geste.</p>
+      </section>
     </div>
   </dialog>
   <script type="module" src="./src/editor/main.js"></script>

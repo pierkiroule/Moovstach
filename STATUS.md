@@ -1,4 +1,9 @@
-# Statut — 2026-12-30
+# Statut — 2026-12-31
+## v0.16.0 — Identité et guide circulaire
+- Accueil adaptatif : marque vectorielle animée originale, six gestes interactifs et accès immédiat à l’atelier ; guide réouvrable sans réinitialiser une création.
+- Pictogrammes communs au guide et aux commandes compactes, libellés accessibles, états de lecture synchronisés et réduction des animations selon la préférence système.
+- Style graphique coloré, aucune nouvelle dépendance, moteur, masques, stockage et export inchangés.
+- 151 tests Node réussis, build Vite réussi ; contrôle visuel et tactile sur appareil réel à effectuer.
 ## v0.15.0 — La mallette de photocollage
 - Sélecteur + Images : 36 photographies CC0 vérifiées via Commons, 6 familles, WebP locaux (1,81 Mo), 12 contours SVG originaux, import multiple et photo appareil. Aucun placement automatique.
 - Palette escamotable : sources, fragments, formes. Toucher pour découper, glisser pour coller, appui long pour retirer ; réserves indépendantes IndexedDB.

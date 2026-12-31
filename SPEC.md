@@ -3,6 +3,11 @@
 Matière photographique vivante : sélectionner, modeler, boucler, imbriquer. Un MoovClip est une pièce ou un
 groupe récursif, animé dans une boucle globale. Aucun serveur requis.
 
+## Identité et initiation (v0.16.0)
+
+- Accueil au premier accès de la session, six gestes expliqués en cercle ; entrée directe et guide réouvrable depuis l’atelier.
+- Logo original animé en SVG/CSS, animation courte désactivée en mode mouvement réduit. Icônes partagées avec les commandes de l’atelier, cibles tactiles de 44 px et libellés accessibles. Aucun changement de format ni de moteur.
+
 ## Mallette de photocollage (v0.15.0)
 
 - + Images ouvre une sélection multiple parmi six familles de six photos CC0 vérifiées, douze SVG et des fichiers locaux/appareil photo ; sélection sans placement dans la scène. Les sources CC0 optimisées sont dans public/materials et leur provenance dans src/materials/catalog.json.
