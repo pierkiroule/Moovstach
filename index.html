@@ -1,289 +1,282 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f9f6ee">
-  <meta name="description" content="DaliLoop, atelier de photocollage surréaliste animé. Découper le réel. Animer l'imaginaire.">
-  <title>DaliLoop•° v0.17.0 — Découper le réel. Animer l'imaginaire.</title>
+  <meta name="description" content="DaliCut — surreal animated photo collage.">
+  <title>DaliCut — Cut. Stick. Loop. Export.</title>
   <link rel="stylesheet" href="./src/editor/style.css">
   <link rel="stylesheet" href="./src/editor/identity.css">
 </head>
 <body>
   <header>
-    <button data-icon="cut" id="phase-toggle" aria-expanded="false" aria-controls="phase-tabs">Découper ▾</button>
+    <button data-icon="cut" id="phase-toggle" hidden aria-expanded="false" aria-controls="phase-tabs">Cut</button>
     <div class="top-actions">
-      <button id="help-open" data-icon="help" class="icon-only" aria-label="Accueil et guide" title="Accueil et guide">Guide</button>
-      <button id="undo-top" data-icon="undo" aria-label="Annuler" class="icon-only" title="Annuler">↶</button>
-      <button id="redo-top" data-icon="redo" aria-label="Rétablir" class="icon-only" title="Rétablir">↷</button>
-      <button id="project-toggle" data-icon="more" aria-label="Projet et réglages" title="Projet et réglages" aria-expanded="false" class="icon-only">•••</button>
+      <button id="help-open" data-icon="help" class="icon-only" aria-label="Home and guide" title="Home and guide">Guide</button>
+      <button id="undo-top" data-icon="undo" aria-label="Undo" class="icon-only" title="Undo">↶</button>
+      <button id="redo-top" data-icon="redo" aria-label="Redo" class="icon-only" title="Redo">↷</button>
+      <button id="project-toggle" data-icon="more" aria-label="Project and settings" title="Project and settings" aria-expanded="false" class="icon-only">•••</button>
     </div>
-    <button id="fullscreen-toggle" data-icon="expand" aria-pressed="false" aria-label="Masquer les menus" title="Masquer les menus" class="icon-only">⛶</button>
+    <button id="fullscreen-toggle" data-icon="expand" aria-pressed="false" aria-label="Hide controls" title="Hide controls" class="icon-only">⛶</button>
   </header>
   <main>
-    <section class="workspace" aria-label="Atelier">
-      <nav id="phase-tabs" class="phase-tabs" aria-label="Étapes de création" hidden>
-        <button data-icon="cut" id="phase-cut" aria-pressed="true">Découper</button>
-        <button data-icon="compose" id="phase-compose" aria-pressed="false">Coller</button>
-        <button data-icon="animate" id="phase-animate" aria-pressed="false">Animer</button>
-        <button data-icon="mount" id="phase-mount" aria-pressed="false">Monter</button>
+    <section class="workspace" aria-label="Studio">
+      <nav id="phase-tabs" class="phase-tabs" aria-label="Creative steps">
+        <button data-icon="cut" id="phase-cut" class="icon-only" aria-pressed="true" aria-label="Cut" title="Cut">Cut</button>
+        <button data-icon="compose" id="phase-compose" class="icon-only" aria-pressed="false" aria-label="Stick" title="Stick">Stick</button>
+        <button data-icon="animate" id="phase-animate" class="icon-only" aria-pressed="false" aria-label="Loop" title="Loop">Loop</button>
+        <button data-icon="export" id="phase-mount" class="icon-only" aria-pressed="false" aria-label="Export" title="Export">Export</button>
+        <button data-icon="reserve" id="top-library" class="icon-only" aria-expanded="false" aria-label="Library" title="Library">Library</button>
+        <button data-icon="save" id="top-keep" class="icon-only" aria-label="Keep scene" title="Keep scene">Keep</button>
       </nav>
       <div class="stage" id="stage">
         <div id="export-guide" aria-hidden="true"></div>
         <div class="stage-chrome">
-          <button id="level-back" hidden>‹ Retour</button>
+          <button id="level-back" hidden>‹ Back</button>
           <span id="level-name"></span>
 
         </div>
         <div id="gesture-indicator" aria-hidden="true">● REC</div>
-        <div class="empty" id="empty"><strong>Composer un collage</strong><span>Importez une photo ou choisissez une matière.</span><button data-icon="images" id="start-import" class="primary">+ Images</button></div>
+        <div class="empty" id="empty"><strong>Build a collage</strong><span>Import a photo or choose a fragment.</span><button data-icon="images" id="start-import" class="primary">+ Images</button></div>
       </div>
       <div id="bottom-panel" class="bottom-panel">
       <div id="action-strip" class="action-strip">
         <div class="selection-line"><strong id="selection-name"></strong><span id="active-tool"></span></div>
         <div id="selection-actions" class="selection-actions">
-          <button id="matter-cut" data-icon="cut" class="icon-only" aria-label="Découper" title="Découper"><span>✂</span> Découper</button>
-          <button id="matter-animate" data-icon="record" class="primary icon-only" aria-label="Enregistrer le geste" title="Enregistrer le geste"><span>●</span> Enregistrer</button>
-          <button id="matter-effects" data-icon="spark" class="icon-only" aria-label="Mouvements automatiques" title="Mouvements automatiques" hidden>Effets</button>
-          <button id="matter-stash" data-icon="save" class="icon-only" aria-label="Ranger le fragment" title="Ranger le fragment"><span>↓</span> Ranger</button>
-          <button id="matter-enter" data-icon="enter" class="icon-only" aria-label="Entrer dans le groupe" title="Entrer dans le groupe"><span>▣</span> Entrer</button>
-          <button id="matter-toggle" data-icon="more" aria-label="Autres outils de la pièce" aria-expanded="false" class="icon-only" title="Autres outils de la pièce"><span>•••</span> Plus</button>
+          <button id="matter-cut" data-icon="cut" class="icon-only" aria-label="Cut" title="Cut"><span>✂</span> Cut</button>
+          <button id="matter-animate" data-icon="record" class="primary icon-only" aria-label="Record gesture" title="Record gesture"><span>●</span> Save</button>
+          <button id="matter-effects" data-icon="spark" class="icon-only" aria-label="Motion effects" title="Motion effects" hidden>Effects</button>
+          <button id="matter-stash" data-icon="save" class="icon-only" aria-label="Keep fragment" title="Keep fragment"><span>↓</span> Keep</button>
+          <button id="matter-enter" data-icon="enter" class="icon-only" aria-label="Enter group" title="Enter group"><span>▣</span> Enter</button>
+          <button id="matter-toggle" data-icon="more" aria-label="More object tools" aria-expanded="false" class="icon-only" title="More object tools"><span>•••</span> More</button>
         </div>
-        <button id="done-tool" hidden>Terminer</button>
+        <button id="done-tool" hidden>Done</button>
       </div>
-      <section id="tool-drawer" class="tool-drawer" aria-label="Outils du niveau" hidden>
+      <section id="tool-drawer" class="tool-drawer" aria-label="Level tools" hidden>
       <div class="tool-controls" id="tool-controls">      <div class="workshop-actions tool-sheet" id="cut-actions">
-        <button id="cut-whole" hidden>Retour sans découpe</button>
-        <label>Méthode <select id="cut-method"><option value="lasso">Lasso</option><option value="shape">Forme</option><option value="magnetic">Magnétique</option><option value="ai">IA locale · 44 Mo</option></select></label>
+        <button id="cut-whole" hidden>Back without cutting</button>
+        <label>Method <select id="cut-method"><option value="lasso">Lasso</option><option value="shape">Shape</option><option value="magnetic">Magnetic</option><option value="ai">Local AI · 44 MB</option></select></label>
         <div id="shape-controls" class="cut-correction" hidden>
-          <label>Forme <select id="shape-choice"></select></label>
-          <label>Taille <input id="shape-size" type="range" min="10" max="140" value="60"></label>
+          <label>Shape <select id="shape-choice"></select></label>
+          <label>Size <input id="shape-size" type="range" min="10" max="140" value="60"></label>
           <label>Rotation <input id="shape-angle" type="range" min="-180" max="180" value="0"></label>
         </div>
         <div class="cut-correction" id="correction" hidden>
-          <button data-correction="add" aria-pressed="true">+ Pinceau</button>
-          <button data-correction="subtract" aria-pressed="false">− Gomme</button>
-          <button id="validate-cut" class="primary">Valider la découpe</button>
+          <button data-correction="add" aria-pressed="true">+ Brush</button>
+          <button data-correction="subtract" aria-pressed="false">− Eraser</button>
+          <button id="validate-cut" class="primary">Confirm cut</button>
         </div>
-        <button id="cancel-cut" hidden>Annuler</button>
+        <button id="cancel-cut" hidden>Cancel</button>
       </div>
       <div class="workshop-actions" id="dream-controls" hidden>
-        <button id="dream-draw" aria-pressed="true">Dessiner</button>
-        <button id="dream-move" aria-pressed="false">Déplacer</button>
-        <button id="dream-add">Capturer</button>
-        <button id="dream-remove" disabled>Retirer</button>
-        <button id="dream-up" disabled>Monter</button>
-        <button id="dream-down" disabled>Descendre</button>
+        <button id="dream-draw" aria-pressed="true">Draw</button>
+        <button id="dream-move" aria-pressed="false">Move</button>
+        <button id="dream-add">Capture</button>
+        <button id="dream-remove" disabled>Remove</button>
+        <button id="dream-up" disabled>Move up</button>
+        <button id="dream-down" disabled>Move down</button>
         <label>Style <select id="dream-style"></select></label>
-        <button id="dream-play" aria-pressed="false">Voyager</button>
+        <button id="dream-play" aria-pressed="false">Travel</button>
         <span id="dream-count"></span>
       </div>
       <div class="workshop-actions" id="typo-controls" hidden>
-        <label>Mot <input id="typo-text" type="text" value="RÊVE" maxlength="48" aria-label="Texte du découpoir"></label>
-        <label>Police <select id="typo-font" aria-label="Police"></select></label>
-        <label>Taille <input id="typo-size" type="range" min="8" max="70" value="30" aria-label="Taille du mot"></label>
-        <label>Angle <input id="typo-angle" type="range" min="-45" max="45" value="0" aria-label="Rotation du mot"></label>
-        <button id="typo-cut">Prélever</button><button id="typo-hole">Évider</button><button id="typo-split">Séparer</button>
+        <label>Word <input id="typo-text" type="text" value="DREAM" maxlength="48" aria-label="Text cutter"></label>
+        <label>Font <select id="typo-font" aria-label="Font"></select></label>
+        <label>Size <input id="typo-size" type="range" min="8" max="70" value="30" aria-label="Word size"></label>
+        <label>Angle <input id="typo-angle" type="range" min="-45" max="45" value="0" aria-label="Word rotation"></label>
+        <button id="typo-cut">Extract</button><button id="typo-hole">Hollow out</button><button id="typo-split">Split</button>
       </div>
 
-        <div id="brush-controls" class="workshop-actions" hidden>        <label class="brush">Pinceau <input id="erase-size" type="range" min="2" max="40" value="12" aria-label="Taille du pinceau"></label></div>
+        <div id="brush-controls" class="workshop-actions" hidden>        <label class="brush">Brush <input id="erase-size" type="range" min="2" max="40" value="12" aria-label="Brush size"></label></div>
       </div>
-      <nav class="dock" aria-label="Actions globales">
-        <button id="group-collage" hidden>Grouper le collage</button>
-        <button data-icon="export" id="export-open" aria-haspopup="dialog"><span>↑</span> Image / projet</button>
+      <nav class="dock" aria-label="Global actions">
+        <button id="group-collage" hidden>Group collage</button>
+        <button data-icon="export" id="export-open" aria-haspopup="dialog"><span>↑</span> Image / project</button>
       </nav>
       </section>
       <p class="feedback" id="status" role="status" aria-live="polite"></p>
-      <section id="timeline-drawer" aria-label="Timeline et lecture" hidden>
+      <section id="timeline-drawer" aria-label="Timeline and playback" hidden>
       <div class="transport" id="transport" hidden>
-        <button id="play" data-icon="play" aria-label="Lire" class="icon-only" title="Lire">Lire</button>
-        <input id="playhead" type="range" min="0" max="999" value="0" aria-label="Position dans la boucle"><span id="timecode">0.0 s</span>
+        <button id="play" data-icon="play" aria-label="Play" class="icon-only" title="Play">Play</button>
+        <input id="playhead" type="range" min="0" max="999" value="0" aria-label="Loop position"><span id="timecode">0.0 s</span>
       </div>
-      <section id="timeline" class="timeline" hidden aria-label="Timeline des collages"><div class="timeline-head"><strong>Calques</strong><span>0 s — <span id="timeline-duration">4 s</span></span></div><div id="timeline-rows"></div></section>
+      <section id="timeline" class="timeline" hidden aria-label="Collage timeline"><div class="timeline-head"><strong>Layers</strong><span>0 s — <span id="timeline-duration">4 s</span></span></div><div id="timeline-rows"></div></section>
       </section>
-      <section id="film-panel" hidden aria-label="Montage du film">
-        <div class="film-head"><strong>Mon film</strong><span id="film-total">0:00 / 6:00</span></div>
-        <div class="film-add-row"><select id="film-scene-select" aria-label="Choisir une scène"></select><button id="film-add" class="primary">+ Ajouter</button></div>
-        <p id="film-empty" class="note">Enregistrez une scène dans Animer.</p>
-        <div id="film-list" aria-label="Ordre des scènes"></div>
+      <section id="film-panel" hidden aria-label="Film editor">
+        <div class="film-head"><strong>My film</strong><span id="film-total">0:00 / 6:00</span></div>
+        <div class="film-add-row"><select id="film-scene-select" aria-label="Choose a scene"></select><button id="film-add" class="primary">+ Add</button></div>
+        <p id="film-empty" class="note">Keep a scene in Loop.</p>
+        <div id="film-list" aria-label="Scene order"></div>
         <div id="film-edit" hidden>
-          <label>Durée <input id="film-duration" type="number" min="1" max="360" step="0.1" value="4"> s</label>
-          <button id="film-up" aria-label="Déplacer avant">←</button><button id="film-down" aria-label="Déplacer après">→</button>
-          <button id="film-duplicate" aria-label="Dupliquer la scène">Copier</button><button id="film-remove" aria-label="Retirer du film">✕</button>
+          <label>Duration <input id="film-duration" type="number" min="1" max="360" step="0.1" value="4"> s</label>
+          <button id="film-up" aria-label="Move earlier">←</button><button id="film-down" aria-label="Move later">→</button>
+          <button id="film-duplicate" aria-label="Duplicate scene">Copy</button><button id="film-remove" aria-label="Remove from film">✕</button>
         </div>
         <details id="film-presentation" hidden>
-          <summary>Texte et transition</summary>
+          <summary>Text and transition</summary>
           <div class="film-presentation-fields">
-            <label>Titre / texte <textarea id="film-title" maxlength="140" rows="2" placeholder="Écrire sur cette scène"></textarea></label>
-            <label>Position <select id="film-title-position"><option value="top">Haut</option><option value="center">Centre</option><option value="bottom" selected>Bas</option></select></label>
-            <label>Transition suivante <select id="film-transition"><option value="cut">Coupe franche</option><option value="black">Fondu noir</option><option value="white">Fondu blanc</option><option value="wipe">Volet</option></select></label>
+            <label>Title / text <textarea id="film-title" maxlength="140" rows="2" placeholder="Write on this scene"></textarea></label>
+            <label>Position <select id="film-title-position"><option value="top">Top</option><option value="center">Center</option><option value="bottom" selected>Bottom</option></select></label>
+            <label>Next transition <select id="film-transition"><option value="cut">Hard cut</option><option value="black">Fade to black</option><option value="white">Fade to white</option><option value="wipe">Wipe</option></select></label>
           </div>
         </details>
-        <div class="film-transport"><input id="film-scrub" type="range" min="0" max="0" step="1" value="0" aria-label="Position dans le film"><span id="film-time">0:00</span></div>
-        <details class="film-sound"><summary>Bande-son · <span id="film-audio-name">Aucune bande-son</span></summary>
-          <div class="film-add-row"><label class="file-action">Importer un son<input id="film-audio-file" type="file" accept="audio/*"></label><button id="film-audio-remove" hidden>Retirer</button></div>
+        <div class="film-transport"><input id="film-scrub" type="range" min="0" max="0" step="1" value="0" aria-label="Film position"><span id="film-time">0:00</span></div>
+        <details class="film-sound"><summary>Soundtrack · <span id="film-audio-name">No soundtrack</span></summary>
+          <div class="film-add-row"><label class="file-action">Import audio<input id="film-audio-file" type="file" accept="audio/*"></label><button id="film-audio-remove" hidden>Remove</button></div>
           <label class="row">Volume <input id="film-volume" type="range" min="0" max="100" value="80"></label>
         </details>
-        <div class="film-add-row"><button data-icon="export" id="film-export-mp4" class="primary">Exporter MP4</button><button data-icon="export" id="film-export-webm" hidden>Exporter WebM</button><button id="film-cancel" hidden>Annuler</button></div>
+        <button id="film-scene-export" data-icon="export">Current scene: image / project</button>
+        <div class="film-add-row"><button data-icon="export" id="film-export-mp4" class="primary">Export MP4</button><button data-icon="export" id="film-export-webm" hidden>Export WebM</button><button id="film-cancel" hidden>Cancel</button></div>
         <progress id="film-progress" value="0" max="1" hidden></progress><p id="film-format-note" class="note"></p>
       </section>
-      <nav class="drawer-tabs" aria-label="Afficher les menus">
-        <button id="add-photo" data-icon="images" class="primary icon-only" aria-label="Ajouter des images" title="Ajouter des images"><span aria-hidden="true">＋</span> Images</button>
-        <button id="reserve-toggle" data-icon="reserve" class="primary icon-only" aria-expanded="false" aria-label="Réserve" title="Réserve"><span aria-hidden="true">▤</span> Réserve</button>
-        <button id="save-scene" data-icon="save" class="primary icon-only" title="Enregistrer la scène" aria-label="Enregistrer la scène" hidden><span aria-hidden="true">✓</span> Sauver</button>
-        <button id="tools-toggle" data-icon="tools" aria-expanded="false" aria-controls="tool-drawer" class="icon-only" aria-label="Outils" title="Outils">Outils ▴</button>
-        <button id="timeline-toggle" data-icon="layers" aria-expanded="false" aria-controls="timeline-drawer" hidden class="icon-only" aria-label="Calques" title="Calques">Timeline ▴</button>
-        <button id="preview-toggle" data-icon="play" aria-pressed="false" class="icon-only" aria-label="Voir" title="Voir"><span aria-hidden="true">▷</span>Voir</button>
-        <button id="film-play" data-icon="play" class="primary icon-only" hidden aria-label="Lire le film" title="Lire le film">Lire</button>
+      <nav class="drawer-tabs" aria-label="Show controls">
+        <button id="add-photo" data-icon="images" class="primary icon-only" aria-label="Add images" title="Add images"><span aria-hidden="true">＋</span> Images</button>
+        <button id="reserve-toggle" data-icon="reserve" class="primary icon-only" aria-expanded="false" aria-label="Library" title="Library"><span aria-hidden="true">▤</span> Library</button>
+        <button id="save-scene" data-icon="save" class="primary icon-only" title="Keep scene" aria-label="Keep scene" hidden><span aria-hidden="true">✓</span> Keep</button>
+        <button id="tools-toggle" data-icon="tools" aria-expanded="false" aria-controls="tool-drawer" class="icon-only" aria-label="Tools" title="Tools">Tools ▴</button>
+        <button id="timeline-toggle" data-icon="layers" aria-expanded="false" aria-controls="timeline-drawer" hidden class="icon-only" aria-label="Layers" title="Layers">Timeline ▴</button>
+        <button id="preview-toggle" data-icon="play" aria-pressed="false" class="icon-only" aria-label="Preview" title="Preview"><span aria-hidden="true">▷</span>Preview</button>
+        <button id="film-play" data-icon="play" class="primary icon-only" hidden aria-label="Play film" title="Play film">Play</button>
       </nav>
       </div>
     </section>
     <aside id="reserve-tray" hidden>
-      <div class="tray-head"><h2 id="library-title">Mes matières</h2><button id="reserve-import" data-icon="images" class="primary icon-only" aria-label="Ajouter des images" title="Ajouter des images">＋</button><button id="reserve-style-toggle" data-icon="palette" aria-label="Style des matières" aria-expanded="false" class="icon-only" title="Style des matières">◐</button><button id="reserve-close" data-icon="chevron" aria-label="Replier la réserve" class="icon-only" title="Replier la réserve">⌄</button></div>
-      <nav id="palette-tabs" class="palette-tabs" aria-label="Matières">
-        <button data-palette="sources" aria-pressed="true">Réserve</button><button data-palette="fragments" aria-pressed="false">Fragments</button><button data-palette="forms" aria-pressed="false">Formes</button>
+      <div class="tray-head"><h2 id="library-title">Library</h2><button id="reserve-import" data-icon="images" class="primary icon-only" aria-label="Add images" title="Add images">＋</button><button id="reserve-style-toggle" data-icon="palette" aria-label="Material style" aria-expanded="false" class="icon-only" title="Material style">◐</button><button id="reserve-close" data-icon="chevron" aria-label="Close library" class="icon-only" title="Close library">⌄</button></div>
+      <nav class="library-modes" aria-label="Library sections"><button id="library-mode-matter" aria-pressed="true">Materials</button><button id="library-mode-scene" aria-pressed="false">Scenes</button></nav>
+      <nav id="palette-tabs" class="palette-tabs" aria-label="Materials">
+        <button data-palette="sources" aria-pressed="true">Library</button><button data-palette="fragments" aria-pressed="false">Fragments</button><button data-palette="forms" aria-pressed="false">Shapes</button>
       </nav>
       <div id="reserve-style" hidden>
-        <label>Style des matières <select id="material-style"><option value="original">Original</option><option value="photocopy">Photocopie</option><option value="cartoon">Cartoon</option><option value="pop">Pop art</option><option value="watercolor">Aquarelle</option><option value="engraving">Gravure</option></select></label>
-        <label>Intensité <input id="material-intensity" type="range" min="0" max="100" value="100"><span id="material-percent">100 %</span></label>
+        <label>Material style <select id="material-style"><option value="original">Original</option><option value="photocopy">Photocopy</option><option value="cartoon">Cartoon</option><option value="pop">Pop art</option><option value="watercolor">Watercolor</option><option value="engraving">Engraving</option></select></label>
+        <label>Intensity <input id="material-intensity" type="range" min="0" max="100" value="100"><span id="material-percent">100 %</span></label>
       </div>
-      <div id="reserve" class="reserve" aria-label="Miniatures de matières"></div>
-      <div id="reserve-context" hidden><span id="reserve-context-name"></span><button id="reserve-place">Ajouter au collage</button><button id="reserve-remove">Retirer</button><button id="reserve-context-close" aria-label="Fermer">✕</button></div>
-      <p id="reserve-title" class="note">Touchez pour découper, glissez pour coller.</p>
-      <details id="reserve-kits"><summary>Réserves préparées</summary><div class="kit-actions"><input id="kit-name" maxlength="60" placeholder="Nom de la réserve" aria-label="Nom de la réserve"><button id="kit-save">Enregistrer</button></div><div id="kit-list"></div></details>
+      <div id="reserve" class="reserve" aria-label="Material thumbnails"></div>
+      <div id="reserve-context" hidden><span id="reserve-context-name"></span><button id="reserve-place">Add to collage</button><button id="reserve-remove">Remove</button><button id="reserve-context-close" aria-label="Close">✕</button></div>
+      <p id="reserve-title" class="note">Tap to cut, drag to stick.</p>
+      <details id="reserve-kits"><summary>Saved libraries</summary><div class="kit-actions"><input id="kit-name" maxlength="60" placeholder="Library name" aria-label="Library name"><button id="kit-save">Save</button></div><div id="kit-list"></div></details>
       <section id="library-section">
-        <h3 id="library-heading">Fragments et collages rangés</h3>
+        <h3 id="library-heading">Kept fragments and collages</h3>
         <div class="library-save" hidden>
-          <input id="project-name" type="text" maxlength="60" placeholder="Nom de la scène" aria-label="Nom de la scène">
-          <button id="save-project" class="primary">Enregistrer</button>
+          <input id="project-name" type="text" maxlength="60" placeholder="Scene name" aria-label="Scene name">
+          <button id="save-project" class="primary">Save</button>
         </div>
-        <div id="library" class="library" aria-label="Scènes enregistrées"></div>
+        <div id="library" class="library" aria-label="Kept scenes"></div>
         <p class="note" id="library-status"></p>
       </section>
     </aside>
-    <section id="matter-menu" class="floating-panel" hidden aria-label="Actions de la matière">
-      <div class="tray-head"><strong id="matter-name">Matière</strong><button id="matter-close" aria-label="Fermer le menu">✕</button></div>
+    <section id="matter-menu" class="floating-panel" hidden aria-label="Object actions">
+      <div class="tray-head"><strong id="matter-name">Object</strong><button id="matter-close" aria-label="Close menu">✕</button></div>
       <div class="matter-grid">
-        <button id="matter-copy">Dupliquer</button>
-        <button id="matter-erase">Gomme</button>
-        <button id="matter-flow" hidden>Mouvement de matière</button>
-        <button id="matter-text">Découpe texte</button>
-        <button id="assisted-cut">Détourage assisté</button>
-        <button id="remove" class="danger">Supprimer</button>
+        <button id="matter-copy">Duplicate</button>
+        <button id="matter-erase">Eraser</button>
+        <button id="matter-flow" hidden>Object motion</button>
+        <button id="matter-text">Text cut</button>
+        <button id="assisted-cut">Assisted cut</button>
+        <button id="remove" class="danger">Delete</button>
       </div>
       <section id="scene-controls">
         <div class="mosh-options" id="fx" hidden>
-          <label>Style du mouvement <select id="style"><option value="0" selected>Rigide</option><option value="1">Élastique</option><option value="2">Souple</option></select></label>
-          <label>Intensité <input id="intensity" type="range" min="0" max="100" value="65"></label>
+          <label>Motion style <select id="style"><option value="0" selected>Rigid</option><option value="1">Elastic</option><option value="2">Soft</option></select></label>
+          <label>Intensity <input id="intensity" type="range" min="0" max="100" value="65"></label>
         </div>
 
         <div class="clip-actions">
-          <button id="up" disabled>Vers l’avant</button><button id="down" disabled>Vers l’arrière</button>
-          <button id="ungroup" disabled>Dégrouper</button><button id="reset-loop" disabled>Effacer la boucle</button>
-          <button id="clear-flow" disabled>Effacer le flux</button>
+          <button id="up" disabled>Bring forward</button><button id="down" disabled>Send backward</button>
+          <button id="ungroup" disabled>Ungroup</button><button id="reset-loop" disabled>Clear loop</button>
+          <button id="clear-flow" disabled>Clear flow</button>
         </div>
               <div class="workshop-actions advanced-only" id="compose-actions" hidden>
-        <button id="model" aria-pressed="false">Modeler</button>
-        <button id="magnet" aria-pressed="true">Magnétisme</button>
-        <button id="flip-h">Symétrie ↔</button>
-        <button id="flip-v">Symétrie ↕</button>
+        <button id="model" aria-pressed="false">Shape</button>
+        <button id="magnet" aria-pressed="true">Snap</button>
+        <button id="flip-h">Flip ↔</button>
+        <button id="flip-v">Flip ↕</button>
       </div>
 
       </section>
     </section>
-    <section id="pieces-panel" class="floating-panel" hidden aria-label="Pièces du niveau">
-      <div class="tray-head"><strong>Pièces du niveau</strong><button id="pieces-close" aria-label="Fermer">✕</button></div>
+    <section id="pieces-panel" class="floating-panel" hidden aria-label="Objects in level">
+      <div class="tray-head"><strong>Objects in level</strong><button id="pieces-close" aria-label="Close">✕</button></div>
       <div id="clips" class="clips"></div>
-      <button id="group" disabled>Grouper toutes les pièces du niveau</button>
+      <button id="group" disabled>Group all objects in level</button>
     </section>
-    <section id="project-menu" class="floating-panel" hidden aria-label="Projet">
-      <div class="tray-head"><strong>Mon rêve</strong><button id="project-close" aria-label="Fermer">✕</button></div>
-      <button id="save-shortcut" class="primary">Enregistrer la scène</button>
-      <button id="scene-library">Mes scènes</button>
-      <button id="pieces-toggle" aria-expanded="false">Pièces</button>
-      <button id="fit-view" title="Recentrer la scène">⌖ Recentrer</button>
-      <label class="file-action">Ouvrir un projet<input id="project-file" type="file" accept=".daliloop,application/json,text/plain"></label>
-      <button id="project-new">Nouvelle scène</button>
+    <section id="project-menu" class="floating-panel" hidden aria-label="Project">
+      <div class="tray-head"><strong>My project</strong><button id="project-close" aria-label="Close">✕</button></div>
+      <button id="save-shortcut" class="primary">Keep scene</button>
+      <button id="scene-library">My scenes</button>
+      <button id="pieces-toggle" aria-expanded="false">Objects</button>
+      <button id="fit-view" title="Center scene">⌖ Center</button>
+      <label class="file-action">Open project<input id="project-file" type="file" accept=".dalicut,.daliloop,application/json,text/plain"></label>
+      <button id="project-new">New scene</button>
       <p class="note" id="offline-status"></p>
-      <details id="look-toggle"><summary>Couleurs</summary>      <div class="workshop-actions binder-controls" id="binder-controls" hidden>
-        <label>Ambiance <select id="preset" aria-label="Ambiance artistique"></select></label>
+      <details id="look-toggle"><summary>Colors</summary>      <div class="workshop-actions binder-controls" id="binder-controls" hidden>
+        <label>Mood <select id="preset" aria-label="Artistic mood"></select></label>
       </div>
 </details>
-      <details id="project-settings"><summary>Durée et cadence</summary>
-        <label class="row">Durée de la boucle <span><input id="duration" type="number" min="1" max="60" step="1" value="4" aria-label="Durée du cycle"> s</span></label>
-                <label class="cadence">Cadence <select id="cadence" aria-label="Cadence stop-motion"><option value="4">4 i/s</option><option value="8" selected>8 i/s</option><option value="12">12 i/s</option><option value="30">30 i/s</option></select></label>
+      <details id="project-settings"><summary>Duration and frame rate</summary>
+        <label class="row">Loop duration <span><input id="duration" type="number" min="1" max="60" step="1" value="4" aria-label="Cycle duration"> s</span></label>
+                <label class="cadence">Frame rate <select id="cadence" aria-label="Stop-motion frame rate"><option value="4">4 fps</option><option value="8" selected>8 fps</option><option value="12">12 fps</option><option value="30">30 fps</option></select></label>
       </details>
-      <button id="navigate-toggle" aria-pressed="false">Naviguer sur la table</button>
-      <button id="frames-toggle" aria-pressed="false">Cadres du voyage</button>
-      <button id="sound-open" aria-haspopup="dialog">Son réactif de la scène</button>
+      <button id="navigate-toggle" aria-pressed="false">Navigate canvas</button>
+      <button id="frames-toggle" aria-pressed="false">Camera frames</button>
+      <button id="sound-open" aria-haspopup="dialog">Scene reactive audio</button>
     </section>
 
   </main>
   <dialog id="image-picker" aria-labelledby="picker-title">
-    <div class="sheet-head"><h2 id="picker-title">Ajouter des images</h2><button id="picker-close" aria-label="Fermer">✕</button></div>
-    <nav class="palette-tabs" aria-label="Sources d'images"><button data-picker="photos" aria-pressed="true">Réserve</button><button data-picker="symbols" aria-pressed="false">Symboles</button><button data-picker="import" aria-pressed="false">Importer</button></nav>
-    <div id="picker-import" hidden><label class="file-action">Fichiers locaux<input id="import" type="file" accept="image/*" multiple></label><label class="file-action">Appareil photo<input id="camera-import" type="file" accept="image/*" capture="environment"></label></div>
+    <div class="sheet-head"><h2 id="picker-title">Add images</h2><button id="picker-close" aria-label="Close">✕</button></div>
+    <nav class="palette-tabs" aria-label="Image sources"><button data-picker="photos" aria-pressed="true">Library</button><button data-picker="symbols" aria-pressed="false">Symbols</button><button data-picker="import" aria-pressed="false">Import</button></nav>
+    <div id="picker-import" hidden><label class="file-action">Local files<input id="import" type="file" accept="image/*" multiple></label><label class="file-action">Camera<input id="camera-import" type="file" accept="image/*" capture="environment"></label></div>
     <div id="picker-grid"></div>
-    <footer class="picker-footer"><span id="picker-count">0 sélectionné</span><button id="picker-add" class="primary" disabled>Ajouter à la réserve</button></footer>
+    <footer class="picker-footer"><span id="picker-count">0 selected</span><button id="picker-add" class="primary" disabled>Add to library</button></footer>
   </dialog>
   <dialog id="sheet" aria-labelledby="sheet-title">
     <div class="sheet-head">
-      <h2 id="sheet-title">Exporter</h2>
-      <button id="sheet-close" aria-label="Fermer">✕</button>
+      <h2 id="sheet-title">Export</h2>
+      <button id="sheet-close" aria-label="Close">✕</button>
     </div>
     <div id="sheet-export" class="sheet-body" hidden>
       <button id="export-image">Image PNG · 1080 × 1920</button>
-      <button id="export-video" hidden>Vidéo · une boucle</button>
-      <button id="export-file">Projet · .daliloop</button>
+      <button id="export-video" hidden>Video · one loop</button>
+      <button id="export-file">Project · .dalicut</button>
       <progress id="export-progress" max="1" value="0" hidden></progress>
       <p class="note" id="export-note"></p>
     </div>
     <div id="sheet-sound" class="sheet-body" hidden>
       <div class="sound-actions">
-        <label class="file-action primary">Importer une piste<input id="audio-file" type="file" accept="audio/*"></label>
-        <button id="record-mic">Micro</button>
-        <button id="clear-audio" hidden>Retirer</button>
+        <label class="file-action primary">Import a track<input id="audio-file" type="file" accept="audio/*"></label>
+        <button id="record-mic">Microphone</button>
+        <button id="clear-audio" hidden>Remove</button>
       </div>
       <label class="row">Volume <input id="audio-volume" type="range" min="0" max="100" value="80"></label>
-      <label class="row">Réactivité <input id="audio-reactivity" type="range" min="0" max="100" value="0"></label>
-      <p class="note" id="audio-status">Le son reste sur l’appareil et accompagne l’export vidéo.</p>
+      <label class="row">Reactivity <input id="audio-reactivity" type="range" min="0" max="100" value="0"></label>
+      <p class="note" id="audio-status">Audio stays on your device and accompanies video export.</p>
     </div>
   </dialog>
   <dialog id="motion-sheet" aria-labelledby="motion-title">
-    <div class="sheet-head"><h2 id="motion-title">Mouvement automatique</h2><button id="motion-close" aria-label="Fermer">×</button></div>
-    <label>Mouvement <select id="motion-preset"></select></label>
-    <p class="note">Remplace la boucle de déplacement de cette pièce. Annulable.</p>
-    <button id="motion-apply" class="primary">Appliquer</button>
+    <div class="sheet-head"><h2 id="motion-title">Motion effect</h2><button id="motion-close" aria-label="Close">×</button></div>
+    <label>Motion <select id="motion-preset"></select></label>
+    <p class="note">Replaces this object's motion loop. Can be undone.</p>
+    <button id="motion-apply" class="primary">Apply</button>
   </dialog>
   <dialog id="welcome" aria-labelledby="welcome-name">
     <div class="welcome-layout">
       <section class="welcome-hero">
-        <svg class="welcome-logo" viewBox="0 0 220 122" role="img" aria-label="Une paire de ciseaux coupe une moustache surréaliste">
-          <path fill="#202138" d="M108 74C89 57 74 78 54 74 28 68 20 43 33 22 17 61 54 58 75 54 91 51 103 58 110 67Z"/>
-          <path fill="#202138" d="M112 74c11-15 25-23 42-18l8 3-5 14c-19-2-31 13-45 1Z"/>
-          <g class="logo-tip"><path fill="#202138" d="M153 56c16 5 37-3 34-34 11 20 1 47-30 51Z"/></g>
-          <g class="logo-scissors" fill="none" stroke="#dc4f3e" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round">
-            <g class="logo-blade-a"><circle cx="164" cy="25" r="9"/><path d="m160 33-9 31-4 14"/></g>
-            <g class="logo-blade-b"><circle cx="190" cy="35" r="9"/><path d="m182 39-31 25-12 8"/></g>
-            <circle cx="151" cy="64" r="2" fill="#dc4f3e" stroke="none"/>
+        <svg class="welcome-logo" viewBox="0 0 160 96" role="img" aria-label="DaliCut moustache and scissors">
+          <path fill="#202138" d="M80 66C65 82 40 77 19 63 3 52 4 25 20 17 10 40 25 52 45 45 61 39 73 47 80 55 87 47 99 39 115 45 135 52 150 40 140 17 156 25 157 52 141 63 120 77 95 82 80 66Z"/>
+          <g transform="translate(85 4) rotate(-17 28 38)" fill="none" stroke="#dc4f3e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="18" cy="13" r="9" fill="#f9f6ee"/><circle cx="42" cy="13" r="9" fill="#f9f6ee"/>
+            <path d="M22 21 43 70M38 21 17 70"/><circle cx="30" cy="39" r="2" fill="#dc4f3e"/>
           </g>
-          <g class="logo-snip" stroke="#dc4f3e" stroke-width="2.5" stroke-linecap="round"><path d="m162 78 6 7m-13-3 1 7"/></g>
         </svg>
-        <h1 id="welcome-name">DaliLoop<span>•°</span></h1>
-        <p class="welcome-tagline">Découpe le réel.<br>Anime l’imaginaire.</p>
-        <p class="welcome-description">Un atelier de photocollage pour inventer tes propres univers animés.</p>
-        <button id="welcome-start" class="primary">Entrer dans l’atelier <span aria-hidden="true">→</span></button>
+        <h1 id="welcome-name">DaliCut</h1>
+        <p class="welcome-tagline" id="welcome-tagline">Cut the real. Animate the imaginary.</p>
+        <p class="welcome-description" id="welcome-description">A playful studio for surreal photo collage and animation.</p>
+        <button id="welcome-start" class="primary">Start creating <span aria-hidden="true">→</span></button>
       </section>
       <section class="welcome-guide" aria-labelledby="guide-heading">
-        <h2 id="guide-heading">Six gestes pour créer</h2>
-        <div id="guide-ring">
-          <div class="guide-orbit" aria-hidden="true"></div>
-          <div id="guide-center" aria-live="polite">
-            <strong id="guide-title"></strong>
-            <p id="guide-detail"></p>
-          </div>
-        </div>
-        <p class="guide-instruction">Touche une icône pour découvrir son geste.</p>
+        <div class="guide-head"><h2 id="guide-heading">Quick guide</h2><div class="guide-langs" aria-label="Tutorial language"><button id="guide-en" type="button" aria-pressed="true" lang="en">EN</button><button id="guide-fr" type="button" aria-pressed="false" lang="fr">FR</button></div></div>
+        <ol id="guide-list"></ol>
       </section>
     </div>
   </dialog>

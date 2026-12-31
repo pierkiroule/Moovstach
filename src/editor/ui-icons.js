@@ -29,12 +29,12 @@ export const ICONS=Object.freeze({
 });
 
 export const GUIDE=Object.freeze([
-  {id:'images',label:'Images',text:'Choisis des photos, des formes ou tes propres images. Elles rejoignent ta réserve.'},
-  {id:'cut',label:'Découper',text:'Entoure une matière au doigt ou utilise un emporte-pièce. Valide pour ranger le fragment.'},
-  {id:'compose',label:'Coller',text:'Glisse tes fragments depuis la réserve. Assemble-les, déplace-les et change leur taille.'},
-  {id:'animate',label:'Animer',text:'Sélectionne une pièce. Manipule ses poignées, enregistre un geste ou applique un mouvement.'},
-  {id:'mount',label:'Monter',text:'Assemble tes scènes. Ajoute du texte, des transitions et un son si tu le souhaites.'},
-  {id:'export',label:'Exporter',text:'Garde un projet, une image ou exporte ton film depuis le montage.'}
+  {id:'cut',label:'Cut',text:'Choose an image. Trace a shape or use a stencil, then confirm the cut.',fr:'Choisis une image. Trace une forme ou utilise un emporte-pièce, puis valide.'},
+  {id:'compose',label:'Stick',text:'Drag fragments from your library. Move, resize, rotate and layer them.',fr:'Glisse tes fragments depuis la bibliothèque. Déplace, redimensionne et superpose.'},
+  {id:'animate',label:'Loop',text:'Select an object, record a gesture or apply a motion effect.',fr:'Sélectionne une pièce, enregistre un geste ou applique un effet de mouvement.'},
+  {id:'export',label:'Export',text:'Sequence your kept scenes, add titles, transitions and sound, then export.',fr:'Assemble tes scènes conservées, ajoute textes, transitions et son, puis exporte.'},
+  {id:'reserve',label:'Library',text:'Find your images, shapes, cutouts and reusable collages.',fr:'Retrouve tes images, formes, découpes et collages réutilisables.'},
+  {id:'save',label:'Keep',text:'Keep your current scene or a selected fragment locally for later.',fr:'Conserve ta scène ou un fragment sélectionné sur ton appareil.'}
 ]);
 
 export function iconMarkup(name){

@@ -1,7 +1,7 @@
 import {CHANNELS} from './motion.js';
 import {wrap} from './math.js';
 export const ANIMATION_PRESETS=Object.freeze({
-  float:'Flotter',sway:'Osciller',breathe:'Respirer',bounce:'Rebondir',spin:'Tourner'
+  float:'Float',sway:'Sway',breathe:'Breathe',bounce:'Bounce',spin:'Spin'
 });
 // Standard looping tracks; no new document fields and no real-time effect engine.
 export function presetTracks(base,id,phase=0){

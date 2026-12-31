@@ -3,14 +3,14 @@
 // Everything runs on the universal phase, so the dream closes like a loop.
 
 export const STYLES = Object.freeze({
-  contempler: {label: 'Contempler', weight: 2.4, ease: 'smooth', drift: .012, grade: 'argentique', binder: 1},
-  explorer: {label: 'Explorer', weight: 1, ease: 'smooth', drift: .004, grade: 'vegetale', binder: 1},
-  plonger: {label: 'Plonger', weight: .8, ease: 'smooth', drift: 0, grade: 'liquide', binder: 1.2},
-  flotter: {label: 'Flotter', weight: 1.6, ease: 'smooth', drift: .028, grade: 'mirage', binder: 1},
-  rever: {label: 'Rêver', weight: 1.8, ease: 'smooth', drift: .018, grade: 'poussiere', binder: 1.4},
-  souvenir: {label: 'Souvenir', weight: 1.7, ease: 'smooth', drift: .008, grade: 'argentique', binder: 1},
-  metamorphose: {label: 'Métamorphose', weight: .7, ease: 'smooth', drift: .006, grade: 'liquide', binder: 1.6},
-  eveil: {label: 'S’éveiller', weight: 1.2, ease: 'smooth', drift: 0, grade: 'neutre', binder: .6},
+  contempler: {label: 'Contemplate', weight: 2.4, ease: 'smooth', drift: .012, grade: 'argentique', binder: 1},
+  explorer: {label: 'Explore', weight: 1, ease: 'smooth', drift: .004, grade: 'vegetale', binder: 1},
+  plonger: {label: 'Dive', weight: .8, ease: 'smooth', drift: 0, grade: 'liquide', binder: 1.2},
+  flotter: {label: 'Float', weight: 1.6, ease: 'smooth', drift: .028, grade: 'mirage', binder: 1},
+  rever: {label: 'Dream', weight: 1.8, ease: 'smooth', drift: .018, grade: 'poussiere', binder: 1.4},
+  souvenir: {label: 'Memory', weight: 1.7, ease: 'smooth', drift: .008, grade: 'argentique', binder: 1},
+  metamorphose: {label: 'Metamorphosis', weight: .7, ease: 'smooth', drift: .006, grade: 'liquide', binder: 1.6},
+  eveil: {label: 'Awaken', weight: 1.2, ease: 'smooth', drift: 0, grade: 'neutre', binder: .6},
 });
 
 export const STYLE_IDS = Object.keys(STYLES);

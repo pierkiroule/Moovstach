@@ -25,7 +25,7 @@ export class MaterialPicker {
   }
   count(){
     const n=this.photos.size+this.symbols.size+this.files.length;
-    $('picker-count').textContent=n+' sélectionné'+(n>1?'s':'');$('picker-add').disabled=this.busy||!n;
+    $('picker-count').textContent=n+' selected';$('picker-add').disabled=this.busy||!n;
   }
   render(){
     for(const button of document.querySelectorAll('[data-picker]')){button.setAttribute('aria-pressed',String(button.dataset.picker===this.tab));button.disabled=this.busy;}
@@ -38,7 +38,7 @@ export class MaterialPicker {
     }else if(this.tab==='symbols'){
       const row=document.createElement('div');row.className='material-grid';for(const shape of SYMBOLS)row.append(this.tile(shape,'symbols'));grid.append(row);
     }else{
-      for(const [index,file] of this.files.entries()){const b=document.createElement('button');b.className='picker-file';b.textContent='✕ '+file.name;b.title='Retirer ce fichier';b.disabled=this.busy;b.onclick=()=>{this.files.splice(index,1);this.render();};grid.append(b);}
+      for(const [index,file] of this.files.entries()){const b=document.createElement('button');b.className='picker-file';b.textContent='✕ '+file.name;b.title='Remove this file';b.disabled=this.busy;b.onclick=()=>{this.files.splice(index,1);this.render();};grid.append(b);}
     }
     $('picker-close').disabled=this.busy;this.count();
   }

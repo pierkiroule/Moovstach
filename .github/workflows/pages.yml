@@ -1,4 +1,4 @@
-name: Deploy DaliLoop to Pages
+name: Deploy DaliCut to Pages
 on:
   push:
     branches: [main]

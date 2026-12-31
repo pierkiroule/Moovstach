@@ -1,49 +1,41 @@
 import {GUIDE,iconMarkup,setControlIcon} from './ui-icons.js';
-
 const $=id=>document.getElementById(id);
 export function initWelcome(){
-  const dialog=$('welcome'),ring=$('guide-ring'),start=$('welcome-start');
-  if(!dialog||!ring||!start)return;
+  const dialog=$('welcome'),list=$('guide-list'),start=$('welcome-start');
+  if(!dialog||!list||!start)return;
   for(const control of document.querySelectorAll('button[data-icon]')){
     setControlIcon(control,control.dataset.icon,control.getAttribute('aria-label')||control.textContent.trim());
   }
-  const buttons=GUIDE.map((step,index)=>{
-    const button=document.createElement('button');
-    button.className='guide-step';
-    button.type='button';
-    button.dataset.step=step.id;
-    button.style.setProperty('--position',index);
-    button.innerHTML='<span class="guide-icon">'+iconMarkup(step.id)+'</span><span>'+step.label+'</span>';
-    button.setAttribute('aria-pressed','false');
-    button.onclick=()=>select(index);
-    ring.append(button);
-    return button;
-  });
-  function select(index){
-    const step=GUIDE[index];
-    buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
-    $('guide-title').textContent=step.label;
-    $('guide-detail').textContent=step.text;
-    $('guide-center').dataset.step=step.id;
+  function language(lang){
+    const fr=lang==='fr';
+    dialog.lang=lang;
+    $('guide-en').setAttribute('aria-pressed',String(!fr));
+    $('guide-fr').setAttribute('aria-pressed',String(fr));
+    $('guide-heading').textContent=fr?'Guide rapide':'Quick guide';
+    $('welcome-tagline').textContent=fr?'Découpe le réel. Anime l’imaginaire.':'Cut the real. Animate the imaginary.';
+    $('welcome-description').textContent=fr?'Un atelier ludique de photocollage surréaliste animé.':'A playful studio for surreal photo collage and animation.';
+    start.textContent=fr?'Entrer dans l’atelier →':'Start creating →';
+    list.replaceChildren(...GUIDE.map((step,i)=>{
+      const item=document.createElement('li');item.dataset.step=step.id;
+      const number=document.createElement('span');number.className='guide-number';number.textContent=String(i+1);
+      const icon=document.createElement('span');icon.className='guide-icon';icon.innerHTML=iconMarkup(step.id);
+      const copy=document.createElement('div'),heading=document.createElement('strong'),text=document.createElement('p');
+      heading.textContent=step.label;text.textContent=fr?step.fr:step.text;copy.append(heading,text);item.append(number,icon,copy);return item;
+    }));
+    try{localStorage.setItem('dalicut-guide-language',lang);}catch{}
   }
-  select(0);
+  let preferred='en';try{preferred=localStorage.getItem('dalicut-guide-language')==='fr'?'fr':'en';}catch{}
+  language(preferred);
+  $('guide-en').onclick=()=>language('en');$('guide-fr').onclick=()=>language('fr');
   let returnTo=null;
-  function open(){
-    if(dialog.open)return;
-    returnTo=document.activeElement;
-    dialog.showModal();
-    start.focus({preventScroll:true});
-  }
-  function close(){if(dialog.open)dialog.close();}
-  start.addEventListener('click',close);
+  function open(){if(dialog.open)return;returnTo=document.activeElement;dialog.showModal();start.focus({preventScroll:true});}
+  start.addEventListener('click',()=>dialog.close());
   $('help-open').addEventListener('click',open);
   dialog.addEventListener('close',()=>{
-    try{sessionStorage.setItem('daliloop-welcome-seen','1');}catch{}
+    try{sessionStorage.setItem('dalicut-welcome-seen','1');}catch{}
     if(returnTo?.isConnected&&returnTo!==document.body)returnTo.focus({preventScroll:true});
-    else $('phase-toggle').focus({preventScroll:true});
+    else $('phase-cut').focus({preventScroll:true});
   });
-  // Once per browser session, with the same guide always available from the workbench.
-  let seen=false;
-  try{seen=sessionStorage.getItem('daliloop-welcome-seen')==='1';}catch{}
+  let seen=false;try{seen=sessionStorage.getItem('dalicut-welcome-seen')==='1';}catch{}
   if(!seen)open();
 }

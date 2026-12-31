@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Moovstach•° — MoovCore</title>
+  <title>DaliCut — MoovCore</title>
   <style>
     *{box-sizing:border-box}body{margin:0;background:#f4efe6;color:#242b28;font:16px system-ui}
     main{max-width:780px;margin:auto;padding:20px}h1{font-size:26px;margin:0}p{line-height:1.5}
@@ -16,9 +16,9 @@
   </style>
 </head>
 <body><main>
-  <h1>Moovstach•°</h1>
-  <p>MoovCore · Validation du moteur récursif</p>
-  <canvas id="scene" width="640" height="360" aria-label="Automate de démonstration animé"></canvas>
+  <h1>DaliCut</h1>
+  <p>MoovCore · Recursive engine validation</p>
+  <canvas id="scene" width="640" height="360" aria-label="Animated demo"></canvas>
   <div class="controls">
     <button id="play">Pause</button>
     <label>Phase <input id="seek" type="range" min="0" max="0.999" step=".001" value="0"></label>
@@ -26,13 +26,13 @@
     <label>Cycle <input id="duration" type="number" min="1" max="60" step="1" value="8" style="width:65px"> s</label>
   </div>
   <div class="controls">
-    <label>Pivot de la moustache <input id="pivot" type="range" min="-60" max="60" value="0"></label>
-    <button id="reset">Réinitialiser</button>
+    <label>Moustache pivot <input id="pivot" type="range" min="-60" max="60" value="0"></label>
+    <button id="reset">Reset</button>
   </div>
   <details>
-    <summary>Projet JSON</summary>
-    <div class="controls"><button id="snapshot">Copier dans le champ</button><button id="restore">Charger le JSON</button></div>
-    <textarea id="json" aria-label="Projet JSON"></textarea>
+    <summary>JSON project</summary>
+    <div class="controls"><button id="snapshot">Copy into field</button><button id="restore">Load JSON</button></div>
+    <textarea id="json" aria-label="JSON project"></textarea>
   </details>
   <p id="message" role="status"></p>
 </main><script type="module" src="./src/demo.js"></script></body></html>

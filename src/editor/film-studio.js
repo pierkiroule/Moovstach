@@ -32,7 +32,7 @@ export class FilmStudio {
     try{
       const data=JSON.parse(localStorage.getItem(KEY)||'null');
       if(data){this.shots=validateFilm(data.shots);this.sound=data.sound??null;}
-    }catch{this.message('Le montage local est illisible.');}
+    }catch{this.message('The local film cannot be read.');}
     this.selected=this.shots[0]?.id??null;
     $('film-add').onclick=()=>this.add();
     $('film-play').onclick=()=>this.play();
@@ -55,7 +55,7 @@ export class FilmStudio {
     document.addEventListener('visibilitychange',()=>{if(document.hidden&&this.abort)this.abort.abort();});
   }
   references(id){return this.shots.some(s=>s.sceneId===id);}
-  persist(){try{localStorage.setItem(KEY,JSON.stringify({shots:this.shots,sound:this.sound}));}catch{this.message('Le montage ne peut pas être enregistré sur cet appareil.');}}
+  persist(){try{localStorage.setItem(KEY,JSON.stringify({shots:this.shots,sound:this.sound}));}catch{this.message('The film cannot be saved on this device.');}}
   async enter(){
     this.active=true;this.lastPose=null;this.previousView=this.renderer.view;this.renderer.resetView();this.shown=null;this.renderer.setAssets(new ImageAssets());
     this.busy=true;this.ui();this.draw();
@@ -76,18 +76,18 @@ export class FilmStudio {
     for(const id of new Set(this.shots.map(s=>s.sceneId))){
       if(this.cache.has(id))continue;
       const record=await projectStore.get(id);
-      if(!record||['matter','reserve'].includes(record.kind))throw new Error('Une scène manque à ce montage. Retirez-la ou restaurez-la.');
+      if(!record||['matter','reserve'].includes(record.kind))throw new Error('A scene is missing from this film. Remove or restore it.');
       const doc=record.document,assets=new ImageAssets(),used=new Set();
       assets.setStyle(doc.materialStyle);
       visit(doc.project.roots,c=>{if(c.assetId)used.add(c.assetId);});
       try{
         for(const a of doc.assets.filter(a=>used.has(a.id))){
           const source=await mediaStore.get(a.mediaId);
-          if(!source)throw new Error('Photo manquante dans '+record.name);
+          if(!source)throw new Error('Missing photo in '+record.name);
           const canvas=await blobToCanvas(source),donor=a.donorId?await mediaStore.get(a.donorId):null;
           assets.restore(a,canvas,donor?await blobToCanvas(donor):a.rest?canvas:null);
         }
-        for(const key of used){if(!assets.get(key))throw new Error('Photo manquante dans '+record.name);assets.styleCanvas(key);}
+        for(const key of used){if(!assets.get(key))throw new Error('Missing photo in '+record.name);assets.styleCanvas(key);}
         const shapes=new Map(doc.shapes.map(([key,s])=>[key,{...s,keys:s.keys.map(k=>({...k,field:Float32Array.from(k.field)}))}]));
         const frames=doc.dream?.frames??[];
         this.cache.set(id,{doc,assets,shapes,frames,plan:frames.length?planDream(frames):null,grade:gradeOf(doc.look??'neutre')});
@@ -125,11 +125,11 @@ export class FilmStudio {
     this.seek(id?time:0);this.ui();
   }
   seek(time){this.lastPose=null;this.time=Math.max(0,Math.min(filmDuration(this.shots),time));this.draw();this.progress();}
-  pause(){this.playing=false;this.audio.pause();$('film-play').textContent='Lire';setControlIcon($('film-play'),'play','Lire le film');}
+  pause(){this.playing=false;this.audio.pause();$('film-play').textContent='Play';setControlIcon($('film-play'),'play','Play film');}
   async ensureSound(){
     if(!this.sound||this.audio.ready)return;
     const blob=await mediaStore.get(this.sound.mediaId);
-    if(!blob)throw new Error('Bande-son introuvable. Importez-la de nouveau.');
+    if(!blob)throw new Error('Soundtrack missing. Import it again.');
     await this.audio.loadFile(new File([blob],this.sound.name,{type:blob.type}),{autoplay:false});
     this.audio.setVolume(this.sound.volume);
   }
@@ -140,7 +140,7 @@ export class FilmStudio {
       await this.audio.loadFile(file,{autoplay:false});const mediaId=await mediaStore.put(file);
       this.sound={mediaId,name:file.name,volume:.8};this.audio.setVolume(.8);this.persist();
       if(previous)await mediaStore.remove(previous.mediaId);
-    }catch(error){this.audio.stop();this.message('Son indisponible : '+error.message);}
+    }catch(error){this.audio.stop();this.message('Audio unavailable: '+error.message);}
     finally{this.busy=false;this.ui();}
   }
   async play(){
@@ -184,11 +184,11 @@ export class FilmStudio {
       const scene=this.scenes.find(s=>s.id===shot.sceneId),row=document.createElement('button');
       row.dataset.id=shot.id;row.className='film-shot';row.setAttribute('aria-pressed',String(shot.id===this.selected));row.disabled=this.busy;
       if(scene?.thumbnail){const img=document.createElement('img');img.src=scene.thumbnail;img.alt='';row.append(img);}
-      const name=document.createElement('span');name.textContent=scene?.name??'Scène manquante';const duration=document.createElement('small');duration.textContent=(shot.durationMs/1000).toLocaleString('fr-FR')+' s';row.append(name,duration);
+      const name=document.createElement('span');name.textContent=scene?.name??'Missing scene';const duration=document.createElement('small');duration.textContent=(shot.durationMs/1000).toLocaleString('en-GB')+' s';row.append(name,duration);
       row.onclick=()=>{this.pause();this.select(shot.id);};list.append(row);
     }
     const selected=this.shots.find(s=>s.id===this.selected),index=this.shots.indexOf(selected);
-    $('film-empty').hidden=this.shots.length>0;$('film-empty').textContent=this.scenes.length?'Ajoutez une scène pour commencer.':'Enregistrez une scène dans Animer, puis revenez ici.';
+    $('film-empty').hidden=this.shots.length>0;$('film-empty').textContent=this.scenes.length?'Add a scene to begin.':'Keep a scene in Loop, then return here.';
     $('film-edit').hidden=!selected;$('film-duration').value=selected?selected.durationMs/1000:1;
     const presentation=shotPresentation(selected);
     $('film-presentation').hidden=!selected;
@@ -202,14 +202,14 @@ export class FilmStudio {
     $('film-up').disabled=this.busy||index<=0;$('film-down').disabled=this.busy||index<0||index===this.shots.length-1;
     $('film-duplicate').disabled=this.busy||!selected||total+selected.durationMs>MAX_FILM_MS;
     $('film-remove').disabled=this.busy||!selected;$('film-duration').disabled=this.busy||!selected;
-    $('film-play').disabled=this.busy||!this.ready();$('film-play').textContent=this.playing?'Pause':'Lire';setControlIcon($('film-play'),this.playing?'pause':'play',this.playing?'Mettre le film en pause':'Lire le film');
+    $('film-play').disabled=this.busy||!this.ready();$('film-play').textContent=this.playing?'Pause':'Play';setControlIcon($('film-play'),this.playing?'pause':'play',this.playing?'Pause film':'Play film');
     $('film-scrub').disabled=this.busy||!this.ready();
-    $('film-audio-name').textContent=this.sound?.name??'Aucune bande-son';$('film-audio-remove').hidden=!this.sound;
+    $('film-audio-name').textContent=this.sound?.name??'No soundtrack';$('film-audio-remove').hidden=!this.sound;
     $('film-audio-remove').disabled=this.busy;$('film-audio-file').disabled=this.busy;$('film-volume').disabled=this.busy||!this.sound;$('film-volume').value=Math.round((this.sound?.volume??.8)*100);
     const mp4=recordingSupport('mp4'),webm=recordingSupport('webm');
     $('film-export-mp4').disabled=this.busy||!this.ready()||!mp4;
     $('film-export-webm').hidden=!!mp4||!webm;$('film-export-webm').disabled=this.busy||!this.ready();
-    $('film-format-note').textContent=mp4?'Export en temps réel : gardez cet écran ouvert.':webm?'MP4 indisponible ici. Export WebM proposé.':'Export vidéo indisponible sur ce navigateur.';
+    $('film-format-note').textContent=mp4?'Real-time export: keep this screen open.':webm?'MP4 unavailable here. WebM export available.':'Video export unavailable in this browser.';
     $('film-cancel').hidden=!this.abort;$('film-progress').hidden=!this.abort;
     this.progress();this.onState?.();
   }
@@ -217,14 +217,14 @@ export class FilmStudio {
     if(this.busy||!this.ready()||!recordingSupport(format))return;
     this.pause();this.busy=true;this.abort=new AbortController();this.ui();
     try{
-      await this.ensureSound();if(this.abort.signal.aborted)throw new DOMException('Annulé','AbortError');this.seek(0);
+      await this.ensureSound();if(this.abort.signal.aborted)throw new DOMException('Cancelled','AbortError');this.seek(0);
       const canvas=this.renderer.beginRecording();
       const result=await recordLoop({canvas,audioStream:this.sound?this.audio.recordingStream:null,durationMs:filmDuration(this.shots),format,signal:this.abort.signal,
         onStart:()=>{this.start=performance.now();this.playing=true;this.audio.playAt(0);},
         onProgress:p=>{$('film-progress').value=p;}});
-      if(result.extension!==format)throw new Error('Format demandé indisponible.');
-      download(result.blob,'DaliLoop-'+timestamp()+'.'+result.extension);this.message('Film exporté en '+result.extension.toUpperCase()+'.');
-    }catch(error){this.message(error.name==='AbortError'?'Export annulé.':'Export impossible : '+error.message);}
+      if(result.extension!==format)throw new Error('Requested format unavailable.');
+      download(result.blob,'DaliCut-'+timestamp()+'.'+result.extension);this.message('Film exported as '+result.extension.toUpperCase()+'.');
+    }catch(error){this.message(error.name==='AbortError'?'Export cancelled.':'Export failed: '+error.message);}
     finally{this.pause();this.renderer.endRecording();this.abort=null;this.busy=false;this.ui();}
   }
 }

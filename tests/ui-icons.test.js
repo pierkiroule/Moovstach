@@ -6,7 +6,7 @@ import {ICONS,GUIDE,iconMarkup,setControlIcon} from '../src/editor/ui-icons.js';
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 
 test('each of the six guide gestures has the same local icon in the studio',()=>{
-  assert.deepEqual(GUIDE.map(x=>x.id),['images','cut','compose','animate','mount','export']);
+  assert.deepEqual(GUIDE.map(x=>x.id),['cut','compose','animate','export','reserve','save']);
   for(const step of GUIDE){
     assert.ok(step.label&&step.text);
     assert.ok(ICONS[step.id]);
@@ -33,4 +33,15 @@ test('dynamic control icons preserve the existing button and update the accessib
   setControlIcon(button,'pause','Mettre en pause');
   assert.notEqual(values.get('--ui-icon'),first);
   assert.equal(button.dataset.icon,'pause');assert.equal(attrs.get('aria-label'),'Mettre en pause');
+});
+
+test('DaliCut exposes persistent icon navigation and bilingual tutorial',()=>{
+  assert.match(html,/<html lang="en">/);
+  assert.match(html,/<h1 id="welcome-name">DaliCut<\/h1>/);
+  assert.doesNotMatch(html,/guide-ring|guide-orbit|logo-snip/);
+  for(const id of ['phase-cut','phase-compose','phase-animate','phase-mount','top-library','top-keep','guide-en','guide-fr']){
+    assert.ok(html.includes('id="'+id+'"'));
+  }
+  assert.ok(GUIDE.every(step=>step.text&&step.fr));
+  assert.match(html,/accept="\.dalicut,\.daliloop,/);
 });

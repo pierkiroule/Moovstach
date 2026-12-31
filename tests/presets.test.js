@@ -29,7 +29,7 @@ test('unknown names fall back and grades are copies',()=>{
   grade.tint[0]=9;
   assert.notEqual(PRESETS.liquide.tint[0],9);
   assert.deepEqual(PRESETS[DEFAULT_PRESET].binder,{mode:'mosh',intensity:.55});
-  assert.equal(preset('argentique').label,'Rêve argentique');
+  assert.equal(preset('argentique').label,'Analog dream');
   assert.ok(preset('argentique').clarity>0,'le rendu par défaut a du contraste local');
   const none=preset('neutre');
   assert.deepEqual([...none.tint],[1,1,1]);

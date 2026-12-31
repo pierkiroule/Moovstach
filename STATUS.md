@@ -1,4 +1,9 @@
 # Statut — 2026-12-31
+## v0.18.0 — DaliCut
+- Identité DaliCut, logo moustache-ciseaux statique, accueil aéré et guide FR/EN en liste.
+- Navigation persistante Cut / Stick / Loop / Export, Library et Keep. Montage, titres, transitions et export vidéo dans Export. Interface anglaise.
+- Format de projet et clés de stockage historiques conservés ; fichiers .dalicut et .daliloop lisibles. Aucun changement dans le moteur ni les masques.
+- 156 tests Node et build Vite réussis ; validation physique tactile et encodage long à effectuer.
 ## v0.17.0 — Poignées, mouvements et titres de film
 - Animer : sélection avec trois poignées tactiles (déplacer, tourner, dimensionner), utilisables au repos puis en enregistrement. Respect des masques, groupes et transformations héritées.
 - Cinq mouvements automatiques convertis en pistes cycliques existantes, annulables ; aucun nouveau moteur de mouvement.

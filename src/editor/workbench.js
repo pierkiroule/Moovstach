@@ -4,10 +4,10 @@ export function workbenchState({phase='compose',workshop='compose',tool='record'
   const active=navigating?'navigate':workshop==='cut'?'source':workshop==='animate'?tool:null;
   const idle=!active;
   const hints={
-    navigate:'Glissez ou pincez pour cadrer.',source:'Entourez la zone, puis validez.',
-    subclip:'Entourez une partie de la pièce, puis relâchez.',record:'Déplacez la pièce ou ses poignées. Relâchez pour boucler.',
-    erase:'Effacez la zone avec le doigt.',flow:'Tracez un courant avec le doigt.',
-    typo:'Placez le texte sur la photo.',frames:'Posez les cadres de votre voyage.'
+    navigate:'Drag or pinch to frame.',source:'Trace the area, then confirm.',
+    subclip:'Trace part of the object, then release.',record:'Move the object or its handles. Release to loop.',
+    erase:'Erase the area with your finger.',flow:'Draw a flow with your finger.',
+    typo:'Place the text on the photo.',frames:'Set frames for your journey.'
   };
   return {
     active,idle,
@@ -16,8 +16,8 @@ export function workbenchState({phase='compose',workshop='compose',tool='record'
     canStash:idle&&selected,
     canEnter:idle&&selected&&children,
     canMore:idle&&selected,
-    hint:active?(active==='source'&&empty?'Importez une photo pour découper.':hints[active]):empty?'Ajoutez une photo pour commencer.':selected?
-      (phase==='compose'?'Glissez, pincez ou tournez la pièce.':'Utilise les poignées, enregistre un geste ou applique un mouvement.'):
-      (phase==='compose'?'Touchez une pièce pour la modifier.':'Touchez une pièce à animer.'),
+    hint:active?(active==='source'&&empty?'Import a photo to cut.':hints[active]):empty?'Add a photo to start.':selected?
+      (phase==='compose'?'Drag, pinch or rotate the object.':'Use handles, record a gesture or apply a motion effect.'):
+      (phase==='compose'?'Tap an object to edit it.':'Tap an object to animate.'),
   };
 }
