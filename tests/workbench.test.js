@@ -25,7 +25,7 @@ test('an empty collage or no selection has no matter actions',()=>{
     const state=workbenchState({phase,empty:true});
     assert.equal(state.canMore,false);assert.equal(state.canRecord,false);
     assert.equal(state.canCut,false);assert.equal(state.canStash,false);
-    assert.match(state.hint,/photo/);
+    assert.match(state.hint,/Library/);
   }
 });
 
@@ -33,5 +33,5 @@ test('library opens images in Cut, fragments in Stick and Loop, and scenes in Ex
   assert.deepEqual(libraryDestination('cut'),{mode:'matter',tab:'sources'});
   assert.deepEqual(libraryDestination('compose'),{mode:'matter',tab:'fragments'});
   assert.deepEqual(libraryDestination('animate'),libraryDestination('compose'));
-  assert.deepEqual(libraryDestination('mount'),{mode:'scene',tab:'fragments'});
+  assert.deepEqual(libraryDestination('mount'),{mode:'scene',tab:'scenes'});
 });

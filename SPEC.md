@@ -1,7 +1,12 @@
-# DaliLoop•° — Le photocollage vivant
+# DaliCut — Le photocollage vivant
 
 Matière photographique vivante : sélectionner, modeler, boucler, imbriquer. Un MoovClip est une pièce ou un
 groupe récursif, animé dans une boucle globale. Aucun serveur requis.
+
+## Ergonomie universelle (v0.26.0)
+
+- Une Library commune à tous les ateliers : cinq filtres Images / Fragments / Shapes / Scenes / Film. Importation centralisée ; New scene dans Scenes. Export utilise la sélection multiple de ce même panneau. Les images et formes s’ajoutent par toucher, ou sont ouvertes dans Cut pour découpe. Les fragments et scènes peuvent être renommés ou placés dans une corbeille locale, qui conserve les médias jusqu’à suppression permanente explicite. Le film courant reste unique.
+- Simple : préréglages illustrés par mouvement, Expert : réglages détaillés. Sauvegarde automatique conservée. Les copies réutilisables de pièces composées restent disponibles dans More en mode Expert.
 
 # Matières créatives (v0.24.0)
 

@@ -52,7 +52,7 @@ export const mediaStore = {
 export const projectStore = {
   async list() {
     const records = await transaction('documents', 'readonly', store => store.getAll());
-    return (records ?? [])
+    return (records ?? []).filter(record=>!record.deletedAt)
       .map(({id, name, updatedAt, document,kind,thumbnail}) => ({
         id, name, updatedAt, kind, thumbnail,
         clipCount: document?.project?.roots?.length ?? 0,
@@ -63,6 +63,31 @@ export const projectStore = {
   },
   get(id) {
     return transaction('documents', 'readonly', store => store.get(id));
+  },
+  // Soft deletion keeps the existing media intact until explicitly purged.
+  async trash(id) {
+    const record = await this.get(id);
+    if (!record || record.deletedAt) return;
+    await transaction('documents', 'readwrite', store => store.put({...record, deletedAt: Date.now()}));
+    window.dispatchEvent(new CustomEvent('daliloop:library'));
+  },
+  async listTrash() {
+    const records = await transaction('documents', 'readonly', store => store.getAll());
+    return (records ?? []).filter(r=>r.deletedAt).sort((a,b)=>b.deletedAt-a.deletedAt)
+      .map(({id,name,kind,deletedAt})=>({id,name,kind,deletedAt}));
+  },
+  async restoreTrash(id) {
+    const record = await this.get(id);
+    if (!record?.deletedAt) return;
+    const {deletedAt, ...restored} = record;
+    await transaction('documents', 'readwrite', store => store.put(restored));
+    window.dispatchEvent(new CustomEvent('daliloop:library'));
+  },
+  async rename(id,name) {
+    const record = await this.get(id);
+    if (!record || record.deletedAt) return;
+    await transaction('documents', 'readwrite', store => store.put({...record,name}));
+    window.dispatchEvent(new CustomEvent('daliloop:library'));
   },
   async save({id, name, document,kind='scene',thumbnail=null}) {
     const previous = await this.get(id);

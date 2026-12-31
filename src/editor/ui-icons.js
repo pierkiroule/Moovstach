@@ -32,12 +32,11 @@ export const ICONS=Object.freeze({
 });
 
 export const GUIDE=Object.freeze([
-  {id:'cut',label:'Cut',text:'Choose an image and trace a shape, or create Text and Draw. Done saves a fragment.',fr:'Choisis une image et trace une forme, ou utilise Text et Draw. Done conserve le fragment.'},
+  {id:'cut',label:'Cut',text:'Open Library, choose an image and trace around it. Done saves the fragment.',fr:'Ouvre Library, choisis une image et trace son contour. Done conserve la découpe.'},
   {id:'compose',label:'Stick',text:'Tap a fragment in Library. Move, resize and rotate with the handles.',fr:'Touche un fragment dans Library. Déplace, redimensionne et tourne avec les poignées.'},
   {id:'animate',label:'Loop',text:'Tap to freeze an object; drag and release to loop. Draw a living line, or add Effects and Sound.',fr:'Touche une pièce pour figer la scène, manipule-la puis relâche pour créer sa boucle. Dessine un trait vivant ou ajoute Effects et Sound.'},
   {id:'export',label:'Export',text:'Choose saved scenes with Add scenes. Arrange them, tap Play film, then Save video.',fr:'Choisis tes scènes avec Add scenes. Ordonne-les, touche Play film, puis Save video.'},
-  {id:'reserve',label:'Library',text:'Tap Library to find your images, fragments, shapes and scenes.',fr:'Touche Library pour retrouver tes images, fragments, formes et scènes.'},
-  {id:'new',label:'New scene',text:'Start another collage. Your scenes, cuts and library are saved automatically on this device.',fr:'Commence un autre collage. Scènes, découpes et bibliothèque sont sauvegardées automatiquement sur cet appareil.'}
+  {id:'reserve',label:'Library',text:'One Library for images, fragments, shapes, scenes and your film. Import here; New scene is under Scenes. Everything is saved on this device.',fr:'Une seule Library pour images, fragments, formes, scènes et film. Importe ici. New scene est dans Scenes. Tout est sauvegardé sur cet appareil.'}
 ]);
 
 export function iconMarkup(name){

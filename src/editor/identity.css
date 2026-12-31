@@ -314,9 +314,7 @@ body[data-phase=mount] #film-panel {flex:1;display:flex;min-height:0;max-height:
 #film-cancel{min-height:44px}
 #film-progress{width:100%;height:12px}
 #film-progress-label{font-size:12px}
-#film-picker{width:min(calc(100% - 24px),520px);max-height:85dvh;padding:14px;border:1px solid var(--line);border-radius:18px;background:#fffdf7}
-#film-picker[open]{display:flex;flex-direction:column;gap:10px}
-#film-picker-title{font-size:17px}
+#film-picker:not([hidden]){display:flex;flex-direction:column;gap:10px}
 .film-picker-hint{margin:0;font-size:13px;color:var(--muted)}
 #film-picker-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;overflow:auto;min-height:0;max-height:55dvh;padding:2px}
 .film-picker-card{display:flex;flex-direction:column;align-items:stretch;gap:4px;text-align:left;min-width:0;padding:5px;border-radius:10px;background:#f5f3ed}
@@ -365,3 +363,60 @@ body[data-phase=mount].film-recording #film-panel{border-radius:14px}
 #film-shot-sheet .film-order-actions button{min-height:44px}
 
 #film-current-formats .film-add-row button {flex:1;min-height:44px;font-size:12px;padding:4px}
+
+
+/* One universal library. The same panel, categories and close affordance in every workshop. */
+#reserve-tray {width:min(calc(100% - 16px),570px);max-height:min(67dvh,620px);padding:12px;background:#fffdf7;overscroll-behavior:contain}
+#reserve-tray .tray-head {position:sticky;top:-12px;background:#fffdf7;z-index:2;padding:4px 0}
+#reserve-tray .tray-head h2 {font-size:18px}
+#reserve-tray #reserve-import {min-height:44px;padding:8px 12px;gap:6px}
+#reserve-tray #palette-tabs {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;margin:6px 0 12px}
+#reserve-tray #palette-tabs button {min-width:0;min-height:44px;font-size:12px;padding:5px 2px;border-radius:8px}
+#reserve-tray #palette-tabs button[aria-pressed=true] {background:#424bd1;color:#fff;box-shadow:none}
+#reserve-tray .material-library-card {display:flex;flex:0 0 108px;min-width:0;flex-direction:column;gap:3px;border:1px solid var(--line);border-radius:10px;padding:4px}
+#reserve-tray .material-library-card button {flex:auto;min-width:0;width:100%;margin:0}
+#reserve-tray .material-library-card img {height:80px}
+#reserve-tray .material-library-card .material-more {min-height:44px;text-align:center;align-items:center;justify-content:center;touch-action:manipulation}
+#reserve-tray .library-open img {height:80px!important}
+#reserve-tray #library-heading {margin:8px 0;font-size:14px}
+#reserve-tray #library-new-scene,#reserve-tray #library-open-film {min-height:44px;margin:0 0 10px;padding:8px 14px}
+#reserve-tray #film-picker-grid {max-height:37dvh}
+#reserve-tray #film-picker .film-picker-footer {position:sticky;bottom:-12px;background:#fffdf7;padding:8px 0}
+#top-library[aria-expanded=true] {box-shadow:inset 0 0 0 2px currentColor!important}
+body[data-phase=mount] #reserve-tray {bottom:calc(10px + env(safe-area-inset-bottom));max-height:75dvh}
+#top-keep,#library-handle,#add-photo,#reserve-toggle,#save-scene,#matter-stash,#radial-keep,.library-modes {display:none!important}
+@media(max-width:350px){#reserve-tray #palette-tabs button{font-size:11px}}
+
+#library-project-import {min-height:44px;margin:0 0 10px 6px}
+#library-trash summary {min-height:44px;display:flex;align-items:center;font-size:13px;font-weight:650}
+#library-trash .trash-row {display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+#library-trash .trash-row span{flex:1;min-width:100px;overflow-wrap:anywhere}
+#library-trash .trash-row button{min-height:44px;font-size:12px}
+#project-new,#project-duplicate{display:none!important}
+
+body[data-mode=expert] .simple-effects{display:none!important}
+#motion-sheet .simple-effects{margin:12px 0}
+#motion-sheet .simple-effects strong{font-size:13px}
+#motion-sheet .effect-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:6px 0}
+#motion-sheet .effect-tile{min-width:0;min-height:62px;padding:4px;display:grid;justify-items:center;gap:3px;font-size:12px}
+#motion-sheet .effect-tile[aria-pressed=true]{background:#e8e9ff;box-shadow:inset 0 0 0 2px #424bd1;color:#343bb8}
+.effect-demo{display:grid;place-items:center;overflow:hidden;height:34px;width:100%;border-radius:8px;background:#f0ede6;color:#6254a3}
+.effect-demo>span{display:block;font-size:24px;line-height:1;transform-origin:center}
+.effect-demo[data-effect=float]>span,.effect-demo[data-effect=drift]>span{animation:tile-float 1.8s ease-in-out infinite}
+.effect-demo[data-effect=sway]>span,.effect-demo[data-effect=wave]>span,.effect-demo[data-effect=liveInk]>span{animation:tile-sway 1.6s ease-in-out infinite}
+.effect-demo[data-effect=breathe]>span,.effect-demo[data-effect=bloom]>span,.effect-demo[data-effect=pulse]>span{animation:tile-breathe 1.5s ease-in-out infinite}
+.effect-demo[data-effect=bounce]>span{animation:tile-bounce .9s ease-in-out infinite}
+.effect-demo[data-effect=spin]>span{animation:tile-spin 2.4s linear infinite}
+.effect-demo[data-effect=typewriter]>span,.effect-demo[data-effect=draw]>span,.effect-demo[data-effect=erase]>span{animation:tile-reveal 2.2s ease-in-out infinite}
+.effect-demo[data-effect=scatter]>span,.effect-demo[data-effect=shimmer]>span{animation:tile-shimmer 1.6s ease-in-out infinite}
+@keyframes tile-float{0%,100%{transform:translateY(4px)}50%{transform:translateY(-5px)}}
+@keyframes tile-sway{0%,100%{transform:rotate(-18deg)}50%{transform:rotate(18deg)}}
+@keyframes tile-breathe{0%,100%{transform:scale(.75)}50%{transform:scale(1.25)}}
+@keyframes tile-bounce{0%,100%{transform:translateY(5px)}50%{transform:translateY(-6px)}}
+@keyframes tile-spin{to{transform:rotate(360deg)}}
+@keyframes tile-reveal{0%{clip-path:inset(0 100% 0 0)}65%,100%{clip-path:inset(0 0 0 0)}}
+@keyframes tile-shimmer{0%,100%{opacity:1}50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.effect-demo>span{animation:none!important}}
+
+#reserve-tray .library-act{min-height:44px!important}
+#motion-sheet{max-height:88dvh;overflow:auto}

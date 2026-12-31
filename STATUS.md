@@ -1,4 +1,9 @@
 # Statut — 2026-12-31
+## v0.26.0 — Une seule Library
+- Cinq entrées visibles : Cut, Stick, Loop, Export, Library. Images, Fragments, Shapes, Scenes et Film dans un seul tiroir ; import photos/formes/projet et création de scène centralisés. Ajout multiple au film dans ce même tiroir. Les fragments sont ajoutés par toucher, sans quitter Loop ; les copies manuelles réutilisables restent en Expert.
+- Renommage des scènes/fragments, retrait réversible des scènes/fragments vers Recently deleted, restauration ou purge explicite ; médias conservés jusqu’à purge. Images et formes retirables via un bouton Options visible, Undo disponible. Pas de modification du format de scène.
+- Vignettes animées indicatives des effets en Simple ; réglages numériques en Expert, guide FR/EN mis à jour. Validation : 196 tests Node (dont cycle corbeille sur double IndexedDB), build Vite. Audit visuel limité par WebGL indisponible sur le navigateur distant ; Mobbin exige une formule payante.
+
 ## v0.25.0 — Export lisible
 - Atelier film dédié : aperçu non recouvert, ordre visuel des scènes, bibliothèque à sélection multiple et réglages par scène en dialogue. Le premier film peut commencer avec la scène courante ; aucun ajout implicite à un film déjà enregistré.
 - Play film commence au début après une modification ; Pause/Resume et curseur explicites. Un seul bouton Save video sélectionne MP4 ou WebM selon la prise en charge ; progression/cancel visibles. L’aperçu réduit ne dégrade pas la résolution d’enregistrement existante.

@@ -19,5 +19,5 @@ test('a saved geometric loop also lights the corresponding collage row',()=>{
 });
 test('cut workspace has a dedicated instruction and no collage or recording actions',()=>{
   const empty=workbenchState({phase:'cut',workshop:'cut',empty:true,selected:true});
-  assert.match(empty.hint,/Import/);assert.equal(empty.canStash,false);assert.equal(empty.canRecord,false);
+  assert.match(empty.hint,/Library/);assert.equal(empty.canStash,false);assert.equal(empty.canRecord,false);
 });

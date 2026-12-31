@@ -12,7 +12,7 @@
 <body>
   <header>
     <button data-icon="cut" id="phase-toggle" hidden aria-expanded="false" aria-controls="phase-tabs">Cut</button>
-    <span id="autosave-state" role="status" aria-live="polite" title="Changes are saved on this device">Autosave</span>
+    <span id="autosave-state" role="status" aria-live="polite" title="Changes are saved on this device">Saved on device</span>
     <span id="film-save-state" role="status" title="Film saved on this device" hidden>Film draft</span>
     <button id="mode-toggle" aria-pressed="false" title="Switch to Expert mode">Simple</button>
     <div class="top-actions">
@@ -30,8 +30,8 @@
         <button data-icon="compose" id="phase-compose" class="icon-only" aria-pressed="false" aria-label="Stick" title="Stick">Stick</button>
         <button data-icon="animate" id="phase-animate" class="icon-only" aria-pressed="false" aria-label="Loop" title="Loop">Loop</button>
         <button data-icon="export" id="phase-mount" class="icon-only" aria-pressed="false" aria-label="Export" title="Export">Export</button>
-        <button data-icon="reserve" id="top-library" class="icon-only" aria-expanded="false" aria-label="Library" title="Library">Library</button>
-        <button data-icon="new" id="top-keep" class="icon-only" aria-label="New scene" title="New scene">New</button>
+        <button data-icon="reserve" id="top-library" class="icon-only" aria-expanded="false" aria-controls="reserve-tray" aria-label="Library" title="Library">Library</button>
+        <button data-icon="new" id="top-keep" hidden class="icon-only" aria-label="New scene" title="New scene">New</button>
       </nav>
       <div class="stage" id="stage">
         <div id="export-guide" aria-hidden="true"></div>
@@ -42,16 +42,16 @@
 
         </div>
         <div id="gesture-indicator" aria-hidden="true">● REC</div>
-        <div class="empty" id="empty"><strong>Build a collage</strong><span>Import a photo or choose a fragment.</span><button data-icon="images" id="start-import" class="primary">+ Images</button></div>
+        <div class="empty" id="empty"><strong>Build a collage</strong><span>Import a photo or choose a fragment.</span><button data-icon="reserve" id="start-import" class="primary">Open Library</button></div>
       </div>
       <div id="bottom-panel" class="bottom-panel">
-      <button id="library-handle" class="grab-handle" aria-label="Open material library" title="Swipe up or tap to open library"><span></span></button>
+      <button id="library-handle" hidden class="grab-handle" aria-label="Open material library" title="Swipe up or tap to open library"><span></span></button>
       <div id="action-strip" class="action-strip">
         <div class="selection-line"><strong id="selection-name"></strong><span id="active-tool"></span></div>
         <div id="selection-actions" class="selection-actions">
           <button id="matter-cut" data-icon="cut" class="icon-only" aria-label="Cut" title="Cut"><span>✂</span> Cut</button>
           <button id="matter-effects" data-icon="spark" class="icon-only" aria-label="Motion effects" title="Motion effects" hidden>Effects</button>
-          <button id="matter-stash" data-icon="save" class="icon-only" aria-label="Copy to library" title="Copy to library"><span>↓</span> Keep</button>
+          <button id="matter-stash" data-icon="save" class="icon-only" aria-label="Save a reusable copy" title="Save a reusable copy" hidden><span>↓</span> Save copy</button>
           <button id="matter-enter" data-icon="enter" class="icon-only" aria-label="Enter group" title="Enter group"><span>▣</span> Enter</button>
           <button id="matter-toggle" data-icon="more" aria-label="More object tools" aria-expanded="false" class="icon-only" title="More object tools"><span>•••</span> More</button>
         </div>
@@ -155,7 +155,7 @@
         </div>
       </section>
       <nav class="drawer-tabs" aria-label="Show controls">
-        <button id="add-photo" data-icon="images" class="primary icon-only" aria-label="Add images" title="Add images"><span aria-hidden="true">＋</span> Images</button>
+        <button id="add-photo" hidden data-icon="images" class="primary icon-only" aria-label="Add images" title="Add images"><span aria-hidden="true">＋</span> Images</button>
         <button id="add-text" data-icon="text" class="icon-only" aria-label="Create text">Text</button>
         <button id="add-drawing" data-icon="draw" class="icon-only" aria-label="Draw on scene">Draw</button>
         <button id="loop-sound" data-icon="sound" class="icon-only" aria-label="Sound source" hidden>Sound</button>
@@ -167,12 +167,12 @@
       </nav>
       </div>
     </section>
-    <aside id="reserve-tray" hidden>
+    <aside id="reserve-tray" aria-label="Library" hidden>
       <button id="library-drawer-handle" class="grab-handle" aria-label="Close library" title="Swipe down or tap to close"><span></span></button>
-      <div class="tray-head"><h2 id="library-title">Library</h2><button id="reserve-import" data-icon="images" class="primary icon-only" aria-label="Add images" title="Add images">＋</button><button id="reserve-style-toggle" data-icon="palette" aria-label="Material style" aria-expanded="false" class="icon-only" title="Material style">◐</button><button id="reserve-close" data-icon="chevron" aria-label="Close library" class="icon-only" title="Close library">⌄</button></div>
-      <nav class="library-modes" aria-label="Library sections"><button id="library-mode-matter" aria-pressed="true">Materials</button><button id="library-mode-scene" aria-pressed="false">Scenes</button></nav>
-      <nav id="palette-tabs" class="palette-tabs" aria-label="Materials">
-        <button data-palette="sources" aria-pressed="true">Images</button><button data-palette="fragments" aria-pressed="false">Fragments</button><button data-palette="forms" aria-pressed="false">Shapes</button>
+      <div class="tray-head"><h2 id="library-title">Library</h2><button id="reserve-import" data-icon="new" class="primary" aria-label="Import materials" title="Import materials">Import</button><button id="reserve-style-toggle" data-icon="palette" aria-label="Material style" aria-expanded="false" class="icon-only" title="Material style">◐</button><button id="reserve-close" data-icon="chevron" aria-label="Close library" class="icon-only" title="Close library">⌄</button></div>
+      <nav class="library-modes" hidden aria-label="Library sections"><button id="library-mode-matter" aria-pressed="true">Materials</button><button id="library-mode-scene" aria-pressed="false">Scenes</button></nav>
+      <nav id="palette-tabs" class="palette-tabs" aria-label="Library categories">
+        <button data-palette="sources" aria-pressed="true">Images</button><button data-palette="fragments" aria-pressed="false">Fragments</button><button data-palette="forms" aria-pressed="false">Shapes</button><button data-palette="scenes" aria-pressed="false">Scenes</button><button data-palette="film" aria-pressed="false">Film</button>
       </nav>
       <div id="reserve-style" hidden>
         <label>Material style <select id="material-style"><option value="original">Original</option><option value="photocopy">Photocopy</option><option value="cartoon">Cartoon</option><option value="pop">Pop art</option><option value="watercolor">Watercolor</option><option value="engraving">Engraving</option></select></label>
@@ -181,9 +181,9 @@
       <div id="reserve" class="reserve" aria-label="Material thumbnails"></div>
       <div id="reserve-context" hidden><span id="reserve-context-name"></span><button id="reserve-place">Add to collage</button><button id="reserve-remove">Remove</button><button id="reserve-context-close" aria-label="Close">✕</button></div>
       <p id="reserve-title" class="note">Tap to cut, drag to stick.</p>
-      <details id="reserve-kits"><summary>Saved libraries</summary><div class="kit-actions"><input id="kit-name" maxlength="60" placeholder="Library name" aria-label="Library name"><button id="kit-save">Save</button></div><div id="kit-list"></div></details>
+      <details id="reserve-kits" class="expert-only"><summary>Material collections</summary><div class="kit-actions"><input id="kit-name" maxlength="60" placeholder="Library name" aria-label="Library name"><button id="kit-save">Save</button></div><div id="kit-list"></div></details>
       <section id="library-section">
-        <h3 id="library-heading">Fragments and collages</h3>
+        <h3 id="library-heading">Fragments</h3><button id="library-new-scene" data-icon="new" class="primary" hidden>New scene</button><label id="library-project-import" class="file-action" hidden>Import project<input id="project-file" type="file" accept=".dalicut,.daliloop,application/json,text/plain"></label>
         <div class="library-save" hidden>
           <input id="project-name" type="text" maxlength="60" placeholder="Scene name" aria-label="Scene name">
           <button id="save-project" class="primary">Save</button>
@@ -191,19 +191,27 @@
         <div id="library" class="library" aria-label="Saved scenes"></div>
         <p class="note" id="library-status"></p>
       </section>
+      <details id="library-trash" hidden><summary>Recently deleted</summary><div id="library-trash-list"></div></details>
+      <section id="library-film" hidden><h3>Current film</h3><p id="library-film-summary" class="note"></p><button id="library-open-film" data-icon="mount" class="primary">Open film</button></section>
+      <section id="film-picker" hidden aria-label="Choose scenes for film">
+        <p class="film-picker-hint">Tap scenes in playback order.</p>
+        <div id="film-picker-grid" aria-label="Saved scenes"></div>
+        <p id="film-picker-empty" class="note" hidden>No saved scenes yet. Create a scene in Stick.</p>
+        <div class="film-picker-footer"><span id="film-picker-count" role="status">0 selected</span><button id="film-picker-add" class="primary" disabled>Add scenes</button></div>
+      </section>
     </aside>
     <div id="radial-menu" role="group" aria-label="Quick object actions" hidden>
       <button id="radial-cut" data-icon="cut">Cut</button>
       <button id="radial-copy" data-icon="compose">Copy</button>
       <button id="radial-loop" data-icon="animate">Loop</button>
       <button id="radial-group" data-icon="layers">Group all</button>
-      <button id="radial-keep" data-icon="save">Keep</button>
+      <button id="radial-keep" data-icon="save" hidden>Save copy</button>
       <button id="radial-close" aria-label="Close quick actions">✕</button>
     </div>
     <section id="matter-menu" class="floating-panel" hidden aria-label="Object actions">
       <div class="tray-head"><strong id="matter-name">Object</strong><button id="matter-close" aria-label="Close menu">✕</button></div>
       <div class="matter-grid">
-        <button id="matter-copy">Duplicate</button>
+        <button id="matter-copy">Duplicate</button><button id="matter-copy-library" class="expert-only">Save reusable copy</button>
         <button id="matter-erase" class="expert-only">Eraser</button>
         <button id="matter-flow" hidden>Object motion</button>
         <button id="matter-text" class="expert-only">Text cut</button>
@@ -244,9 +252,9 @@
       <button id="pieces-toggle" aria-expanded="false">Objects</button>
       <button id="project-guide">Guide FR / EN</button>
       <button id="fit-view" title="Center scene">⌖ Center</button>
-      <label class="file-action">Open project<input id="project-file" type="file" accept=".dalicut,.daliloop,application/json,text/plain"></label>
-      <button id="project-duplicate">Duplicate scene</button>
-      <button id="project-new">New scene</button>
+      
+      <button id="project-duplicate" hidden>Duplicate scene</button>
+      <button id="project-new" hidden>New scene</button>
       <p class="note" id="offline-status"></p>
       <details id="look-toggle" class="expert-only"><summary>Colors</summary>      <div class="workshop-actions binder-controls" id="binder-controls" hidden>
         <label>Mood <select id="preset" aria-label="Artistic mood"></select></label>
@@ -263,11 +271,11 @@
 
   </main>
   <dialog id="image-picker" aria-labelledby="picker-title">
-    <div class="sheet-head"><h2 id="picker-title">Add images</h2><button id="picker-close" aria-label="Close">✕</button></div>
-    <nav class="palette-tabs" aria-label="Image sources"><button data-picker="photos" aria-pressed="true">Library</button><button data-picker="symbols" aria-pressed="false">Symbols</button><button data-picker="import" aria-pressed="false">Import</button></nav>
+    <div class="sheet-head"><h2 id="picker-title">Import materials</h2><button id="picker-close" aria-label="Close">✕</button></div>
+    <nav class="palette-tabs" aria-label="Image sources"><button data-picker="photos" aria-pressed="true">Stock photos</button><button data-picker="symbols" aria-pressed="false">Shapes</button><button data-picker="import" aria-pressed="false">My device</button></nav>
     <div id="picker-import" hidden><label class="file-action">Local files<input id="import" type="file" accept="image/*" multiple></label><label class="file-action">Camera<input id="camera-import" type="file" accept="image/*" capture="environment"></label></div>
     <div id="picker-grid"></div>
-    <footer class="picker-footer"><span id="picker-count">0 selected</span><button id="picker-add" class="primary" disabled>Add to library</button></footer>
+    <footer class="picker-footer"><span id="picker-count">0 selected</span><button id="picker-add" class="primary" disabled>Import selected</button></footer>
   </dialog>
   <dialog id="sheet" aria-labelledby="sheet-title">
     <div class="sheet-head">
@@ -323,12 +331,6 @@
           </details>
     <button id="film-shot-done" class="primary">Done</button>
   </dialog>
-  <dialog id="film-picker" aria-labelledby="film-picker-title">
-    <div class="sheet-head"><h2 id="film-picker-title">Add scenes from Library</h2><button id="film-picker-close" aria-label="Close">×</button></div>
-    <p class="film-picker-hint">Tap scenes in the order you want them to play.</p>
-    <div id="film-picker-grid" aria-label="Saved scenes"></div>
-    <div class="film-picker-footer"><span id="film-picker-count" role="status">0 selected</span><button id="film-picker-add" class="primary" disabled>Add scenes</button></div>
-  </dialog>
   <dialog id="text-sheet" aria-labelledby="text-title">
     <div class="sheet-head"><h2 id="text-title">Text</h2><button id="text-close" aria-label="Close">×</button></div>
     <label>Write <input id="creative-text" maxlength="120" type="text" placeholder="Your words"></label>
@@ -338,9 +340,9 @@
   </dialog>
   <dialog id="motion-sheet" aria-labelledby="motion-title">
     <div class="sheet-head"><h2 id="motion-title">Motion effect</h2><button id="motion-close" aria-label="Close">×</button></div>
-    <label>Movement <select id="motion-preset"></select></label>
-    <label>Appearance <select id="creative-preset"></select></label>
-    <label>Intensity <input id="creative-amount" type="range" min="0" max="100" value="35"></label>
+    <label class="expert-only">Movement <select id="motion-preset"></select></label><div class="simple-effects"><strong>Movement</strong><div id="motion-tiles" class="effect-tiles" role="group" aria-label="Movement"></div></div>
+    <label class="expert-only">Appearance <select id="creative-preset"></select></label><div class="simple-effects"><strong>Appearance</strong><div id="creative-tiles" class="effect-tiles" role="group" aria-label="Appearance"></div></div>
+    <label class="expert-only">Intensity <input id="creative-amount" type="range" min="0" max="100" value="35"></label>
     <label class="expert-only">Speed <select id="creative-speed"><option value="0.5">Slow</option><option value="1" selected>Normal</option><option value="2">Fast</option></select></label>
     <label class="reactive-row"><input id="creative-reactive" type="checkbox"> Sound reactive</label>
     <p id="creative-note" class="note">Sound reacts live. The latest response is saved with the loop.</p>

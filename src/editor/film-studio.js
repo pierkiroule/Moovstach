@@ -29,8 +29,8 @@ function sceneGrade(entry,phase){
 }
 const visit=(roots,fn)=>{for(const root of roots){fn(root);visit(root.children,fn);}};
 export class FilmStudio {
-  constructor({renderer,editorAssets,message,onState,onPlaybackStart}){
-    Object.assign(this,{renderer,editorAssets,message,onState,onPlaybackStart,shots:[],scenes:[],cache:new Map(),audio:new AudioEngine(),sound:null,selected:null,time:0,playing:false,busy:false,active:false,shown:null,abort:null,formatOverride:null,hasSavedFilm:false,preferredScene:null,resumePreview:false,scrubbed:false,sceneOnly:false,pickerIds:[]});
+  constructor({renderer,editorAssets,message,onState,onPlaybackStart,onOpenLibrary,onCloseLibrary}){
+    Object.assign(this,{renderer,editorAssets,message,onState,onPlaybackStart,onOpenLibrary,onCloseLibrary,shots:[],scenes:[],cache:new Map(),audio:new AudioEngine(),sound:null,selected:null,time:0,playing:false,busy:false,active:false,shown:null,abort:null,formatOverride:null,hasSavedFilm:false,preferredScene:null,resumePreview:false,scrubbed:false,sceneOnly:false,pickerIds:[]});
     try{
       const data=JSON.parse(localStorage.getItem(KEY)||'null');
       if(data){this.shots=validateFilm(data.shots);this.sound=data.sound??null;this.hasSavedFilm=true;}
@@ -38,12 +38,10 @@ export class FilmStudio {
     this.selected=this.shots[0]?.id??null;this.history=new EditHistory(24);this.presentationEdit=null;
     $('film-add').onclick=()=>this.openPicker();
     $('film-use-current').onclick=()=>this.addMany([this.preferredScene]);
-    $('film-picker-close').onclick=()=>$('film-picker').close();
     $('film-shot-close').onclick=()=>$('film-shot-sheet').close();
     $('film-shot-done').onclick=()=>$('film-shot-sheet').close();
     $('film-shot-sheet').addEventListener('close',()=>{if(this.active&&!this.busy){const row=[...$('film-list').children].find(r=>r.dataset.id===this.selected);row?.focus({preventScroll:true});}});
-    $('film-picker').addEventListener('close',()=>{this.pickerIds=[];this.onState?.();});
-    $('film-picker-add').onclick=()=>{const ids=[...this.pickerIds];$('film-picker').close();void this.addMany(ids);};
+    $('film-picker-add').onclick=()=>{const ids=[...this.pickerIds];this.onCloseLibrary?.();void this.addMany(ids);};
     $('film-clear').onclick=()=>{if(this.busy||!this.shots.length)return;if(confirm('Remove all scenes from this film? Your saved scenes stay in Library. You can undo this.'))void this.edit(()=>{this.selected=null;return [];});};
     $('film-play').onclick=()=>this.play({fromStart:!this.resumePreview});
     $('film-scrub').oninput=e=>{this.pause();this.seek(Number(e.target.value));this.resumePreview=this.time<filmDuration(this.shots);this.scrubbed=this.resumePreview;this.syncPlayButton();};
@@ -88,7 +86,7 @@ export class FilmStudio {
     finally{this.busy=false;this.select(this.selected);}
   }
   leave(){
-    this.pause();if($('film-picker').open)$('film-picker').close();if($('film-shot-sheet').open)$('film-shot-sheet').close();this.active=false;this.renderer.clearMorph();this.renderer.setAssets(this.editorAssets);this.renderer.setView(this.previousView);
+    this.pause();this.pickerIds=[];if($('film-shot-sheet').open)$('film-shot-sheet').close();this.active=false;this.renderer.clearMorph();this.renderer.setAssets(this.editorAssets);this.renderer.setView(this.previousView);
     for(const entry of this.cache.values())for(const id of [...entry.assets.ids()])entry.assets.remove(id);
     this.cache.clear();this.shown=null;
   }
@@ -147,8 +145,7 @@ export class FilmStudio {
   }
   openPicker(){
     if(!this.active||this.busy||!this.scenes.length||filmDuration(this.shots)>MAX_FILM_MS-1000)return;
-    if($('film-picker').open)return;
-    this.pause();this.pickerIds=[];this.renderPicker();$('film-picker').showModal();this.onState?.();
+    this.pause();this.pickerIds=[];this.onOpenLibrary?.();
   }
   renderPicker(){
     const grid=$('film-picker-grid');grid.replaceChildren();
@@ -164,6 +161,7 @@ export class FilmStudio {
       button.onclick=()=>{const i=this.pickerIds.indexOf(scene.id);if(i<0)this.pickerIds.push(scene.id);else this.pickerIds.splice(i,1);this.syncPicker();};
       grid.append(button);
     }
+    $('film-picker-empty').hidden=!!this.scenes.length;
     this.syncPicker();
   }
   syncPicker(){
