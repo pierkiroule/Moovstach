@@ -198,10 +198,14 @@ function syncDrawers(){
   $('phase-toggle').setAttribute('aria-expanded',String(phaseOpen&&!freeView));
   $('phase-tabs').hidden=freeView||preview;
   updateInkUI();
-  $('top-library').setAttribute('aria-expanded',String(!$('reserve-tray').hidden));
-  $('top-library').disabled=!!gesture||pending||exporting||!!film?.busy;
+  $('top-library').setAttribute('aria-expanded',String(editorPhase==='mount'?$('film-picker').open:!$('reserve-tray').hidden));
+  $('top-library').disabled=!!gesture||pending||exporting||!!film?.busy||(editorPhase==='mount'&&(!film?.scenes.length));
   $('top-keep').disabled=!!gesture||pending||exporting||!!film?.busy;
-  $('film-scene-export').disabled=!!film?.busy||!project.roots.length;
+  $('top-keep').hidden=editorPhase==='mount';
+  $('film-save-state').hidden=editorPhase!=='mount';
+  $('mode-toggle').disabled=!!film?.busy;
+  $('film-current-formats').hidden=editorPhase!=='mount'||!project.roots.length;
+  $('film-export-image').disabled=$('film-export-project').disabled=!!film?.busy||!project.roots.length;
   const cutReady=editorPhase==='cut'&&workshop==='cut'&&!!source();
   const activeSettings=workshop==='animate'&&['erase','typo','frames','flow'].includes(tool);
   $('tool-drawer').hidden=!(cutReady||activeSettings&&toolsOpen)||editorPhase==='mount';
@@ -211,12 +215,12 @@ function syncDrawers(){
   $('tools-toggle').textContent=toolsOpen?'Tools ▾':'Tools ▴';
   const montage=editorPhase==='mount';
   $('library-handle').hidden=montage||preview||freeView;$('library-handle').disabled=pending||!!gesture;
-  if(montage){$('undo-top').disabled=!!film?.busy||!film?.history.canUndo;$('redo-top').disabled=!!film?.busy||!film?.history.canRedo;}
-  const timelineAvailable=montage||(expert&&editorPhase==='animate'&&workshop!=='cut');
+  if(montage){$('undo-top').disabled=!!film?.busy||!film?.history.canUndo;$('redo-top').disabled=!!film?.busy||!film?.history.canRedo;for(const id of ['phase-cut','phase-compose','phase-mount'])$(id).disabled=!!film?.busy;$('phase-animate').disabled=!!film?.busy||!project.roots.length;}
+  const timelineAvailable=expert&&editorPhase==='animate'&&workshop!=='cut';
   $('timeline-toggle').hidden=!timelineAvailable;
   $('timeline-toggle').setAttribute('aria-controls',montage?'film-panel':'timeline-drawer');
   $('timeline-drawer').hidden=montage||!timelineAvailable||!timelineOpen;
-  $('film-panel').hidden=!montage||(!timelineOpen&&!film?.abort);
+  $('film-panel').hidden=!montage;
   $('film-play').hidden=!montage;
   $('phase-toggle').disabled=montage&&!!film?.busy;
   if(montage){$('fullscreen-toggle').disabled=!!film?.busy;$('timeline-toggle').disabled=!!film?.busy;}else $('timeline-toggle').disabled=false;
@@ -484,10 +488,11 @@ function switchPhase(next){
   if(ink)return;finishSoundCapture();
   flushMaterialStyle();
   if(pending||gesture||preview||exporting||film?.busy||next===editorPhase&&next==='mount')return;
-  if(editorPhase==='mount')film.leave();
-  if(next==='mount'){clock.pause(performance.now());audio.pause();editorPhase=next;timelineOpen=true;toolsOpen=false;freeView=false;closePanels();refresh();if(maskCanvas)maskCanvas.getContext('2d').clearRect(0,0,maskCanvas.width,maskCanvas.height);film.enter(currentId);return;}
+  const leavingFilm=editorPhase==='mount';if(leavingFilm){film.leave();freeView=false;}
+  if(next==='mount'){const host=$('stage'),reference={width:host.clientWidth,height:host.clientHeight};clock.pause(performance.now());audio.pause();editorPhase=next;timelineOpen=true;toolsOpen=false;freeView=false;closePanels();refresh();if(maskCanvas)maskCanvas.getContext('2d').clearRect(0,0,maskCanvas.width,maskCanvas.height);film.enter(currentId,reference);return;}
   if(next==='animate'&&audioState?.blob)audio.playAt(0,{loop:true});
   editorPhase=next;lastTap=null;phaseOpen=false;toolsOpen=false;timelineOpen=false;
+  if(leavingFilm){document.body.dataset.phase=next;const host=$('stage');renderer.resize(host.clientWidth,host.clientHeight);renderer.setView(film.previousView);}
   if(next==='animate'){syncFocus();if(!levelRoots().some(c=>c.id===selected))selected=levelRoots().at(-1)?.id??null;}
   setWorkshop(next==='cut'?'cut':'compose');
 }
@@ -1509,14 +1514,14 @@ function navUpdate(g){
 async function start(){
   const host=$('stage');await renderer.mount(host);
   picker=new MaterialPicker({importSelection,hasPhoto:existingPhoto,hasSymbol:existingSymbol,message});
-  film=new FilmStudio({renderer,editorAssets:assets,message,onState:syncDrawers,onPlaybackStart:()=>{timelineOpen=false;syncDrawers();}});
+  film=new FilmStudio({renderer,editorAssets:assets,message,onState:syncDrawers,onPlaybackStart:syncDrawers});
   maskCanvas=document.createElement('canvas');maskCanvas.className='cut-mask-overlay';maskCanvas.setAttribute('aria-hidden','true');host.append(maskCanvas);maskPreview=document.createElement('canvas');
-  new ResizeObserver(()=>{renderer.resize(host.clientWidth,host.clientHeight);render();}).observe(host);
+  new ResizeObserver(()=>{renderer.resize(host.clientWidth,host.clientHeight);if(editorPhase==='mount')renderer.resetView();render();}).observe(host);
   const canvas=renderer.canvas;
   canvas.addEventListener('contextmenu',e=>{e.preventDefault();if(editorPhase!=='mount'&&workshop==='compose'&&!gesture&&!pending&&!preview&&!freeView){const frame=pickMatter(renderer.scenePoint(e));if(frame){if(directLoop())freezeLoopSelection();selected=frame.id;openRadial({x:e.clientX,y:e.clientY});render();}}});
   canvas.addEventListener('wheel',e=>{if(editorPhase==='mount'||gesture||preview||ink)return;e.preventDefault();const p=renderer.scenePoint(e),v=renderer.view,scale=Math.max(.08,Math.min(8,v.scale*Math.exp(-e.deltaY*.001)));renderer.setView({scale,x:v.x+p.x*(v.scale-scale),y:v.y+p.y*(v.scale-scale)});render();},{passive:false});
   canvas.addEventListener('pointerdown',e=>{
-    if(editorPhase==='mount'){if(!film?.busy&&e.button===0){timelineOpen=false;closePanels();}return;}
+    if(editorPhase==='mount')return;
     if(e.button!==0||pending||preview||exporting||freeView&&editorPhase==='animate')return;
     const point=renderer.scenePoint(e);
     if(ink){
@@ -1758,17 +1763,34 @@ async function start(){
   $('tools-toggle').onclick=()=>{if(gesture)return;toolsOpen=!toolsOpen;closePanels();syncDrawers();};
   $('timeline-toggle').onclick=()=>{if(gesture)return;timelineOpen=!timelineOpen;closePanels();syncDrawers();};
   $('fullscreen-toggle').onclick=()=>{if(gesture||exporting||film?.busy)return;freeView=!freeView;closePanels();syncDrawers();render();};
-  const openLibrary=mode=>{if(pending||gesture||film?.busy)return;if(editorPhase==='mount')film.pause();libraryMode=mode;closePanels();$('reserve-tray').hidden=false;$('reserve-toggle').setAttribute('aria-expanded','true');syncDrawers();renderPalette();void refreshLibrary();if(mode==='matter')void refreshKits();};
+  const openLibrary=mode=>{if(pending||gesture||film?.busy)return;if(editorPhase==='mount'){film.openPicker();return;}libraryMode=mode;closePanels();$('reserve-tray').hidden=false;$('reserve-toggle').setAttribute('aria-expanded','true');syncDrawers();renderPalette();void refreshLibrary();if(mode==='matter')void refreshKits();};
   const quickLibrary=()=>{if(pending||gesture||preview||freeView)return;const {mode,tab}=libraryDestination(editorPhase);paletteTab=tab;openLibrary(mode);};
   $('library-handle').onclick=quickLibrary;bindSwipe($('library-handle'),'y',direction=>{if(direction<0)quickLibrary();});
   $('library-drawer-handle').onclick=closePanels;bindSwipe($('library-drawer-handle'),'y',direction=>{if(direction>0)closePanels();});
   bindSwipe($('phase-tabs'),'x',direction=>{if(pending||gesture||preview||exporting||film?.busy)return;const next=adjacentPhase(editorPhase,direction);if(next===editorPhase||next==='animate'&&!project.roots.length)return;if(next==='mount')void enterExport();else switchPhase(next);});
   $('reserve-toggle').onclick=()=>{paletteTab=editorPhase==='cut'?'sources':'fragments';openLibrary('matter');renderPalette();void refreshKits();};
   $('scene-library').onclick=()=>openLibrary('scene');
-  $('top-library').onclick=()=>{if(pending||gesture||film?.busy)return;if(!$('reserve-tray').hidden)closePanels();else quickLibrary();};
-  $('film-add').onclick=()=>openLibrary('scene');
+  $('top-library').onclick=()=>{if(pending||gesture||film?.busy)return;if(editorPhase==='mount'){film.openPicker();return;}if(!$('reserve-tray').hidden)closePanels();else quickLibrary();};
+  $('film-create').onclick=()=>switchPhase('compose');
+  const saveCurrentFromFilm=async(kind)=>{
+    if(editorPhase!=='mount'||film.busy||!project.roots.length)return;
+    film.pause();film.busy=true;film.ui();
+    const previousView=renderer.view;
+    try{
+      if(kind==='project'){await exportProjectFile();}
+      else{
+        // Temporarily use the editor's scene assets, not the film's selected
+        // shot. Restore the film and its selection without navigating away.
+        renderer.clearMorph();renderer.setAssets(assets);renderer.resetView();
+        renderer.render(project,viewPhase(),null,effects,[],shapes,{grade:gradeOf(look),staticCreative:true});
+        const blob=await renderer.capture({width:1080});download(blob,'DaliCut-scene-'+timestamp()+'.png');message('Scene image ready · PNG download started.');
+      }
+    }catch(error){message('Scene export failed: '+error.message);}
+    finally{renderer.setView(previousView);film.shown=null;film.busy=false;film.draw();film.ui();}
+  };
+  $('film-export-image').onclick=()=>saveCurrentFromFilm('image');
+  $('film-export-project').onclick=()=>saveCurrentFromFilm('project');
   $('top-keep').onclick=()=>newScene();
-  $('film-scene-export').onclick=()=>{if(film?.busy||!project.roots.length)return;switchPhase('compose');openSheet('export');};
   $('library-mode-matter').onclick=()=>{paletteTab=editorPhase==='cut'?'sources':'fragments';if(libraryMode!=='matter')openLibrary('matter');};
   $('library-mode-scene').onclick=()=>{if(libraryMode!=='scene')openLibrary('scene');};
   $('save-scene').onclick=()=>saveProject();

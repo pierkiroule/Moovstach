@@ -37,6 +37,11 @@ groupe récursif, animé dans une boucle globale. Aucun serveur requis.
 - Les calques sont repliés à l'entrée dans Animer. Monter s'ouvre si le film est vide, et se replie au lancement de la lecture ; l'export affiche toujours sa progression et son annulation.
 - Le bouton de vue libre masque les menus et contours de sélection ; un bouton fixe permet le retour. Les commandes au repos s'estompent seulement si aucun panneau ou traitement n'exige l'attention.
 
+## Export (v0.25.0)
+
+- Aperçu portrait et séquence restent visibles ; le montage initial peut contenir la scène courante, mais revenir dans Export ne duplique pas les scènes. Sélection multiple ordonnée depuis la bibliothèque ; dialogue contextuel de durée/ordre/texte/transition. Les références aux scènes originales restent indépendantes.
+- Lecture entière après sélection, reprise après pause, un bouton vidéo choisit un format réellement supporté. Le canvas reprend sa taille de rendu d’origine pour l’enregistrement ; la sortie reste bornée aux pixels réellement disponibles. L’image et le projet de la scène éditable peuvent être exportés séparément sans quitter le montage. Le film et ses scènes restent sauvegardés automatiquement, sans migration.
+
 ## Film (v0.14.0)
 
 - Découper prépare les fragments ; Coller assemble ; Animer règle les cycles, mouvements, caméra et cadence ; Monter agence exclusivement les scènes enregistrées.

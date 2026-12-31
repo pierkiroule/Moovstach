@@ -13,6 +13,7 @@
   <header>
     <button data-icon="cut" id="phase-toggle" hidden aria-expanded="false" aria-controls="phase-tabs">Cut</button>
     <span id="autosave-state" role="status" aria-live="polite" title="Changes are saved on this device">Autosave</span>
+    <span id="film-save-state" role="status" title="Film saved on this device" hidden>Film draft</span>
     <button id="mode-toggle" aria-pressed="false" title="Switch to Expert mode">Simple</button>
     <div class="top-actions">
       <button id="help-open" data-icon="help" class="icon-only" aria-label="Home and guide" title="Home and guide">Guide</button>
@@ -34,6 +35,7 @@
       </nav>
       <div class="stage" id="stage">
         <div id="export-guide" aria-hidden="true"></div>
+        <div id="film-preview-empty" hidden><strong>Your film preview</strong><span>Add scenes to see your film here.</span></div>
         <div class="stage-chrome">
           <button id="level-back" hidden>‹ Back</button>
           <span id="level-name"></span>
@@ -112,37 +114,36 @@
       <section id="timeline" class="timeline" hidden aria-label="Collage timeline"><div class="timeline-head"><strong>Layers</strong><span>0 s — <span id="timeline-duration">4 s</span></span></div><div id="timeline-rows"></div></section>
       </section>
       <section id="film-panel" hidden aria-label="Film editor">
-        <div class="film-head"><strong>My film</strong><span id="film-total">0:00 / 6:00</span></div>
-        <div class="film-add-row"><select id="film-scene-select" aria-label="Choose a scene" hidden></select><button id="film-add" class="primary">+ Add scene</button></div>
-        <p id="film-empty" class="note">Create a collage. Your scene will appear here automatically.</p>
-        <div id="film-list" aria-label="Scene order"></div>
-        <div id="film-edit" hidden>
-          <label>Duration <input id="film-duration" type="number" min="1" max="360" step="0.1" value="4"> s</label>
-          <button id="film-up" aria-label="Move earlier">←</button><button id="film-down" aria-label="Move later">→</button>
-          <button id="film-duplicate" aria-label="Duplicate scene">Copy</button><button id="film-remove" aria-label="Remove from film">✕</button>
+        <div class="film-heading">
+          <div><h2>My film</h2><p id="film-total">0 scenes · 0:00</p></div>
+          <button id="film-clear" aria-label="Clear film scenes" hidden>Clear</button>
         </div>
-        <details id="film-presentation" class="expert-only" hidden>
-          <summary>Text and transition</summary>
-          <div class="film-presentation-fields">
-            <label>Title / text <textarea id="film-title" maxlength="140" rows="2" placeholder="Write on this scene"></textarea></label>
-            <label>Position <select id="film-title-position"><option value="top">Top</option><option value="center">Center</option><option value="bottom" selected>Bottom</option></select></label>
-            <label>Next transition <select id="film-transition"><option value="cut">Hard cut</option><option value="black">Fade to black</option><option value="white">Fade to white</option><option value="wipe">Wipe</option><option value="morph">Morph</option></select></label>
-            <div id="film-morph-controls" hidden>
-              <label>Duration <span><input id="film-morph-duration" type="number" min="0.5" max="5" step="0.5" value="3" aria-label="Morph duration in seconds"> s</span></label>
-              <label>Fluidity <input id="film-morph-fluidity" type="range" min="0" max="100" value="65" aria-label="Morph fluidity"><output id="film-morph-fluidity-value">65%</output></label>
-              <p id="film-morph-note" class="note"></p>
-              <button id="film-morph-preview" data-icon="play">Preview Morph</button>
-            </div>
+        <div class="film-body" id="film-body">
+          <div class="film-section-head"><strong>Scenes</strong><button id="film-add" data-icon="new">Add scenes</button></div>
+          <p id="film-empty" class="note">Add saved scenes to make a film.</p>
+          <button id="film-use-current" hidden data-icon="new">Use current scene</button>
+          <button id="film-create" hidden data-icon="compose">Create a scene</button>
+          <div id="film-list" aria-label="Scenes in playback order"></div>
+          <p id="film-edit-hint" class="note" hidden>Tap a scene to edit its length, order or transition.</p>
+          <details class="film-sound" id="film-sound">
+            <summary>Soundtrack <span id="film-audio-name">None</span></summary>
+            <div class="film-add-row"><label class="file-action">Choose audio<input id="film-audio-file" type="file" accept="audio/*"></label><button id="film-audio-remove" hidden>Remove</button></div>
+            <label class="row">Volume <input id="film-volume" type="range" min="0" max="100" value="80"></label>
+          </details>
+          <details id="film-current-formats" hidden>
+            <summary>Current scene only</summary>
+            <div class="film-add-row"><button id="film-export-image" data-icon="images">Save image</button><button id="film-export-project" data-icon="save">Save project</button></div>
+          </details>
+        </div>
+        <div class="film-footer">
+          <div class="film-transport" id="film-transport"><input id="film-scrub" type="range" min="0" max="0" step="1" value="0" aria-label="Film position"><span id="film-time">0:00</span></div>
+          <div class="film-main-actions"><button id="film-play" data-icon="play" aria-label="Play film">Play film</button><button id="film-export" class="primary" data-icon="export">Save video</button></div>
+          <p id="film-format-note" class="note"></p>
+          <div id="film-exporting" hidden role="status" aria-live="polite">
+            <strong>Creating your video…</strong><progress id="film-progress" value="0" max="1"></progress><span id="film-progress-label">0%</span>
+            <p class="note">Keep DaliCut open until the video is ready.</p><button id="film-cancel">Cancel export</button>
           </div>
-        </details>
-        <div class="film-transport"><input id="film-scrub" type="range" min="0" max="0" step="1" value="0" aria-label="Film position"><span id="film-time">0:00</span></div>
-        <details class="film-sound"><summary>Soundtrack · <span id="film-audio-name">No soundtrack</span></summary>
-          <div class="film-add-row"><label class="file-action">Import audio<input id="film-audio-file" type="file" accept="audio/*"></label><button id="film-audio-remove" hidden>Remove</button></div>
-          <label class="row">Volume <input id="film-volume" type="range" min="0" max="100" value="80"></label>
-        </details>
-        <details><summary>Other formats</summary><button id="film-scene-export" data-icon="export">Current scene: image / project</button></details>
-        <div class="film-add-row"><button data-icon="export" id="film-export-mp4" class="primary">Export MP4</button><button data-icon="export" id="film-export-webm" hidden>Export WebM</button><button id="film-cancel" hidden>Cancel</button></div>
-        <progress id="film-progress" value="0" max="1" hidden></progress><p id="film-format-note" class="note"></p>
+        </div>
       </section>
       <section id="ink-tools" hidden aria-label="Drawing tools">
         <p id="ink-hint">Draw on the scene. Tap Done to keep it.</p>
@@ -163,7 +164,6 @@
         <button id="tools-toggle" data-icon="tools" aria-expanded="false" aria-controls="tool-drawer" class="icon-only" aria-label="Tools" title="Tools">Tools ▴</button>
         <button id="timeline-toggle" data-icon="layers" aria-expanded="false" aria-controls="timeline-drawer" hidden class="icon-only" aria-label="Layers" title="Layers">Timeline ▴</button>
         <button id="preview-toggle" data-icon="play" aria-pressed="false" class="icon-only" aria-label="Preview" title="Preview"><span aria-hidden="true">▷</span>Preview</button>
-        <button id="film-play" data-icon="play" class="primary icon-only" hidden aria-label="Play film" title="Play film">Play</button>
       </nav>
       </div>
     </section>
@@ -291,6 +291,43 @@
       <label class="row">Reactivity <input id="audio-reactivity" type="range" min="0" max="100" value="0"></label>
       <p class="note" id="audio-status">Audio stays on your device and accompanies video export.</p>
     </div>
+  </dialog>
+  <dialog id="film-shot-sheet" aria-labelledby="film-selected-name">
+    <div class="sheet-head"><h2 id="film-selected-name">Scene</h2><button id="film-shot-close" aria-label="Close scene settings">×</button></div>
+          <div id="film-edit" hidden>
+            <div class="film-duration-row">
+              <label for="film-duration">Length</label>
+              <button id="film-shorter" aria-label="One second shorter">−</button>
+              <input id="film-duration" type="number" min="1" max="360" step="0.1" value="4" aria-label="Scene length in seconds">
+              <span>s</span>
+              <button id="film-longer" aria-label="One second longer">+</button>
+            </div>
+            <div class="film-order-actions">
+              <button id="film-up" aria-label="Move earlier">← Earlier</button><button id="film-down" aria-label="Move later">Later →</button>
+              <button id="film-duplicate" aria-label="Duplicate scene">Copy</button><button id="film-remove" aria-label="Remove from film" class="danger">Remove</button>
+            </div>
+          </div>
+          <details id="film-presentation" hidden>
+            <summary>Scene text & transition</summary>
+            <div class="film-presentation-fields">
+              <label>Text <textarea id="film-title" maxlength="140" rows="2" placeholder="Write on this scene"></textarea></label>
+              <label class="expert-only">Position <select id="film-title-position"><option value="top">Top</option><option value="center">Center</option><option value="bottom" selected>Bottom</option></select></label>
+              <label>Transition to next <select id="film-transition"><option value="cut">Cut</option><option value="black">Fade to black</option><option value="white">Fade to white</option><option value="wipe">Wipe</option><option value="morph">Morph</option></select></label>
+              <div id="film-morph-controls" hidden>
+                <label class="expert-only">Duration <span><input id="film-morph-duration" type="number" min="0.5" max="5" step="0.5" value="3" aria-label="Morph duration in seconds"> s</span></label>
+                <label class="expert-only">Fluidity <input id="film-morph-fluidity" type="range" min="0" max="100" value="65" aria-label="Morph fluidity"><output id="film-morph-fluidity-value">65%</output></label>
+                <p id="film-morph-note" class="note"></p>
+                <button id="film-morph-preview" data-icon="play">Preview Morph</button>
+              </div>
+            </div>
+          </details>
+    <button id="film-shot-done" class="primary">Done</button>
+  </dialog>
+  <dialog id="film-picker" aria-labelledby="film-picker-title">
+    <div class="sheet-head"><h2 id="film-picker-title">Add scenes from Library</h2><button id="film-picker-close" aria-label="Close">×</button></div>
+    <p class="film-picker-hint">Tap scenes in the order you want them to play.</p>
+    <div id="film-picker-grid" aria-label="Saved scenes"></div>
+    <div class="film-picker-footer"><span id="film-picker-count" role="status">0 selected</span><button id="film-picker-add" class="primary" disabled>Add scenes</button></div>
   </dialog>
   <dialog id="text-sheet" aria-labelledby="text-title">
     <div class="sheet-head"><h2 id="text-title">Text</h2><button id="text-close" aria-label="Close">×</button></div>

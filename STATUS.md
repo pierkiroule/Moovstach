@@ -1,4 +1,10 @@
 # Statut — 2026-12-31
+## v0.25.0 — Export lisible
+- Atelier film dédié : aperçu non recouvert, ordre visuel des scènes, bibliothèque à sélection multiple et réglages par scène en dialogue. Le premier film peut commencer avec la scène courante ; aucun ajout implicite à un film déjà enregistré.
+- Play film commence au début après une modification ; Pause/Resume et curseur explicites. Un seul bouton Save video sélectionne MP4 ou WebM selon la prise en charge ; progression/cancel visibles. L’aperçu réduit ne dégrade pas la résolution d’enregistrement existante.
+- Texte et transition accessibles en Simple, réglages fins en Expert ; bande-son facultative. Film enregistré localement après chaque modification, Clear conserve les scènes et reste annulable. Image/projet de la scène courante accessibles séparément, sans quitter Export (et toujours dans le menu Project de Stick). Aucun changement de format.
+- Validation : 191 tests et build Vite ; encodage vidéo et interaction tactile réels restent à vérifier.
+
 ## v0.24.0 — Matières vivantes et modes
 - Simple par défaut, Expert mémorisé par appareil ; mêmes scènes et commandes principales. Expert révèle timeline, caméra, découpe texte sur photo, vitesse et transitions.
 - Text et Draw dans Cut/Stick/Loop. Dessin sur la scène en cours, y compris pendant sa lecture ; trace horodatée, affichage statique ou révélation en boucle. Créations autonomes enregistrées dans Library, instances de scène autosauvegardées.
