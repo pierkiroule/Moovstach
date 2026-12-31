@@ -1,4 +1,9 @@
 # Statut — 2026-12-31
+## v0.23.0 — Prise en main simplifiée
+- Libellés visibles avec les icônes, quatre étapes colorées et cibles tactiles agrandies. Library contextuelle, onglets accessibles, ajout de plans par vignette sans quitter Export.
+- Cut visible sur les pièces dans Stick/Loop, poignées dans Stick, zoom et instruction contextualisée pour les photos. Panneau de découpe automatiquement visible ; réglages avancés contextuels, sauvegarde automatique conservée.
+- Guide FR/EN actualisé ; formats de scènes et moteur inchangés. Validation automatisée : 181 tests et build Vite. WebGL interactif mobile/desktop à vérifier.
+
 ## v0.22.1 — Bibliothèque et contours
 - Suppression explicite des fragments (bouton Delete et confirmation), sans minuterie ; les copies dans les scènes restent indépendantes. La liste ne disparaît plus pendant les lectures asynchrones.
 - Masques de découpe jusqu’à 768 px au lieu de 192 : calcul d’après les dimensions réelles de la photo, anticrénelage sous-pixel et interpolation des anciennes grilles si redécoupées. Pas de changement de structure de document ; anciens masques conservés.

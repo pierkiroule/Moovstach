@@ -117,9 +117,9 @@ export class FilmStudio {
     catch(error){this.message(error.message);}
     finally{this.busy=false;this.select(this.selected);this.ui();}
   }
-  add(){
-    const scene=this.scenes.find(s=>s.id===$('film-scene-select').value);
-    if(!scene)return;this.edit(()=>{
+  add(id=$('film-scene-select').value){
+    const scene=this.scenes.find(s=>s.id===id);
+    if(!scene||this.busy||MAX_FILM_MS-filmDuration(this.shots)<1000)return;return this.edit(()=>{
       const available=MAX_FILM_MS-filmDuration(this.shots),id=crypto.randomUUID();
       const next=addShot(this.shots,{id,sceneId:scene.id,durationMs:Math.min(available,Math.max(1000,Math.round(scene.durationMs)))});
       this.selected=id;return next;

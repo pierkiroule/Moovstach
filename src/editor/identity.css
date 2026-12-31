@@ -178,3 +178,34 @@ body.free-view .grab-handle,body.preview .grab-handle {display:none!important}
 #reserve-tray .library-act.library-delete {min-height:44px;color:#a52a35;background:#fff2f1;border-color:#e8c1c4;font-weight:650}
 #reserve-tray .library-act {min-height:44px}
 #reserve-tray .library-item {min-width:106px;flex-shrink:0}
+
+/* One visible vocabulary: a pictogram AND a word, including on touch screens. */
+.phase-tabs button.icon-only {
+  font-size:11px!important; flex-direction:column; gap:4px;
+  min-height:54px; min-width:44px; padding:4px 1px; border-radius:11px;
+}
+#phase-cut {background:#f9d8cb;color:#773122}
+#phase-compose {background:#d7eddd;color:#245a3e}
+#phase-animate {background:#e5dafa;color:#51368a}
+#phase-mount {background:#d8e9f9;color:#24567a}
+.phase-tabs button[aria-pressed=true] {box-shadow:inset 0 0 0 2px currentColor!important}
+.phase-tabs #top-keep {background:#e9e5e0;color:#373442}
+header {top:calc(74px + env(safe-area-inset-top))}
+.stage-chrome,#project-menu {top:calc(128px + env(safe-area-inset-top))}
+body.chrome-quiet:not(.free-view):not(.preview) .phase-tabs:not(:focus-within):not(:hover),
+body.chrome-quiet .drawer-tabs:not(:hover):not(:focus-within) {opacity:1}
+.selection-actions button.icon-only,.drawer-tabs button.icon-only,#loop-controls #play {
+  font-size:11px!important; flex-direction:column; gap:3px; min-height:50px;
+  min-width:48px; width:auto; padding:5px 8px; border-radius:12px;
+}
+.selection-actions button.icon-only {flex:1}
+#loop-controls #play {flex:0 0 54px}
+#loop-hint {font-size:12px;line-height:20px}
+.cut-hint {margin:0 0 5px;text-align:center;font-size:13px;font-weight:600}
+.cut-options,.cut-zoom {display:flex;align-items:center;gap:5px}
+.cut-options {flex-wrap:wrap;justify-content:center;width:100%}
+.cut-options label {flex:1;min-width:145px}
+.cut-zoom button {min-width:44px;min-height:44px}
+#validate-cut {min-height:48px;flex:1}
+#film-add {min-height:48px;flex:1}
+#film-presentation summary,#film-panel details summary {min-height:44px;display:flex;align-items:center}

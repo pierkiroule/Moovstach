@@ -11,7 +11,7 @@ export function workbenchState({phase='compose',workshop='compose',tool='record'
   };
   return {
     active,idle,
-    canCut:idle&&phase==='compose'&&selected,
+    canCut:idle&&['compose','animate'].includes(phase)&&selected,
     canRecord:idle&&phase==='animate'&&selected,
     canStash:idle&&selected,
     canEnter:idle&&selected&&children,
@@ -20,4 +20,9 @@ export function workbenchState({phase='compose',workshop='compose',tool='record'
       (phase==='compose'?'Drag, pinch or rotate the object.':'Touch to freeze. Drag or use handles to loop.'):
       (phase==='compose'?'Tap an object to edit it.':'Tap an object to freeze, drag to animate.'),
   };
+}
+
+// Contextual default; the Library remains one destination with explicit tabs.
+export function libraryDestination(phase){
+  return phase==='mount'?{mode:'scene',tab:'fragments'}:{mode:'matter',tab:phase==='cut'?'sources':'fragments'};
 }

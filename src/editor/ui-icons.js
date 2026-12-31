@@ -31,10 +31,10 @@ export const ICONS=Object.freeze({
 
 export const GUIDE=Object.freeze([
   {id:'cut',label:'Cut',text:'Choose an image. Trace a shape or use a stencil. Confirm to keep the fragment automatically, then cut again.',fr:'Choisis une image. Trace une forme ou utilise un emporte-pièce. Valide pour conserver automatiquement le fragment, puis découpe à nouveau.'},
-  {id:'compose',label:'Stick',text:'Drag fragments from your library. Move, resize and rotate. Hold a piece for quick actions.',fr:'Glisse tes fragments depuis la bibliothèque. Déplace, redimensionne et tourne. Maintiens une pièce pour les actions rapides.'},
+  {id:'compose',label:'Stick',text:'Tap a fragment in Library. Move, resize and rotate with the handles.',fr:'Touche un fragment dans Library. Déplace, redimensionne et tourne avec les poignées.'},
   {id:'animate',label:'Loop',text:'Tap to freeze an object; drag or use its handles and release to loop.',fr:'Touche une pièce pour figer la scène, manipule-la puis relâche pour créer sa boucle.'},
-  {id:'export',label:'Export',text:'Sequence your automatically saved scenes, add titles, Morph transitions and sound, then export.',fr:'Assemble tes scènes sauvegardées automatiquement, ajoute textes, transitions Morph et son, puis exporte.'},
-  {id:'reserve',label:'Library',text:'Swipe up on the bottom handle to find your materials. Swipe across the top steps to navigate.',fr:'Glisse la poignée du bas vers le haut pour retrouver tes matériaux. Balaye les étapes du haut pour naviguer.'},
+  {id:'export',label:'Export',text:'Tap Add scene and choose saved scenes. Play your film, then export.',fr:'Touche Add scene et choisis tes scènes sauvegardées. Regarde ton film, puis exporte.'},
+  {id:'reserve',label:'Library',text:'Tap Library to find your images, fragments, shapes and scenes.',fr:'Touche Library pour retrouver tes images, fragments, formes et scènes.'},
   {id:'new',label:'New scene',text:'Start another collage. Your scenes, cuts and library are saved automatically on this device.',fr:'Commence un autre collage. Scènes, découpes et bibliothèque sont sauvegardées automatiquement sur cet appareil.'}
 ]);
 

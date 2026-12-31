@@ -29,7 +29,7 @@
         <button data-icon="animate" id="phase-animate" class="icon-only" aria-pressed="false" aria-label="Loop" title="Loop">Loop</button>
         <button data-icon="export" id="phase-mount" class="icon-only" aria-pressed="false" aria-label="Export" title="Export">Export</button>
         <button data-icon="reserve" id="top-library" class="icon-only" aria-expanded="false" aria-label="Library" title="Library">Library</button>
-        <button data-icon="new" id="top-keep" class="icon-only" aria-label="New scene" title="New scene">New scene</button>
+        <button data-icon="new" id="top-keep" class="icon-only" aria-label="New scene" title="New scene">New</button>
       </nav>
       <div class="stage" id="stage">
         <div id="export-guide" aria-hidden="true"></div>
@@ -57,7 +57,10 @@
       <section id="tool-drawer" class="tool-drawer" aria-label="Level tools" hidden>
       <div class="tool-controls" id="tool-controls">      <div class="workshop-actions tool-sheet" id="cut-actions">
         <button id="cut-whole" hidden>Back without cutting</button>
-        <label>Method <select id="cut-method"><option value="lasso">Lasso</option><option value="shape">Shape</option><option value="magnetic">Magnetic</option><option value="ai">Local AI · 44 MB</option></select></label>
+        <p id="cut-hint" class="cut-hint">Trace around the part you want.</p>
+        <div class="cut-options"><label>Cut with <select id="cut-method"><option value="lasso">Free trace</option><option value="shape">Shape</option><option value="magnetic">Smart selection</option><option value="ai">Local AI · 44 MB</option></select></label>
+          <div class="cut-zoom" aria-label="Zoom photo"><button id="cut-zoom-out" aria-label="Zoom out">−</button><button id="cut-fit" aria-label="Fit photo">Fit</button><button id="cut-zoom-in" aria-label="Zoom in">+</button></div>
+        </div>
         <div id="shape-controls" class="cut-correction" hidden>
           <label>Shape <select id="shape-choice"></select></label>
           <label>Size <input id="shape-size" type="range" min="10" max="140" value="60"></label>
@@ -66,7 +69,7 @@
         <div class="cut-correction" id="correction" hidden>
           <button data-correction="add" aria-pressed="true">+ Brush</button>
           <button data-correction="subtract" aria-pressed="false">− Eraser</button>
-          <button id="validate-cut" class="primary">Confirm cut</button>
+          <button id="validate-cut" class="primary">Done ✓</button>
         </div>
         <button id="cancel-cut" hidden>Cancel</button>
       </div>
@@ -91,10 +94,7 @@
 
         <div id="brush-controls" class="workshop-actions" hidden>        <label class="brush">Brush <input id="erase-size" type="range" min="2" max="40" value="12" aria-label="Brush size"></label></div>
       </div>
-      <nav class="dock" aria-label="Global actions">
-        <button id="group-collage" hidden>Group collage</button>
-        <button data-icon="export" id="export-open" aria-haspopup="dialog"><span>↑</span> Image / project</button>
-      </nav>
+
       </section>
       <p class="feedback" id="status" role="status" aria-live="polite"></p>
       <section id="loop-controls" aria-label="Loop controls" hidden>
@@ -112,7 +112,7 @@
       </section>
       <section id="film-panel" hidden aria-label="Film editor">
         <div class="film-head"><strong>My film</strong><span id="film-total">0:00 / 6:00</span></div>
-        <div class="film-add-row"><select id="film-scene-select" aria-label="Choose a scene"></select><button id="film-add" class="primary">+ Add</button></div>
+        <div class="film-add-row"><select id="film-scene-select" aria-label="Choose a scene" hidden></select><button id="film-add" class="primary">+ Add scene</button></div>
         <p id="film-empty" class="note">Create a collage. Your scene will appear here automatically.</p>
         <div id="film-list" aria-label="Scene order"></div>
         <div id="film-edit" hidden>
@@ -139,7 +139,7 @@
           <div class="film-add-row"><label class="file-action">Import audio<input id="film-audio-file" type="file" accept="audio/*"></label><button id="film-audio-remove" hidden>Remove</button></div>
           <label class="row">Volume <input id="film-volume" type="range" min="0" max="100" value="80"></label>
         </details>
-        <button id="film-scene-export" data-icon="export">Current scene: image / project</button>
+        <details><summary>Other formats</summary><button id="film-scene-export" data-icon="export">Current scene: image / project</button></details>
         <div class="film-add-row"><button data-icon="export" id="film-export-mp4" class="primary">Export MP4</button><button data-icon="export" id="film-export-webm" hidden>Export WebM</button><button id="film-cancel" hidden>Cancel</button></div>
         <progress id="film-progress" value="0" max="1" hidden></progress><p id="film-format-note" class="note"></p>
       </section>
@@ -225,7 +225,9 @@
     <section id="project-menu" class="floating-panel" hidden aria-label="Project">
       <div class="tray-head"><strong>My project</strong><button id="project-close" aria-label="Close">✕</button></div>
       <button id="save-shortcut" class="primary" hidden>Keep scene</button>
-      <button id="scene-library">My scenes</button>
+      <button id="scene-library" hidden>My scenes</button>
+      <button id="group-collage" hidden>Group collage</button>
+      <button data-icon="export" id="export-open" aria-haspopup="dialog">Image / project</button>
       <button id="pieces-toggle" aria-expanded="false">Objects</button>
       <button id="fit-view" title="Center scene">⌖ Center</button>
       <label class="file-action">Open project<input id="project-file" type="file" accept=".dalicut,.daliloop,application/json,text/plain"></label>
