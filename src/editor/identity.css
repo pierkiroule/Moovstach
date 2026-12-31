@@ -36,7 +36,6 @@ button.icon-only::before {width:23px;height:23px;flex-basis:23px}
 .drawer-tabs #tools-toggle[aria-expanded=true],
 .drawer-tabs #timeline-toggle[aria-expanded=true],
 #reserve-style-toggle[aria-expanded=true] {background:#e8e9ff;color:#343bb8}
-#matter-animate {background:#b83a30;border-color:#b83a30;color:white}
 #action-strip {border-radius:18px}
 .selection-actions button.icon-only {border-radius:12px;width:44px}
 #reserve-tray,#project-menu,.floating-panel,#film-panel,.tool-drawer,#timeline-drawer {border-radius:18px}
@@ -133,3 +132,18 @@ body.chrome-quiet:not(.free-view):not(.preview) .phase-tabs:not(:focus-within):n
 #autosave-state[data-state=error]{color:#aa3030}
 body.free-view #autosave-state,body.preview #autosave-state{display:none!important}
 @media(max-width:350px){#autosave-state{font-size:10px;padding:5px 4px}}
+
+/* A permanent, compact selector: no need to catch a moving piece. */
+#loop-controls {width:100%;padding:5px 7px 3px;border-radius:16px;background:var(--chrome-glass);
+  border:1px solid var(--chrome-border);box-shadow:0 2px 9px #272d2814;}
+.loop-control-row {display:flex;align-items:center;gap:6px;min-width:0;}
+#loop-controls #play {flex:0 0 44px;background:var(--green);color:white;border-radius:50%;}
+#loop-layers {display:flex;gap:5px;flex:1;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:2px;}
+.loop-layer {position:relative;flex:0 0 59px;min-width:59px;height:53px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:1px;padding:3px;border-radius:9px;background:#fffdf7;overflow:hidden;}
+.loop-layer img {width:43px;height:32px;object-fit:contain;pointer-events:none;}
+.loop-layer span {display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;line-height:11px;}
+.loop-layer[aria-pressed=true] {border:2px solid var(--green);background:#e8e9ff;}
+.loop-layer i {position:absolute;top:2px;right:3px;font-size:12px;font-style:normal;color:var(--green);background:#fffdf7;border-radius:4px;}
+#loop-hint {display:block;text-align:center;font-size:10px;line-height:16px;color:var(--muted);}
+body.preview #loop-controls {display:none!important;}

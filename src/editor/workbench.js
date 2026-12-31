@@ -17,7 +17,7 @@ export function workbenchState({phase='compose',workshop='compose',tool='record'
     canEnter:idle&&selected&&children,
     canMore:idle&&selected,
     hint:active?(active==='source'&&empty?'Import a photo to cut.':hints[active]):empty?'Add a photo to start.':selected?
-      (phase==='compose'?'Drag, pinch or rotate the object.':'Use handles, record a gesture or apply a motion effect.'):
-      (phase==='compose'?'Tap an object to edit it.':'Tap an object to animate.'),
+      (phase==='compose'?'Drag, pinch or rotate the object.':'Touch to freeze. Drag or use handles to loop.'):
+      (phase==='compose'?'Tap an object to edit it.':'Tap an object to freeze, drag to animate.'),
   };
 }

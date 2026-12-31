@@ -45,3 +45,11 @@ test('DaliCut exposes persistent icon navigation and bilingual tutorial',()=>{
   assert.ok(GUIDE.every(step=>step.text&&step.fr));
   assert.match(html,/accept="\.dalicut,\.daliloop,/);
 });
+
+test('Loop exposes play and the layer strip without a record button',()=>{
+  assert.match(html,/id="loop-controls"/);
+  assert.match(html,/id="loop-layers"/);
+  assert.match(html,/id="play"/);
+  assert.doesNotMatch(html,/id="matter-animate"/);
+  assert.match(GUIDE.find(step=>step.id==='animate').text,/freeze/);
+});

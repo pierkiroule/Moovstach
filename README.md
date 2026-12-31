@@ -4,7 +4,7 @@ A local-first studio for surreal photo collage and animation, with a portrait ca
 
 - **Cut:** import multiple photos or choose local CC0 materials and original stencils. Cut with a lasso, shape, magnetic selection or optional local AI.
 - **Stick:** assemble fragments and groups using touch or mouse; apply material filters.
-- **Loop:** record continuous gestures, use transform handles or apply motion effects.
+- **Loop:** tap an object or its layer thumbnail to freeze the scene, drag or use handles to automatically record, and release to loop. Tap without moving retains the existing animation; a new gesture replaces it. Play resumes the frozen scene.
 - **Export:** assemble automatically saved scenes, add titles, transitions and a soundtrack; preview and export MP4 or WebM depending on browser support. Export the current scene as PNG or a project file.
 - **Library:** local materials, fragments, shapes, automatically saved scenes and saved palettes.
 - **New scene (+):** start a fresh scene; the previous scene remains in Library. No manual save needed.

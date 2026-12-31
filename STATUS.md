@@ -1,4 +1,8 @@
 # Statut — 2026-12-31
+## v0.20.0 — Looper gestuel direct
+- Toucher une pièce ou sa vignette fige la pose affichée ; les poignées apparaissent. Un vrai déplacement enregistre automatiquement, le relâchement crée/remplace la boucle et relance la scène. Tap sans déplacement préserve les pistes ; Undo reste disponible.
+- Vignettes masquées en bandeau horizontal, lecture/pause accessible sans ouvrir la timeline. Guide FR/EN actualisé ; aucun changement de moteur ni de format.
+- 165 tests Node et build Vite réussis. Essai navigateur WebGL non réalisable dans cet environnement (Chromium indisponible) ; essais tactiles réels à effectuer.
 ## v0.19.0 — Sauvegarde automatique
 - Scène courante mise à jour après chaque geste terminé, réouverte au démarrage ; palette active indépendante et persistante. Découpes validées conservées en bibliothèque ; export/montage attend la sauvegarde.
 - Nouveau bouton + pour une scène, état de sauvegarde visible ; suppression explicite dans Library. Pas de changement de format ni de moteur ; médias existants réutilisés pour éviter les réencodages.

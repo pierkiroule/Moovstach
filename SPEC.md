@@ -353,3 +353,9 @@ dérivé ; un MoovClip est une instance réutilisable dans la composition.
 - Une file sérialisée écrit après les gestes terminés (400 ms de temporisation), avec état visible et reprise des écritures échouées. Export, changement de scène et suppression attendent la sauvegarde.
 - Une scène garde son identifiant ; le bouton + ouvre une scène vierge. La dernière scène active est restaurée au démarrage. La palette active est indépendante des scènes et conservée dans un document reserve interne, sans modifier le format v5.
 - Les fragments validés restent indépendants en bibliothèque. L’utilisateur effectue le rangement lui-même. Les données restent sur l’appareil ; l’export projet permet de créer une sauvegarde transportable.
+
+### Looper gestuel direct (v0.20)
+
+- Dans Loop, tout toucher du canvas fige exactement la pose affichée, ou sélection directe via la bande de vignettes. Un tap reste figé ; Play reprend la lecture.
+- Le déplacement supérieur à 7 pixels CSS ouvre un enregistrement à partir de la pose figée, à une ou deux touches ou avec poignées. Au relâchement, les pistes précédentes sont remplacées par une boucle fermée, le temps reprend ; annulation restaure les pistes, sans nouvelle sauvegarde pour un simple tap.
+- Pas de bouton Record, le moteur existant et la sauvegarde automatique sont conservés. Le bandeau de calques reste disponible sans développer les réglages temporels.

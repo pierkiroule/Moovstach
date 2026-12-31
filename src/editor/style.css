@@ -52,7 +52,6 @@ main { height: calc(100dvh - 54px); display: flex; flex-direction: column; posit
 .selection-actions { display: flex; justify-content: center; gap: 5px; }
 .selection-actions button { flex: 1; min-width: 0; min-height: 46px; font-size: 12px; padding: 4px 5px; white-space: nowrap; }
 .selection-actions button span { margin-right: 2px; }
-#matter-animate { background: #a23e38; border-color: #a23e38; color: white; }
 .tool-active { border-radius: 12px; padding: 5px 7px; background: #fffdf8cc; }
 .tool-active #active-tool { color: var(--ink); font-weight: 600; }
 #done-tool { align-self: center; min-height: 36px; min-width: 90px; font-size: 13px; }

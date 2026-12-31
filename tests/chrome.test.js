@@ -6,7 +6,9 @@ test('a selection tap leaves chrome visible; purposeful movement hides it',()=>{
   assert.equal(gestureHidesChrome(null),false);
   assert.equal(gestureHidesChrome({kind:'compose',moved:false}),false);
   assert.equal(gestureHidesChrome({kind:'compose',moved:true}),true);
-  for(const kind of ['lasso','record','nav','erase','dream-frame'])
+  assert.equal(gestureHidesChrome({kind:'record',moved:false}),false);
+  assert.equal(gestureHidesChrome({kind:'record',moved:true}),true);
+  for(const kind of ['lasso','nav','erase','dream-frame'])
     assert.equal(gestureHidesChrome({kind}),true);
 });
 
