@@ -124,7 +124,13 @@
           <div class="film-presentation-fields">
             <label>Title / text <textarea id="film-title" maxlength="140" rows="2" placeholder="Write on this scene"></textarea></label>
             <label>Position <select id="film-title-position"><option value="top">Top</option><option value="center">Center</option><option value="bottom" selected>Bottom</option></select></label>
-            <label>Next transition <select id="film-transition"><option value="cut">Hard cut</option><option value="black">Fade to black</option><option value="white">Fade to white</option><option value="wipe">Wipe</option></select></label>
+            <label>Next transition <select id="film-transition"><option value="cut">Hard cut</option><option value="black">Fade to black</option><option value="white">Fade to white</option><option value="wipe">Wipe</option><option value="morph">Morph</option></select></label>
+            <div id="film-morph-controls" hidden>
+              <label>Duration <span><input id="film-morph-duration" type="number" min="0.5" max="5" step="0.5" value="3" aria-label="Morph duration in seconds"> s</span></label>
+              <label>Fluidity <input id="film-morph-fluidity" type="range" min="0" max="100" value="65" aria-label="Morph fluidity"><output id="film-morph-fluidity-value">65%</output></label>
+              <p id="film-morph-note" class="note"></p>
+              <button id="film-morph-preview" data-icon="play">Preview Morph</button>
+            </div>
           </div>
         </details>
         <div class="film-transport"><input id="film-scrub" type="range" min="0" max="0" step="1" value="0" aria-label="Film position"><span id="film-time">0:00</span></div>

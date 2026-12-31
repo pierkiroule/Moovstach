@@ -147,3 +147,10 @@ body.free-view #autosave-state,body.preview #autosave-state{display:none!importa
 .loop-layer i {position:absolute;top:2px;right:3px;font-size:12px;font-style:normal;color:var(--green);background:#fffdf7;border-radius:4px;}
 #loop-hint {display:block;text-align:center;font-size:10px;line-height:16px;color:var(--muted);}
 body.preview #loop-controls {display:none!important;}
+
+#film-morph-controls:not([hidden]){display:grid;gap:7px;padding:8px;border-radius:12px;background:#eeeaff}
+#film-morph-controls #film-morph-duration{width:64px}
+#film-morph-controls #film-morph-fluidity{flex:1;min-width:0}
+#film-morph-controls output{font-variant-numeric:tabular-nums;min-width:38px;text-align:right;font-size:12px}
+#film-morph-note{margin:0;font-size:11px}
+#film-morph-preview{min-height:44px;background:white;color:var(--green)}

@@ -1,4 +1,8 @@
 # Statut — 2026-12-31
+## v0.21.0 — Transition Morph
+- Montage : transition organique entre deux scènes animées indépendantes, mêmes fragments ou non. Réglages Duration (0,5–5 s, défaut 3 s) et Fluidity, prévisualisation, titres non déformés, durée totale du film inchangée.
+- Deux textures WebGL temporaires bornées à 2 MP chacune ; caches de poses à cadence artistique, shader déterministe, rendu commun aperçu/export. Aucune IA/dépendance, format de scène inchangé, réglages facultatifs du film rétrocompatibles.
+- 171 tests Node et build Vite réussis ; compilation et mélange shader vérifiés sur OpenGL ES 3/Mesa. Validation Pixi dans le navigateur, encodage vidéo réel et fluidité physique mobile restent à effectuer.
 ## v0.20.0 — Looper gestuel direct
 - Toucher une pièce ou sa vignette fige la pose affichée ; les poignées apparaissent. Un vrai déplacement enregistre automatiquement, le relâchement crée/remplace la boucle et relance la scène. Tap sans déplacement préserve les pistes ; Undo reste disponible.
 - Vignettes masquées en bandeau horizontal, lecture/pause accessible sans ouvrir la timeline. Guide FR/EN actualisé ; aucun changement de moteur ni de format.

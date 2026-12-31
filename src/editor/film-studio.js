@@ -1,4 +1,4 @@
-import {addShot,filmDuration,filmTime,MAX_FILM_MS,moveShot,setShotDuration,shotAt,validateFilm,shotPresentation,updateShotPresentation,filmTransitionAt} from '../core/film.js';
+import {addShot,filmDuration,filmTime,MAX_FILM_MS,moveShot,setShotDuration,shotAt,validateFilm,shotPresentation,updateShotPresentation,filmTransitionAt,morphSettings,transitionHalf,loopPhaseAt} from '../core/film.js';
 import {cameraAt,planDream,styleMixAt} from '../core/director.js';
 import {ImageAssets} from '../renderer/assets.js';
 import {blobToCanvas} from '../storage/codec.js';
@@ -41,6 +41,9 @@ export class FilmStudio {
     $('film-title').oninput=e=>this.presentation({title:e.target.value});
     $('film-title-position').onchange=e=>this.presentation({titlePosition:e.target.value});
     $('film-transition').onchange=e=>this.presentation({transition:e.target.value});
+    $('film-morph-duration').onchange=e=>this.presentation({morphDurationMs:Number(e.target.value)*1000});
+    $('film-morph-fluidity').oninput=e=>this.presentation({morphFluidity:Number(e.target.value)/100});
+    $('film-morph-preview').onclick=()=>this.previewMorph();
 
     $('film-up').onclick=()=>this.edit(()=>moveShot(this.shots,this.selected,-1));
     $('film-down').onclick=()=>this.edit(()=>moveShot(this.shots,this.selected,1));
@@ -64,7 +67,7 @@ export class FilmStudio {
     finally{this.busy=false;this.seek(Math.min(this.time,filmDuration(this.shots)));this.ui();}
   }
   leave(){
-    this.pause();this.active=false;this.renderer.setAssets(this.editorAssets);this.renderer.setView(this.previousView);
+    this.pause();this.active=false;this.renderer.clearMorph();this.renderer.setAssets(this.editorAssets);this.renderer.setView(this.previousView);
     for(const entry of this.cache.values())for(const id of [...entry.assets.ids()])entry.assets.remove(id);
     this.cache.clear();this.shown=null;
   }
@@ -95,7 +98,7 @@ export class FilmStudio {
     }
   }
   async edit(fn){
-    if(this.busy)return;this.pause();
+    if(this.busy)return;this.pause();this.renderer.clearMorph();
     try{this.shots=fn();this.persist();this.busy=true;this.ui();await this.prepare();}
     catch(error){this.message(error.message);}
     finally{this.busy=false;this.select(this.selected);this.ui();}
@@ -110,10 +113,38 @@ export class FilmStudio {
   }
   presentation(changes){
     if(this.busy||!this.selected)return;
+    const morphChange=Object.hasOwn(changes,'transition')||Object.hasOwn(changes,'morphDurationMs')||Object.hasOwn(changes,'morphFluidity');
     this.pause();this.shots=updateShotPresentation(this.shots,this.selected,changes);
     this.persist();this.lastPose=null;
-    if(shotAt(this.shots,this.time)?.shot.id!==this.selected){let start=0;for(const shot of this.shots){if(shot.id===this.selected)break;start+=shot.durationMs;}this.time=start;}
-    this.draw();this.progress();
+    const index=this.shots.findIndex(s=>s.id===this.selected),shot=this.shots[index],next=this.shots[index+1];
+    let start=0;for(let i=0;i<index;i++)start+=this.shots[i].durationMs;
+    if(morphChange&&shotPresentation(shot).transition==='morph'&&next){
+      // Show a real midpoint when the user adjusts the fluidity, rather than
+      // leaving an apparently inert slider at the beginning of a scene.
+      this.time=start+shot.durationMs-.01;
+    }else if(shotAt(this.shots,this.time)?.shot.id!==this.selected)this.time=start;
+    this.syncMorphControls(shot,index);this.draw();this.progress();
+  }
+  syncMorphControls(shot,index){
+    const show=shotPresentation(shot).transition==='morph',next=shot?this.shots[index+1]:null,settings=morphSettings(shot);
+    $('film-morph-controls').hidden=!show;
+    $('film-morph-duration').value=String(settings.morphDurationMs/1000);
+    $('film-morph-fluidity').value=String(Math.round(settings.morphFluidity*100));
+    $('film-morph-fluidity-value').textContent=Math.round(settings.morphFluidity*100)+'%';
+    $('film-morph-duration').disabled=this.busy||!next;
+    $('film-morph-fluidity').disabled=this.busy||!next;
+    $('film-morph-preview').disabled=this.busy||!next||!this.ready();
+    const effective=next?2*transitionHalf(shot,next):0;
+    $('film-morph-note').textContent=!next?'Add another scene to use Morph.':
+      effective<settings.morphDurationMs?'Actual duration: '+(effective/1000).toLocaleString('en-GB')+' s (limited by scene lengths).':'Both scenes keep moving during the transition.';
+  }
+  previewMorph(){
+    if(this.busy||!this.ready())return;
+    const index=this.shots.findIndex(s=>s.id===this.selected),shot=this.shots[index],next=this.shots[index+1];
+    if(!shot||!next||shotPresentation(shot).transition!=='morph')return;
+    this.pause();
+    const boundary=this.shots.slice(0,index+1).reduce((sum,s)=>sum+s.durationMs,0);
+    this.seek(boundary-transitionHalf(shot,next));void this.play();
   }
   changeDuration(seconds){
     if(!Number.isFinite(seconds)||seconds<1){this.ui();return;}
@@ -156,18 +187,38 @@ export class FilmStudio {
     if(!this.playing)return;
     this.time=Math.min(filmDuration(this.shots),Math.max(0,now-this.start));
     const pos=shotAt(this.shots,this.time),entry=pos&&this.cache.get(pos.shot.sceneId);
-    const pose=entry?pos.shot.id+':'+stopMotionPhase((pos.localMs%entry.doc.project.durationMs)/entry.doc.project.durationMs,entry.doc.project.durationMs,entry.doc.cadence):null;
-    if(entry?.plan||this.abort||filmTransitionAt(this.shots,this.time)||this.lastTransition||pose!==this.lastPose){this.draw();this.lastPose=pose;}
-    this.lastTransition=!!filmTransitionAt(this.shots,this.time);this.progress();
+    const pose=entry?pos.shot.id+':'+stopMotionPhase(loopPhaseAt(pos.localMs,entry.doc.project.durationMs),entry.doc.project.durationMs,entry.doc.cadence):null;
+    const transition=filmTransitionAt(this.shots,this.time);
+    if(entry?.plan||this.abort||transition||this.lastTransition||pose!==this.lastPose){this.draw();this.lastPose=pose;}
+    this.lastTransition=!!transition;this.progress();
     if(this.time>=filmDuration(this.shots))this.pause();
   }
-  draw(){
-    const position=shotAt(this.shots,this.time),entry=position&&this.cache.get(position.shot.sceneId);
-    if(!entry){this.renderer.render(empty,0,null,noEffects,[],noShapes,{grade:gradeOf('neutre')});return;}
-    if(this.shown!==position.shot.sceneId){this.renderer.setAssets(entry.assets);this.shown=position.shot.sceneId;}
-    const duration=entry.doc.project.durationMs,phase=(position.localMs%duration)/duration;
+  frameFor(position){
+    const entry=position&&this.cache.get(position.shot.sceneId);if(!entry)return null;
+    const duration=entry.doc.project.durationMs,phase=loopPhaseAt(position.localMs,duration);
     const c=entry.plan&&cameraAt(entry.plan,entry.frames,phase),camera=c?{scale:c.scale,x:c.x+this.renderer.canvas.clientWidth/2,y:c.y+this.renderer.canvas.clientHeight/2}:null;
-    this.renderer.render(entry.doc.project,stopMotionPhase(phase,duration,entry.doc.cadence),null,noEffects,[],entry.shapes,{camera,grade:sceneGrade(entry,phase),film:{...shotPresentation(position.shot),transition:filmTransitionAt(this.shots,this.time)}});
+    return {assets:entry.assets,project:entry.doc.project,phase:stopMotionPhase(phase,duration,entry.doc.cadence),
+      shapes:entry.shapes,camera,grade:sceneGrade(entry,phase)};
+  }
+  draw(){
+    const position=shotAt(this.shots,this.time),entry=this.frameFor(position),transition=filmTransitionAt(this.shots,this.time);
+    if(!entry){this.renderer.render(empty,0,null,noEffects,[],noShapes,{grade:gradeOf('neutre')});return;}
+    if(transition?.type==='morph'){
+      const from=this.frameFor(transition.from),to=this.frameFor(transition.to);
+      if(from&&to){
+        const {progress,fluidity}=transition;
+        const film={...shotPresentation(position.shot),transition:null,titleOpacity:Math.min(1,Math.abs(2*progress-1)*2)};
+        try{this.renderer.renderMorph(from,to,{progress,fluidity,film});return;}
+        catch(error){
+          // Do not export a broken transition as if it were the intended film.
+          this.renderer.clearMorph();this.pause();this.abort?.abort();
+          this.morphFailure='Morph unavailable: '+(error.message??String(error));
+          this.message(this.morphFailure);
+        }
+      }
+    }
+    if(this.shown!==position.shot.sceneId){this.renderer.setAssets(entry.assets);this.shown=position.shot.sceneId;}
+    this.renderer.render(entry.project,entry.phase,null,noEffects,[],entry.shapes,{camera:entry.camera,grade:entry.grade,film:{...shotPresentation(position.shot),transition}});
   }
   progress(){
     $('film-scrub').value=String(this.time);$('film-time').textContent=filmTime(this.time)+' / '+filmTime(filmDuration(this.shots));
@@ -195,6 +246,7 @@ export class FilmStudio {
     $('film-title').value=presentation.title;$('film-title').disabled=this.busy||!selected;
     $('film-title-position').value=presentation.titlePosition;$('film-title-position').disabled=this.busy||!selected;
     $('film-transition').value=presentation.transition;$('film-transition').disabled=this.busy||!selected;
+    this.syncMorphControls(selected,index);
 
     $('film-duration').max=String((MAX_FILM_MS-total+(selected?.durationMs??0))/1000);
     $('film-total').textContent=filmTime(total)+' / 6:00';$('film-scrub').max=String(total);
@@ -215,7 +267,7 @@ export class FilmStudio {
   }
   async export(format){
     if(this.busy||!this.ready()||!recordingSupport(format))return;
-    this.pause();this.busy=true;this.abort=new AbortController();this.ui();
+    this.pause();this.busy=true;this.morphFailure=null;this.abort=new AbortController();this.ui();
     try{
       await this.ensureSound();if(this.abort.signal.aborted)throw new DOMException('Cancelled','AbortError');this.seek(0);
       const canvas=this.renderer.beginRecording();
@@ -224,7 +276,7 @@ export class FilmStudio {
         onProgress:p=>{$('film-progress').value=p;}});
       if(result.extension!==format)throw new Error('Requested format unavailable.');
       download(result.blob,'DaliCut-'+timestamp()+'.'+result.extension);this.message('Film exported as '+result.extension.toUpperCase()+'.');
-    }catch(error){this.message(error.name==='AbortError'?'Export cancelled.':'Export failed: '+error.message);}
+    }catch(error){this.message(this.morphFailure??(error.name==='AbortError'?'Export cancelled.':'Export failed: '+error.message));}
     finally{this.pause();this.renderer.endRecording();this.abort=null;this.busy=false;this.ui();}
   }
 }

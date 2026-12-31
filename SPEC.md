@@ -359,3 +359,10 @@ dérivé ; un MoovClip est une instance réutilisable dans la composition.
 - Dans Loop, tout toucher du canvas fige exactement la pose affichée, ou sélection directe via la bande de vignettes. Un tap reste figé ; Play reprend la lecture.
 - Le déplacement supérieur à 7 pixels CSS ouvre un enregistrement à partir de la pose figée, à une ou deux touches ou avec poignées. Au relâchement, les pistes précédentes sont remplacées par une boucle fermée, le temps reprend ; annulation restaure les pistes, sans nouvelle sauvegarde pour un simple tap.
 - Pas de bouton Record, le moteur existant et la sauvegarde automatique sont conservés. Le bandeau de calques reste disponible sans développer les réglages temporels.
+
+### Transition Morph entre scènes animées (v0.21)
+
+- Dans Export, transition sortante Morph avec durée 0,5–5 s (3 s par défaut) et fluidité normalisée 0–1 (0,65 par défaut). Les anciens montages gardent leurs coupes/fondus/volets ; les nouveaux champs du film sont facultatifs et validés, sans migration du document scène.
+- Fenêtre centrée sur la jonction et bornée à la moitié de chacune des scènes, pas de chevauchement avec les transitions voisines ni de changement de durée du film. A continue après la jonction, B commence avant (temps local négatif ramené dans la boucle).
+- Deux conteneurs Pixi indépendants avec caches de maillages et poses, deux RenderTextures au maximum 2 MP chacune, shader WebGL à champ cohérent de déformation et révélation. Les caméras, styles et cadences de chaque scène sont préservés ; textes fondus séparément. État de rendu temporaire libéré hors transition.
+- Transition déterministe de pixels et non morphing sémantique ou correspondance d’objets : fonctionne entre scènes arbitraires. Pas d’IA, pas de pixels lus côté CPU pendant le rendu Morph. Prévisualisation, scrubbing et export vidéo partagent la même composition.

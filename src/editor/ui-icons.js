@@ -33,7 +33,7 @@ export const GUIDE=Object.freeze([
   {id:'cut',label:'Cut',text:'Choose an image. Trace a shape or use a stencil. Confirm to keep the fragment automatically.',fr:'Choisis une image. Trace une forme ou utilise un emporte-pièce. Valide pour conserver automatiquement le fragment.'},
   {id:'compose',label:'Stick',text:'Drag fragments from your library. Move, resize, rotate and layer them.',fr:'Glisse tes fragments depuis la bibliothèque. Déplace, redimensionne et superpose.'},
   {id:'animate',label:'Loop',text:'Tap to freeze an object; drag or use its handles and release to loop.',fr:'Touche une pièce pour figer la scène, manipule-la puis relâche pour créer sa boucle.'},
-  {id:'export',label:'Export',text:'Sequence your automatically saved scenes, add titles, transitions and sound, then export.',fr:'Assemble tes scènes sauvegardées automatiquement, ajoute textes, transitions et son, puis exporte.'},
+  {id:'export',label:'Export',text:'Sequence your automatically saved scenes, add titles, Morph transitions and sound, then export.',fr:'Assemble tes scènes sauvegardées automatiquement, ajoute textes, transitions Morph et son, puis exporte.'},
   {id:'reserve',label:'Library',text:'Find your images, shapes, cutouts and reusable collages.',fr:'Retrouve tes images, formes, découpes et collages réutilisables.'},
   {id:'new',label:'New scene',text:'Start another collage. Your scenes, cuts and library are saved automatically on this device.',fr:'Commence un autre collage. Scènes, découpes et bibliothèque sont sauvegardées automatiquement sur cet appareil.'}
 ]);

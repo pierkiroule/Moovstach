@@ -41,29 +41,61 @@ export function filmTime(ms){
 
 // Outgoing transition belongs to the selected shot. Old films omit it and
 // retain their original hard cuts. No overlaps: the six-minute limit is intact.
-export const FILM_TRANSITIONS=Object.freeze({cut:'Coupe franche',black:'Fondu noir',white:'Fondu blanc',wipe:'Volet'});
+export const FILM_TRANSITIONS=Object.freeze({cut:'Coupe franche',black:'Fondu noir',white:'Fondu blanc',wipe:'Volet',morph:'Morph'});
 export const TITLE_POSITIONS=Object.freeze(['top','center','bottom']);
+export const MORPH_DEFAULT_MS=3000;
+export const MORPH_DEFAULT_FLUIDITY=.65;
+const bounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.max(min,Math.min(max,value)):fallback;
+export function morphSettings(shot){
+  return {
+    morphDurationMs:Math.round(bounded(shot?.morphDurationMs,500,5000,MORPH_DEFAULT_MS)),
+    morphFluidity:bounded(shot?.morphFluidity,0,1,MORPH_DEFAULT_FLUIDITY)
+  };
+}
+export function transitionHalf(from,to){
+  if(!from||!to)return 0;
+  const requested=shotPresentation(from).transition==='morph'?morphSettings(from).morphDurationMs/2:350;
+  return Math.min(requested,from.durationMs/2,to.durationMs/2);
+}
+export function loopPhaseAt(localMs,durationMs){
+  return ((localMs%durationMs)+durationMs)%durationMs/durationMs;
+}
 export function shotPresentation(shot){
   return {
     title:typeof shot?.title==='string'?shot.title.slice(0,140).split(/\r?\n/).slice(0,3).join('\n'):'',
     titlePosition:TITLE_POSITIONS.includes(shot?.titlePosition)?shot.titlePosition:'bottom',
-    transition:Object.hasOwn(FILM_TRANSITIONS,shot?.transition)?shot.transition:'cut'
+    transition:Object.hasOwn(FILM_TRANSITIONS,shot?.transition)?shot.transition:'cut',
+    ...(shot?.transition==='morph'?morphSettings(shot):{})
   };
 }
 export function updateShotPresentation(shots,id,changes){
   return validateFilm(shots.map(shot=>shot.id===id?{...shot,...shotPresentation({...shot,...changes})}:shot));
 }
+// Morph occupies the end of A and beginning of B without increasing the
+// film duration. Both loop clocks are evaluated through the whole interval:
+// B begins before its cut (negative local time wraps), A continues after it.
+function morphAt(from,to,relativeMs,half){
+  const progress=Math.max(0,Math.min(1,(relativeMs+half)/(2*half)));
+  return {type:'morph',progress,fluidity:morphSettings(from).morphFluidity,
+    from:{shot:from,localMs:from.durationMs+relativeMs},
+    to:{shot:to,localMs:relativeMs}};
+}
 export function filmTransitionAt(shots,timeMs){
   const pos=shotAt(shots,timeMs);if(!pos)return null;
   const i=shots.indexOf(pos.shot),previous=shots[i-1],next=shots[i+1];
-  const half=(a,b)=>Math.min(350,a.durationMs/2,b.durationMs/2);
   if(previous){
-    const type=shotPresentation(previous).transition,d=half(previous,pos.shot);
-    if(type!=='cut'&&pos.localMs<d)return {type,side:'in',amount:1-pos.localMs/d};
+    const type=shotPresentation(previous).transition,d=transitionHalf(previous,pos.shot);
+    if(type!=='cut'&&pos.localMs<d){
+      if(type==='morph')return morphAt(previous,pos.shot,pos.localMs,d);
+      return {type,side:'in',amount:1-pos.localMs/d};
+    }
   }
   if(next){
-    const type=shotPresentation(pos.shot).transition,d=half(pos.shot,next),remaining=pos.shot.durationMs-pos.localMs;
-    if(type!=='cut'&&remaining<d)return {type,side:'out',amount:1-remaining/d};
+    const type=shotPresentation(pos.shot).transition,d=transitionHalf(pos.shot,next),remaining=pos.shot.durationMs-pos.localMs;
+    if(type!=='cut'&&remaining<d){
+      if(type==='morph')return morphAt(pos.shot,next,-remaining,d);
+      return {type,side:'out',amount:1-remaining/d};
+    }
   }
   return null;
 }

@@ -51,3 +51,34 @@ test('film presentation persists on the shot, without altering duration or old f
   assert.equal(filmTransitionAt(edited,1350),null);
   assert.equal(filmTransitionAt(edited,2999),null);
 });
+
+test('Morph uses two independent live loop clocks across the boundary, with unchanged film length',async()=>{
+  const {updateShotPresentation,filmTransitionAt,loopPhaseAt}=await import('../src/core/film.js');
+  const list=updateShotPresentation([shot('a',4000),shot('b',6000)],'a',{transition:'morph',morphDurationMs:3000,morphFluidity:.8});
+  assert.equal(filmDuration(list),10000);
+  assert.equal(filmTransitionAt(list,2500),null);
+  const out=filmTransitionAt(list,3250),mid=filmTransitionAt(list,4000),incoming=filmTransitionAt(list,4750);
+  assert.equal(out.type,'morph');assert.equal(out.progress,.25);
+  assert.equal(out.from.shot.sceneId,'scene-a');assert.equal(out.from.localMs,3250);
+  assert.equal(out.to.shot.sceneId,'scene-b');assert.equal(out.to.localMs,-750);
+  assert.equal(mid.progress,.5);assert.equal(mid.from.localMs,4000);assert.equal(mid.to.localMs,0);
+  assert.equal(incoming.progress,.75);assert.equal(incoming.from.localMs,4750);assert.equal(incoming.to.localMs,750);
+  assert.equal(incoming.fluidity,.8);
+  assert.equal(loopPhaseAt(out.to.localMs,3000),.75);
+  assert.equal(loopPhaseAt(incoming.from.localMs,4000),.1875);
+  assert.equal(filmTransitionAt(list,5500),null);
+});
+
+test('Morph settings are backward-compatible, bounded, and shorter scenes cap the transition',async()=>{
+  const {shotPresentation,updateShotPresentation,filmTransitionAt,transitionHalf}=await import('../src/core/film.js');
+  const list=updateShotPresentation([shot('a',1000),shot('b',7000),shot('c',2000)],'a',{transition:'morph',morphDurationMs:9000,morphFluidity:-1});
+  assert.equal(shotPresentation(list[0]).morphDurationMs,5000);
+  assert.equal(shotPresentation(list[0]).morphFluidity,0);
+  assert.equal(transitionHalf(list[0],list[1]),500);
+  assert.equal(filmTransitionAt(list,500),null);
+  assert.equal(filmTransitionAt(list,1000).progress,.5);
+  assert.equal(filmTransitionAt(list,1500),null);
+  assert.equal(shotPresentation({transition:'morph'}).morphDurationMs,3000);
+  assert.equal(shotPresentation({transition:'morph'}).morphFluidity,.65);
+  assert.equal(filmTransitionAt([{...list[0]}],999),null);
+});
