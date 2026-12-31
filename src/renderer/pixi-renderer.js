@@ -1,4 +1,4 @@
-import {Application,Container,Graphics,Rectangle} from 'pixi.js';
+import {Application,Container,Graphics,Rectangle,Text} from 'pixi.js';
 import {evaluateScene} from '../core/index.js';
 import {motionFromRest} from '../mosh/material.js';
 import {materialFrames} from '../mosh/deform.js';
@@ -18,7 +18,7 @@ function updateMesh(item,map){
 
 
 export class MoovRenderer {
-  #app; #viewport; #paper; #art; #overlay; #assets; #sprites=new Map(); #frames=[];
+  #app; #viewport; #paper; #art; #overlay; #filmLayer; #filmText; #titlePlate; #transitionLayer; #titleKey; #assets; #sprites=new Map(); #frames=[];
   #view={scale:1,x:0,y:0}; #screen=null; #last=null; #lastPhase=0; #recording=null;
   constructor(assets){this.#assets=assets;}
   setAssets(assets){
@@ -43,6 +43,12 @@ export class MoovRenderer {
     scene.addChild(paper,this.#art,this.#overlay);
     this.#viewport.addChild(scene);
     this.#app.stage.addChild(this.#viewport);
+    this.#filmLayer=new Container();this.#titlePlate=new Graphics();this.#transitionLayer=new Graphics();
+    this.#filmText=new Text({text:'',style:{fontFamily:'Arial, sans-serif',fontWeight:'700',fill:0xffffff,align:'center',wordWrap:true,breakWords:true}});
+    this.#filmText.anchor.set(.5);
+    this.#filmLayer.addChild(this.#titlePlate,this.#filmText,this.#transitionLayer);
+    this.#app.stage.addChild(this.#filmLayer);this.#filmLayer.visible=false;
+
     this.resize(host.clientWidth,host.clientHeight);
   }
   resize(width,height){
@@ -136,8 +142,36 @@ export class MoovRenderer {
     if(lasso.length>1){
       this.#overlay.poly(lasso.flatMap(p=>[p.x,p.y]),true).fill({color:0xb45f45,alpha:.15}).stroke({color:0xb45f45,width:2/this.#view.scale});
     }
+    this.#renderFilm(options.film);
     this.#app.render();
     if(this.#recording)this.#copyRecording();
+  }
+  // Screen-space film overlays are part of Pixi's actual canvas, therefore
+  // preview, scrubbing and video recording see exactly the same title/transition.
+  #renderFilm(film){
+    this.#filmLayer.visible=!!film;if(!film)return;
+    const {width:w,height:h}=this.#screen,crop=portraitCrop(w,h),title=film.title?.trim()??'';
+    const key=[title,film.titlePosition,w,h].join('|');
+    if(this.#titleKey!==key){
+      this.#titleKey=key;this.#titlePlate.clear();this.#filmText.visible=!!title;
+      if(title){
+        let size=Math.max(11,Math.min(crop.width*.085,crop.width*(title.length>90?.052:.07)));
+        this.#filmText.style.fontSize=size;this.#filmText.style.wordWrapWidth=crop.width*.80;
+        this.#filmText.text=title;
+        if(this.#filmText.height>crop.height*.27){size=Math.max(6,size*crop.height*.27/this.#filmText.height);this.#filmText.style.fontSize=size;}
+        const tw=Math.min(crop.width*.88,this.#filmText.width+size*.8),th=this.#filmText.height+size*.55;
+        const y=film.titlePosition==='top'?crop.y+crop.height*.13+th/2:
+          film.titlePosition==='center'?crop.y+crop.height/2:crop.y+crop.height*.87-th/2;
+        this.#filmText.position.set(crop.x+crop.width/2,y);
+        this.#titlePlate.roundRect(crop.x+(crop.width-tw)/2,y-th/2,tw,th,size*.28).fill({color:0x151522,alpha:.76});
+      }
+    }
+    const tr=film.transition;this.#transitionLayer.clear();
+    if(!tr)return;
+    if(tr.type==='wipe'){
+      const width=w*tr.amount,x=tr.side==='out'?0:w-width;
+      this.#transitionLayer.rect(x,0,width,h).fill(0x151522);
+    }else this.#transitionLayer.rect(0,0,w,h).fill({color:tr.type==='white'?0xffffff:0x000000,alpha:tr.amount});
   }
   // The drawing buffer is read synchronously after each rendered frame,
   // before WebGL may clear it. A small portrait copy keeps the exported

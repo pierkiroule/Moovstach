@@ -38,3 +38,32 @@ export function filmTime(ms){
   const seconds=Math.floor(Math.max(0,ms)/1000);
   return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
 }
+
+// Outgoing transition belongs to the selected shot. Old films omit it and
+// retain their original hard cuts. No overlaps: the six-minute limit is intact.
+export const FILM_TRANSITIONS=Object.freeze({cut:'Coupe franche',black:'Fondu noir',white:'Fondu blanc',wipe:'Volet'});
+export const TITLE_POSITIONS=Object.freeze(['top','center','bottom']);
+export function shotPresentation(shot){
+  return {
+    title:typeof shot?.title==='string'?shot.title.slice(0,140).split(/\r?\n/).slice(0,3).join('\n'):'',
+    titlePosition:TITLE_POSITIONS.includes(shot?.titlePosition)?shot.titlePosition:'bottom',
+    transition:Object.hasOwn(FILM_TRANSITIONS,shot?.transition)?shot.transition:'cut'
+  };
+}
+export function updateShotPresentation(shots,id,changes){
+  return validateFilm(shots.map(shot=>shot.id===id?{...shot,...shotPresentation({...shot,...changes})}:shot));
+}
+export function filmTransitionAt(shots,timeMs){
+  const pos=shotAt(shots,timeMs);if(!pos)return null;
+  const i=shots.indexOf(pos.shot),previous=shots[i-1],next=shots[i+1];
+  const half=(a,b)=>Math.min(350,a.durationMs/2,b.durationMs/2);
+  if(previous){
+    const type=shotPresentation(previous).transition,d=half(previous,pos.shot);
+    if(type!=='cut'&&pos.localMs<d)return {type,side:'in',amount:1-pos.localMs/d};
+  }
+  if(next){
+    const type=shotPresentation(pos.shot).transition,d=half(pos.shot,next),remaining=pos.shot.durationMs-pos.localMs;
+    if(type!=='cut'&&remaining<d)return {type,side:'out',amount:1-remaining/d};
+  }
+  return null;
+}

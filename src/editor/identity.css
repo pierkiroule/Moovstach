@@ -167,3 +167,12 @@ body[data-phase=mount] .top-actions button:not(#help-open) {display:none!importa
   #phase-toggle {font-size:0!important;min-width:44px;width:44px;min-height:44px}
   #phase-toggle::before {width:23px;height:23px;flex-basis:23px}
 }
+#motion-sheet {width:min(92vw,340px);border:1px solid var(--line);border-radius:18px;padding:15px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+#motion-sheet::backdrop {background:#20213866}
+#motion-sheet label {display:flex;align-items:center;justify-content:space-between;gap:8px}
+#motion-sheet .primary {width:100%;margin-top:8px}
+#matter-effects {color:#424bd1;background:#e8e9ff}
+#film-presentation summary {cursor:pointer;font-size:13px;font-weight:650;padding:7px 0}
+.film-presentation-fields {display:grid;gap:6px;padding:5px 0}
+.film-presentation-fields label {display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+.film-presentation-fields textarea {flex:1;min-width:0;resize:vertical;font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--surface)}

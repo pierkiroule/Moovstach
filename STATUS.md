@@ -1,4 +1,9 @@
 # Statut — 2026-12-31
+## v0.17.0 — Poignées, mouvements et titres de film
+- Animer : sélection avec trois poignées tactiles (déplacer, tourner, dimensionner), utilisables au repos puis en enregistrement. Respect des masques, groupes et transformations héritées.
+- Cinq mouvements automatiques convertis en pistes cycliques existantes, annulables ; aucun nouveau moteur de mouvement.
+- Monter : titre par scène, position, coupe franche, fondu noir/blanc ou volet vers la suivante. Rendu Pixi commun à la prévisualisation et la capture vidéo ; montage local rétrocompatible.
+- 155 tests Node réussis ; compilation Vite réussie. Validation tactile et encodage vidéo réel à effectuer.
 ## v0.16.0 — Identité et guide circulaire
 - Accueil adaptatif : marque vectorielle animée originale, six gestes interactifs et accès immédiat à l’atelier ; guide réouvrable sans réinitialiser une création.
 - Pictogrammes communs au guide et aux commandes compactes, libellés accessibles, états de lecture synchronisés et réduction des animations selon la préférence système.

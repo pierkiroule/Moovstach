@@ -36,3 +36,18 @@ test('MP4 support is never inferred from WebM support',async()=>{
     assert.equal(recordingSupport('mp4'),'video/mp4');
   }finally{if(recorder===undefined)delete globalThis.MediaRecorder;else globalThis.MediaRecorder=recorder;if(canvas===undefined)delete globalThis.HTMLCanvasElement;else globalThis.HTMLCanvasElement=canvas;}
 });
+
+test('film presentation persists on the shot, without altering duration or old films',async()=>{
+  const {shotPresentation,updateShotPresentation,filmTransitionAt}=await import('../src/core/film.js');
+  const list=[shot('a',1000),shot('b',2000)];
+  assert.deepEqual(shotPresentation(list[0]),{title:'',titlePosition:'bottom',transition:'cut'});
+  assert.equal(filmTransitionAt(list,1000),null);
+  const edited=updateShotPresentation(list,'a',{title:'Le rêve',titlePosition:'top',transition:'white'});
+  assert.equal(filmDuration(edited),3000);assert.equal(list[0].title,undefined);
+  assert.equal(edited[0].title,'Le rêve');
+  assert.equal(filmTransitionAt(edited,650),null);
+  assert.equal(filmTransitionAt(edited,825).amount,.5);
+  assert.deepEqual(filmTransitionAt(edited,1000),{type:'white',side:'in',amount:1});
+  assert.equal(filmTransitionAt(edited,1350),null);
+  assert.equal(filmTransitionAt(edited,2999),null);
+});

@@ -26,6 +26,8 @@ import {symbolCanvas,shapeProposal,actorMask} from '../cutter/symbols.js';
 import {saveKit,loadKit} from './reserve-kit.js';
 import {styledCanvas} from '../renderer/material-style.js';
 import {FilmStudio} from './film-studio.js';
+import {handleLayout,hitHandle,handleTransform,drawHandles} from './handles.js';
+import {ANIMATION_PRESETS,presetTracks} from '../core/animation-presets.js';
 import {initWelcome} from './welcome.js';
 import {setControlIcon} from './ui-icons.js';
 import {TEXT_FONTS,fontCss,textMask,fitFontSize} from '../mask/text.js';
@@ -179,6 +181,8 @@ function restore(s){
   $('play').textContent=clock.playing?'Pause':'Lire';$('play').ariaLabel=clock.playing?'Mettre en pause':'Lire';
   intensityBefore=null;refresh();render();if(workshop!=='cut')drawMask();pruneAssets();
 }
+function handlesAvailable(){return editorPhase==='animate'&&selected&&!preview&&!exporting&&!freeView&&!navigating&&!dream.voyage&&(workshop==='compose'||(workshop==='animate'&&tool==='record'));}
+function currentHandles(){return handlesAvailable()?handleLayout(renderer.frames,selected,id=>assets.get(id),renderer.view,renderer.canvas.clientWidth,renderer.canvas.clientHeight):null;}
 function drawMask(){
   if(!maskCanvas)return;
   const host=$('stage'),dpr=Math.min(devicePixelRatio||1,2),w=host.clientWidth,h=host.clientHeight;
@@ -186,6 +190,7 @@ function drawMask(){
     maskCanvas.width=Math.round(w*dpr);maskCanvas.height=Math.round(h*dpr);maskCanvas.style.width=w+'px';maskCanvas.style.height=h+'px';
   }
   const ctx=maskCanvas.getContext('2d');ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,maskCanvas.width,maskCanvas.height);
+  if(handlesAvailable())drawHandles(ctx,currentHandles(),dpr);
   if(typo&&workshop!=='cut'){
     const frame=typoFrame(),asset=frame&&assets.get(frame.clip.assetId);
     if(frame&&asset){
@@ -243,6 +248,7 @@ const render=(now=performance.now())=>{
   const grade=gradeFor(mix,mix?mix.t:0);
   renderer.render(activeProject(),phase,workshop==='cut'||preview||exporting||freeView?null:(gesture||workshop==='compose'||!selectedFrame()?.clip.tracks.length?selected:null),effects,lasso,shapes,{pulse:musicPulse,grade:workshop==='cut'?gradeOf('neutre'):grade,camera,focusIds});
   if(!dream.voyage)drawMask();
+  else if(maskCanvas)maskCanvas.getContext('2d').clearRect(0,0,maskCanvas.width,maskCanvas.height);
 };
 const lerp=(a,b,t)=>a+(b-a)*t;
 // The varnish is a filter chain: rebuilding it every frame costs ~150 ms on a
@@ -410,8 +416,10 @@ function refresh(){
   $('phase-animate').setAttribute('aria-pressed',String(editorPhase==='animate'));
   $('phase-compose').disabled=!!gesture||pending;$('phase-animate').disabled=!!gesture||pending||!project.roots.length;
   $('selection-name').textContent=item&&ui.idle?item.clip.name:'';
+  $('selection-name').title=editorPhase==='animate'?'✥ Déplacer · ↻ Rotation · ⤡ Taille':'';
   $('selection-actions').hidden=!ui.idle||!item;
   $('matter-cut').hidden=true;$('matter-animate').hidden=!ui.canRecord;
+  $('matter-effects').hidden=!ui.canRecord;$('matter-effects').disabled=!item||pending||!!gesture;
   $('matter-stash').hidden=!ui.canStash;$('matter-enter').hidden=!ui.canEnter;$('matter-toggle').hidden=!ui.canMore;
   $('matter-erase').hidden=editorPhase!=='compose';$('matter-text').hidden=editorPhase!=='compose';
   $('assisted-cut').hidden=true;$('matter-flow').hidden=true;
@@ -763,7 +771,7 @@ function updateRecord(g,force=false){
   if(!frame)return;
   const points=[...g.pointers.values()].map(frame.fromParent).filter(Boolean);
   if(points.length!==g.initial.length||!points.length)return;
-  let transform=touchTransform(g.base,g.initial,points,g.elastic),field=g.baseField;
+  let transform=g.handle?handleTransform(g.base,g.initial[0],points[0],g.handle):touchTransform(g.base,g.initial,points,g.elastic),field=g.baseField;
   if(points.length===1&&g.strength>0&&g.grab){
     const matrix=localMatrix(g.base,g.clip.pivot),a=toLocal(matrix,g.initial[0]),b=toLocal(matrix,points[0]),asset=assets.get(g.clip.assetId);
     if(a&&b&&asset){
@@ -809,14 +817,14 @@ function finishRecord(g){
 function finishCompose(g){
   const clip=g.clip,frame=renderer.frames.find(f=>f.id===clip.id),before=g.samples[0].transform;
   let after=clip.transform;
-  if(magnet&&!frame?.parentId)after=snapCenter(after,project.roots.filter(c=>c!==clip).map(c=>c.transform),7/renderer.view.scale);
+  if(magnet&&!frame?.parentId&&(!g.handle||g.handle==='move'))after=snapCenter(after,project.roots.filter(c=>c!==clip).map(c=>c.transform),7/renderer.view.scale);
   if(g.oldTracks.length){
     const delta=Object.fromEntries(Object.keys(after).map(k=>[k,k.startsWith('scale')?after[k]/before[k]:after[k]-before[k]]));
     const adjust=(k,v)=>k.startsWith('scale')?v*delta[k]:v+delta[k];
     clip.transform=Object.fromEntries(Object.entries(g.oldTransform).map(([k,v])=>[k,adjust(k,v)]));
     clip.tracks=g.oldTracks.map(t=>({...t,keys:t.keys.map(k=>({...k,value:adjust(t.channel,k.value)}))}));
     if(g.oldShape)shapes.set(clip.id,g.oldShape);else shapes.delete(clip.id);
-  }else clip.transform=after;
+  }else {clip.transform=after;if(g.handle){if(g.oldShape)shapes.set(clip.id,g.oldShape);else shapes.delete(clip.id);}}
   edited(g.before);message('');
 }
 function duplicateSelected(){
@@ -1247,13 +1255,24 @@ async function start(){
       if(gesture.kind==='nav'){
         if(gesture.points.size<2){gesture.points.set(e.pointerId,{x:e.clientX,y:e.clientY});navRebase(gesture);canvas.setPointerCapture(e.pointerId);}return;
       }
-      if(gesture.pointers&&gesture.pointers.size<2&&!gesture.pointers.has(e.pointerId)){
+      if(!gesture.handle&&gesture.pointers&&gesture.pointers.size<2&&!gesture.pointers.has(e.pointerId)){
         gesture.pointers.set(e.pointerId,point);gesture.moved=true;rebase(gesture);canvas.setPointerCapture(e.pointerId);
       }return;
     }
     if(workshop==='cut'&&!withinScene(point))return;
     if(workshop==='cut'&&$('cut-method').value==='shape'&&source()&&availableSymbols.length){gesture={kind:'shape-placement',id:e.pointerId,before:snapshot(),origin:{...shapeState}};shapeAt(point);canvas.setPointerCapture(e.pointerId);refresh();render();return;}
     if(navigating){gesture={kind:'nav',points:new Map([[e.pointerId,{x:e.clientX,y:e.clientY}]])};navRebase(gesture);canvas.setPointerCapture(e.pointerId);return;}
+    const rect=canvas.getBoundingClientRect();
+    const handle=hitHandle(currentHandles(),{x:e.clientX-rect.left,y:e.clientY-rect.top});
+    if(handle){
+      const frame=selectedFrame();if(!frame)return;
+      const before=snapshot(),clip=frame.clip,oldTracks=clip.tracks,oldTransform=clip.transform,oldShape=shapes.get(clip.id),field=currentField(clip.id);
+      clip.transform={...frame.transform};clip.tracks=[];shapes.set(clip.id,{live:true,field});
+      gesture={kind:workshop==='animate'?'record':'compose',handle,before,clip,oldTracks,oldTransform,oldShape,pointers:new Map([[e.pointerId,point]]),strength:0,elastic:false,start:performance.now(),
+        samples:[{time:0,transform:{...clip.transform},field}],screenStart:{x:e.clientX,y:e.clientY},moved:false};
+      rebase(gesture);if(workshop==='animate'){document.body.classList.add('recording');message('Enregistrement…');}
+      closePanels();canvas.setPointerCapture(e.pointerId);refresh();render();return;
+    }
     const raw=renderer.pick(point,workshop==='cut'?null:scopeIds(renderer.frames,focusId)),picked=workshop==='cut'?raw:scopePick(raw);
     closePanels();
     if(workshop==='animate'&&tool==='frames'){
@@ -1361,6 +1380,7 @@ async function start(){
     if(g.kind==='nav'){g.points.delete(e.pointerId);if(g.points.size)navRebase(g);else gesture=null;return;}
     if(g.kind==='compose'&&!g.moved&&g.pointers.size===1){
       restoreRecord(g);gesture=null;selected=g.clip.id;
+      if(g.handle){refresh();render();return;}
       const now=performance.now();
       if(lastTap?.id===selected&&now-lastTap.time<330&&g.clip.children.length){lastTap=null;enterMatter();}
       else{lastTap={id:selected,time:now};refresh();render();}
@@ -1449,6 +1469,15 @@ async function start(){
   $('matter-stash').onclick=stashMatter;
   $('matter-cut').onclick=()=>chooseTool('subclip');
   $('matter-animate').onclick=()=>chooseTool('record');
+  $('motion-preset').replaceChildren(...Object.entries(ANIMATION_PRESETS).map(([id,label])=>new Option(label,id)));
+  $('matter-effects').onclick=()=>{if(selection()&&!gesture&&!pending)$('motion-sheet').showModal();};
+  $('motion-close').onclick=()=>$('motion-sheet').close();
+  $('motion-apply').onclick=()=>{
+    const item=selection(),frame=selectedFrame();if(!item||!frame||gesture||pending)return;
+    const before=snapshot(),base={...frame.transform};item.clip.transform=base;
+    item.clip.tracks=presetTracks(base,$('motion-preset').value,viewPhase());
+    $('motion-sheet').close();clock.play(performance.now());syncPlay();edited(before);refresh();render();message('Mouvement appliqué.');
+  };
   $('matter-erase').onclick=()=>chooseTool('erase');$('matter-flow').onclick=()=>chooseTool('flow');$('matter-text').onclick=()=>chooseTool('typo');
   $('assisted-cut').onclick=()=>{const a=assets.get(selection()?.clip.assetId);if(a&&!pending&&!gesture){setWorkshop('cut');showSource(a);}};
   $('matter-copy').onclick=()=>{closePanels();duplicateSelected();};

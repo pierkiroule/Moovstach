@@ -1,4 +1,4 @@
-import {addShot,filmDuration,filmTime,MAX_FILM_MS,moveShot,setShotDuration,shotAt,validateFilm} from '../core/film.js';
+import {addShot,filmDuration,filmTime,MAX_FILM_MS,moveShot,setShotDuration,shotAt,validateFilm,shotPresentation,updateShotPresentation,filmTransitionAt} from '../core/film.js';
 import {cameraAt,planDream,styleMixAt} from '../core/director.js';
 import {ImageAssets} from '../renderer/assets.js';
 import {blobToCanvas} from '../storage/codec.js';
@@ -38,6 +38,10 @@ export class FilmStudio {
     $('film-play').onclick=()=>this.play();
     $('film-scrub').oninput=e=>{this.pause();this.seek(Number(e.target.value));};
     $('film-duration').onchange=e=>this.changeDuration(Number(e.target.value));
+    $('film-title').oninput=e=>this.presentation({title:e.target.value});
+    $('film-title-position').onchange=e=>this.presentation({titlePosition:e.target.value});
+    $('film-transition').onchange=e=>this.presentation({transition:e.target.value});
+
     $('film-up').onclick=()=>this.edit(()=>moveShot(this.shots,this.selected,-1));
     $('film-down').onclick=()=>this.edit(()=>moveShot(this.shots,this.selected,1));
     $('film-duplicate').onclick=()=>{const shot=this.shots.find(s=>s.id===this.selected);if(!shot)return;this.edit(()=>{const next=addShot(this.shots,{...shot,id:crypto.randomUUID()});const duplicate=next.pop();next.splice(next.findIndex(s=>s.id===shot.id)+1,0,duplicate);this.selected=duplicate.id;return next;});};
@@ -104,6 +108,13 @@ export class FilmStudio {
       this.selected=id;return next;
     });
   }
+  presentation(changes){
+    if(this.busy||!this.selected)return;
+    this.pause();this.shots=updateShotPresentation(this.shots,this.selected,changes);
+    this.persist();this.lastPose=null;
+    if(shotAt(this.shots,this.time)?.shot.id!==this.selected){let start=0;for(const shot of this.shots){if(shot.id===this.selected)break;start+=shot.durationMs;}this.time=start;}
+    this.draw();this.progress();
+  }
   changeDuration(seconds){
     if(!Number.isFinite(seconds)||seconds<1){this.ui();return;}
     this.edit(()=>setShotDuration(this.shots,this.selected,Math.round(seconds*1000)));
@@ -146,8 +157,8 @@ export class FilmStudio {
     this.time=Math.min(filmDuration(this.shots),Math.max(0,now-this.start));
     const pos=shotAt(this.shots,this.time),entry=pos&&this.cache.get(pos.shot.sceneId);
     const pose=entry?pos.shot.id+':'+stopMotionPhase((pos.localMs%entry.doc.project.durationMs)/entry.doc.project.durationMs,entry.doc.project.durationMs,entry.doc.cadence):null;
-    if(entry?.plan||this.abort||pose!==this.lastPose){this.draw();this.lastPose=pose;}
-    this.progress();
+    if(entry?.plan||this.abort||filmTransitionAt(this.shots,this.time)||this.lastTransition||pose!==this.lastPose){this.draw();this.lastPose=pose;}
+    this.lastTransition=!!filmTransitionAt(this.shots,this.time);this.progress();
     if(this.time>=filmDuration(this.shots))this.pause();
   }
   draw(){
@@ -156,7 +167,7 @@ export class FilmStudio {
     if(this.shown!==position.shot.sceneId){this.renderer.setAssets(entry.assets);this.shown=position.shot.sceneId;}
     const duration=entry.doc.project.durationMs,phase=(position.localMs%duration)/duration;
     const c=entry.plan&&cameraAt(entry.plan,entry.frames,phase),camera=c?{scale:c.scale,x:c.x+this.renderer.canvas.clientWidth/2,y:c.y+this.renderer.canvas.clientHeight/2}:null;
-    this.renderer.render(entry.doc.project,stopMotionPhase(phase,duration,entry.doc.cadence),null,noEffects,[],entry.shapes,{camera,grade:sceneGrade(entry,phase)});
+    this.renderer.render(entry.doc.project,stopMotionPhase(phase,duration,entry.doc.cadence),null,noEffects,[],entry.shapes,{camera,grade:sceneGrade(entry,phase),film:{...shotPresentation(position.shot),transition:filmTransitionAt(this.shots,this.time)}});
   }
   progress(){
     $('film-scrub').value=String(this.time);$('film-time').textContent=filmTime(this.time)+' / '+filmTime(filmDuration(this.shots));
@@ -179,6 +190,12 @@ export class FilmStudio {
     const selected=this.shots.find(s=>s.id===this.selected),index=this.shots.indexOf(selected);
     $('film-empty').hidden=this.shots.length>0;$('film-empty').textContent=this.scenes.length?'Ajoutez une scène pour commencer.':'Enregistrez une scène dans Animer, puis revenez ici.';
     $('film-edit').hidden=!selected;$('film-duration').value=selected?selected.durationMs/1000:1;
+    const presentation=shotPresentation(selected);
+    $('film-presentation').hidden=!selected;
+    $('film-title').value=presentation.title;$('film-title').disabled=this.busy||!selected;
+    $('film-title-position').value=presentation.titlePosition;$('film-title-position').disabled=this.busy||!selected;
+    $('film-transition').value=presentation.transition;$('film-transition').disabled=this.busy||!selected;
+
     $('film-duration').max=String((MAX_FILM_MS-total+(selected?.durationMs??0))/1000);
     $('film-total').textContent=filmTime(total)+' / 6:00';$('film-scrub').max=String(total);
     $('film-add').disabled=this.busy||!this.scenes.length||total>MAX_FILM_MS-1000;sceneSelect.disabled=this.busy||!this.scenes.length;

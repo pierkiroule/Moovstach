@@ -5,7 +5,7 @@ export function workbenchState({phase='compose',workshop='compose',tool='record'
   const idle=!active;
   const hints={
     navigate:'Glissez ou pincez pour cadrer.',source:'Entourez la zone, puis validez.',
-    subclip:'Entourez une partie de la pièce, puis relâchez.',record:'Prenez la pièce et faites votre geste. Relâchez pour boucler.',
+    subclip:'Entourez une partie de la pièce, puis relâchez.',record:'Déplacez la pièce ou ses poignées. Relâchez pour boucler.',
     erase:'Effacez la zone avec le doigt.',flow:'Tracez un courant avec le doigt.',
     typo:'Placez le texte sur la photo.',frames:'Posez les cadres de votre voyage.'
   };
@@ -17,7 +17,7 @@ export function workbenchState({phase='compose',workshop='compose',tool='record'
     canEnter:idle&&selected&&children,
     canMore:idle&&selected,
     hint:active?(active==='source'&&empty?'Importez une photo pour découper.':hints[active]):empty?'Ajoutez une photo pour commencer.':selected?
-      (phase==='compose'?'Glissez, pincez ou tournez la pièce.':'Prêt à animer cette pièce.'):
+      (phase==='compose'?'Glissez, pincez ou tournez la pièce.':'Utilise les poignées, enregistre un geste ou applique un mouvement.'):
       (phase==='compose'?'Touchez une pièce pour la modifier.':'Touchez une pièce à animer.'),
   };
 }

@@ -3,6 +3,12 @@
 Matière photographique vivante : sélectionner, modeler, boucler, imbriquer. Un MoovClip est une pièce ou un
 groupe récursif, animé dans une boucle globale. Aucun serveur requis.
 
+## Animation et montage enrichis (v0.17.0)
+
+- Poignées tactiles sur les pièces sélectionnées dans Animer. Au repos, elles modifient la pose sans écraser les pistes existantes ; en enregistrement, elles alimentent le Record Looper. Pas de poignées dans la projection ou l’export.
+- Mouvements automatiques : flotter, osciller, respirer, rebondir, tourner. Le préréglage remplace les pistes de mouvement de la pièce et est annulable.
+- Chaque entrée du montage peut contenir un titre et une transition vers la suivante. Les anciens films utilisent coupe franche par défaut ; le fondu noir/blanc et le volet ne modifient pas la durée. Titres et transitions sont rendus sur le même canvas que la vidéo.
+
 ## Identité et initiation (v0.16.0)
 
 - Accueil au premier accès de la session, six gestes expliqués en cercle ; entrée directe et guide réouvrable depuis l’atelier.

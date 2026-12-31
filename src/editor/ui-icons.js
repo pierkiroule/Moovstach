@@ -1,6 +1,8 @@
 // A single icon vocabulary, shared by the welcome guide and the workbench.
 // All shapes are local, 24 × 24, monochrome and inherit the button colour.
 export const ICONS=Object.freeze({
+  spark:'<path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2L12 2ZM20 16v6m-3-3h6"/>',
+  text:'<path d="M4 5h16M12 5v15M8 20h8"/>',
   images:'<rect x="3" y="5" width="15" height="15" rx="3"/><path d="M7 5V3h12a2 2 0 0 1 2 2v12M3 16l5-5 4 4 3-3 3 3"/><circle cx="13" cy="9" r="1"/>',
   cut:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.2 8.2 20 20M8.2 15.8 20 4M14 14l-2-2"/>',
   compose:'<rect x="3" y="3" width="12" height="12" rx="2"/><path d="M15 9h4a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-4"/>',
@@ -30,8 +32,8 @@ export const GUIDE=Object.freeze([
   {id:'images',label:'Images',text:'Choisis des photos, des formes ou tes propres images. Elles rejoignent ta réserve.'},
   {id:'cut',label:'Découper',text:'Entoure une matière au doigt ou utilise un emporte-pièce. Valide pour ranger le fragment.'},
   {id:'compose',label:'Coller',text:'Glisse tes fragments depuis la réserve. Assemble-les, déplace-les et change leur taille.'},
-  {id:'animate',label:'Animer',text:'Sélectionne une pièce, enregistre ton geste et regarde-le se répéter. Sauvegarde ta scène.'},
-  {id:'mount',label:'Monter',text:'Ajoute tes scènes, change leur ordre et leur durée. Ajoute un son si tu le souhaites.'},
+  {id:'animate',label:'Animer',text:'Sélectionne une pièce. Manipule ses poignées, enregistre un geste ou applique un mouvement.'},
+  {id:'mount',label:'Monter',text:'Assemble tes scènes. Ajoute du texte, des transitions et un son si tu le souhaites.'},
   {id:'export',label:'Exporter',text:'Garde un projet, une image ou exporte ton film depuis le montage.'}
 ]);
 

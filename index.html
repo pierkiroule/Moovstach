@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f9f6ee">
   <meta name="description" content="DaliLoop, atelier de photocollage surréaliste animé. Découper le réel. Animer l'imaginaire.">
-  <title>DaliLoop•° v0.16.0 — Découper le réel. Animer l'imaginaire.</title>
+  <title>DaliLoop•° v0.17.0 — Découper le réel. Animer l'imaginaire.</title>
   <link rel="stylesheet" href="./src/editor/style.css">
   <link rel="stylesheet" href="./src/editor/identity.css">
 </head>
@@ -44,6 +44,7 @@
         <div id="selection-actions" class="selection-actions">
           <button id="matter-cut" data-icon="cut" class="icon-only" aria-label="Découper" title="Découper"><span>✂</span> Découper</button>
           <button id="matter-animate" data-icon="record" class="primary icon-only" aria-label="Enregistrer le geste" title="Enregistrer le geste"><span>●</span> Enregistrer</button>
+          <button id="matter-effects" data-icon="spark" class="icon-only" aria-label="Mouvements automatiques" title="Mouvements automatiques" hidden>Effets</button>
           <button id="matter-stash" data-icon="save" class="icon-only" aria-label="Ranger le fragment" title="Ranger le fragment"><span>↓</span> Ranger</button>
           <button id="matter-enter" data-icon="enter" class="icon-only" aria-label="Entrer dans le groupe" title="Entrer dans le groupe"><span>▣</span> Entrer</button>
           <button id="matter-toggle" data-icon="more" aria-label="Autres outils de la pièce" aria-expanded="false" class="icon-only" title="Autres outils de la pièce"><span>•••</span> Plus</button>
@@ -110,6 +111,14 @@
           <button id="film-up" aria-label="Déplacer avant">←</button><button id="film-down" aria-label="Déplacer après">→</button>
           <button id="film-duplicate" aria-label="Dupliquer la scène">Copier</button><button id="film-remove" aria-label="Retirer du film">✕</button>
         </div>
+        <details id="film-presentation" hidden>
+          <summary>Texte et transition</summary>
+          <div class="film-presentation-fields">
+            <label>Titre / texte <textarea id="film-title" maxlength="140" rows="2" placeholder="Écrire sur cette scène"></textarea></label>
+            <label>Position <select id="film-title-position"><option value="top">Haut</option><option value="center">Centre</option><option value="bottom" selected>Bas</option></select></label>
+            <label>Transition suivante <select id="film-transition"><option value="cut">Coupe franche</option><option value="black">Fondu noir</option><option value="white">Fondu blanc</option><option value="wipe">Volet</option></select></label>
+          </div>
+        </details>
         <div class="film-transport"><input id="film-scrub" type="range" min="0" max="0" step="1" value="0" aria-label="Position dans le film"><span id="film-time">0:00</span></div>
         <details class="film-sound"><summary>Bande-son · <span id="film-audio-name">Aucune bande-son</span></summary>
           <div class="film-add-row"><label class="file-action">Importer un son<input id="film-audio-file" type="file" accept="audio/*"></label><button id="film-audio-remove" hidden>Retirer</button></div>
@@ -239,6 +248,12 @@
       <label class="row">Réactivité <input id="audio-reactivity" type="range" min="0" max="100" value="0"></label>
       <p class="note" id="audio-status">Le son reste sur l’appareil et accompagne l’export vidéo.</p>
     </div>
+  </dialog>
+  <dialog id="motion-sheet" aria-labelledby="motion-title">
+    <div class="sheet-head"><h2 id="motion-title">Mouvement automatique</h2><button id="motion-close" aria-label="Fermer">×</button></div>
+    <label>Mouvement <select id="motion-preset"></select></label>
+    <p class="note">Remplace la boucle de déplacement de cette pièce. Annulable.</p>
+    <button id="motion-apply" class="primary">Appliquer</button>
   </dialog>
   <dialog id="welcome" aria-labelledby="welcome-name">
     <div class="welcome-layout">
