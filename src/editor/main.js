@@ -10,7 +10,7 @@ import {SCENE,toLocal,sceneFit,withinScene} from '../renderer/geometry.js';
 import {recordTimeline,timelineTracks,touchTransform,sampleShape} from '../mosh/loop-record.js';
 import {pullField,fieldActive,zeroField} from '../mosh/deform.js';
 import {CutterClient} from '../cutter/client.js';
-import {lassoProposal,magneticProposal,normalizedPoints,correctProposal} from '../cutter/proposal.js';
+import {lassoProposal,magneticProposal,normalizedPoints,correctProposal,emptyProposal,combineProposals,hasSelection} from '../cutter/proposal.js';
 import {instantiate,snapCenter,snapRotation} from '../composition/reserve.js';
 import {stopMotionPhase,CADENCES} from '../mosh/cadence.js';
 import {timelineRows} from './timeline.js';
@@ -43,6 +43,11 @@ const assets=new ImageAssets(),renderer=new MoovRenderer(assets);
 const project=createProject([],4000),clock=new LoopClock(project.durationMs),effects=new Map(),shapes=new Map();
 const cutProject=createProject([],4000),reserve=[],thumbs=new Map();
 let selected=null,tool='record',workshop='compose',gesture=null,pending=false,cutSource=null,proposal=null,correction='add',model=false,magnet=true,requestId=0;
+let shapeDraft=false,shapePreview=null,cutAnalysisPending=false;
+const cutHistory=new EditHistory(24);
+const visibleProposal=()=>shapeDraft?shapePreview:proposal;
+const cutSnapshot=()=>({proposal:proposal?{...proposal,mask:proposal.mask.slice()}:null});
+function resetCutSelection({keepHistory=false}={}){proposal=null;shapeDraft=false;shapePreview=null;correction='add';if(!keepHistory)cutHistory.clear();}
 let cutter,sam,maskCanvas,maskPreview,importing=false,cadence=8,lastRenderedPhase=NaN,intensityBefore=null,typo=null;
 let dream={frames:[],selectedId:null,voyage:false,tool:'draw'},dreamPlan=null;
 // Frames are a guide of the animate workshop, not a workshop of their own:
@@ -179,7 +184,7 @@ function wakeChrome(){
   quietTimer=setTimeout(()=>{
     // Do not dim pending work, validation, active tools, or open drawers.
     const drawer=toolsOpen||timelineOpen||phaseOpen||['reserve-tray','matter-menu','project-menu','pieces-panel','radial-menu'].some(id=>!$(id).hidden);
-    if(canQuietChrome({gesture,pending,proposal,busy:exporting||film?.busy,drawer,dialog:$('sheet').open,activeTool:$('action-strip').classList.contains('tool-active')}))
+    if(canQuietChrome({gesture,pending,proposal:visibleProposal(),busy:exporting||film?.busy,drawer,dialog:$('sheet').open,activeTool:$('action-strip').classList.contains('tool-active')}))
       document.body.classList.add('chrome-quiet');
   },3500);
 }
@@ -297,7 +302,7 @@ function selectLoopLayer(id){
   freezeLoopSelection();selected=id;closePanels();refresh();render();
 }
 function snapshot(){
-  return structuredClone({roots:project.roots,reserve,materialStyle,availableSymbols,shapeState,cutMethod:$('cut-method').value,shapes,effects,selected,focusId,editorPhase,cutSource,proposal,correction,workshop,tool,model,magnet,cadence,binder,look,dream,duration:project.durationMs,phase:clock.phase(performance.now()),playing:clock.playing});
+  return structuredClone({roots:project.roots,reserve,materialStyle,availableSymbols,shapeState,cutMethod:$('cut-method').value,shapes,effects,selected,focusId,editorPhase,cutSource,proposal,shapeDraft,correction,workshop,tool,model,magnet,cadence,binder,look,dream,duration:project.durationMs,phase:clock.phase(performance.now()),playing:clock.playing});
 }
 function pruneAssets(){
   const retained=new Set(),retain=id=>{
@@ -317,7 +322,7 @@ function restore(s){
   shapeState=s.shapeState??{id:'circle',x:.5,y:.5,size:.6,angle:0};$('cut-method').value=s.cutMethod??'lasso';$('shape-size').value=Math.round(shapeState.size*100);$('shape-angle').value=Math.round(shapeState.angle*180/Math.PI);
   shapes.clear();for(const [id,v] of s.shapes)shapes.set(id,v);
   effects.clear();for(const [id,v] of s.effects)effects.set(id,v);
-  ({selected,cutSource,proposal,correction,workshop,tool,model,magnet,cadence}=s);if(workshop!=='cut'){workshop='compose';tool='record';}navigating=false;look=s.look??DEFAULT_PRESET;
+  ({selected,cutSource,proposal,correction,workshop,tool,model,magnet,cadence}=s);shapeDraft=!!s.shapeDraft;shapePreview=null;cutHistory.clear();if(shapeDraft&&source())updateShape();if(workshop!=='cut'){workshop='compose';tool='record';}navigating=false;look=s.look??DEFAULT_PRESET;
   typo=null;dream=s.dream?structuredClone(s.dream):{frames:[],selectedId:null,voyage:false,tool:'draw'};invalidateDream();
   const a=source();cutProject.roots.splice(0,cutProject.roots.length);
   if(a){const scale=sceneFit(a.width,a.height);cutProject.roots.push(instantiate(a,'cut-'+a.id,{x:SCENE.width/2,y:SCENE.height/2,scaleX:scale,scaleY:scale}));}
@@ -373,14 +378,20 @@ function drawMask(){
       ctx.fillText('C'+(index+1),frame.transform.x-w/2+5/v.scale,frame.transform.y-h/2+16/v.scale);
     });
   }
-  const a=source(),f=renderer.frames[0];if(workshop!=='cut'||!proposal||!a||!f)return;
-  maskPreview.width=proposal.width;maskPreview.height=proposal.height;
-  const pc=maskPreview.getContext('2d'),im=pc.createImageData(proposal.width,proposal.height);
-  for(let i=0;i<proposal.mask.length;i++){im.data[i*4]=223;im.data[i*4+1]=101;im.data[i*4+2]=58;im.data[i*4+3]=Math.round(proposal.mask[i]*.48);}
+  const a=source(),f=renderer.frames[0],shown=visibleProposal();if(workshop!=='cut'||!shown||!a||!f)return;
+  maskPreview.width=shown.width;maskPreview.height=shown.height;
+  const pc=maskPreview.getContext('2d'),im=pc.createImageData(shown.width,shown.height);
+  for(let i=0;i<shown.mask.length;i++){im.data[i*4]=223;im.data[i*4+1]=101;im.data[i*4+2]=58;im.data[i*4+3]=Math.round(shown.mask[i]*.48);}
   pc.putImageData(im,0,0);
   const [m,b,c,d,e,y]=f.world,v=renderer.view,k=v.scale*dpr;
   ctx.setTransform(m*k,b*k,c*k,d*k,(e*v.scale+v.x)*dpr,(y*v.scale+v.y)*dpr);
   ctx.drawImage(maskPreview,-a.width/2,-a.height/2,a.width,a.height);
+  // In subtract mode the draft can lie outside the current mask: draw its
+  // contour as well so the handle remains visible everywhere on the photo.
+  if(shapeDraft&&symbolOf(shapeState.id)){
+    const side=Math.min(a.width,a.height)*shapeState.size;ctx.save();ctx.translate((shapeState.x-.5)*a.width,(shapeState.y-.5)*a.height);ctx.rotate(shapeState.angle);ctx.scale(side/100,side/100);ctx.translate(-50,-50);
+    const outline=new Path2D(symbolOf(shapeState.id).path);ctx.lineWidth=200/Math.max(1,side*k);ctx.strokeStyle=correction==='subtract'?'#d33542':'#168057';ctx.setLineDash([3,2]);ctx.stroke(outline);ctx.restore();
+  }
 }
 const render=(now=performance.now())=>{
   if(editorPhase==='mount'){film?.draw();return;}
@@ -430,7 +441,7 @@ function thumbnail(asset){
 }
 function showSource(asset){
   if(!asset)return;
-  cutSource=asset.id;proposal=null;shapeState={...shapeState,x:.5,y:.5};if($('cut-method').value==='shape')updateShape();
+  cutSource=asset.id;resetCutSelection();shapeState={...shapeState,x:.5,y:.5};
   const scale=sceneFit(asset.width,asset.height);
   cutProject.roots.splice(0,cutProject.roots.length,instantiate(asset,'cut-'+asset.id,{x:SCENE.width/2,y:SCENE.height/2,scaleX:scale,scaleY:scale}));
   refresh();render();
@@ -486,7 +497,7 @@ function setWorkshop(next,{play=editorPhase==='animate'||preview}={}){
   if(pending||gesture)return;
   if(next==='cut'&&workshop!=='cut'){cutView=renderer.view;renderer.resetView();}
   if(next!=='cut'&&workshop==='cut'&&cutView){renderer.setView(cutView);cutView=null;}
-  workshop=next;tool='record';proposal=null;typo=null;navigating=false;closePanels();
+  if(next!==workshop||next!=='cut')resetCutSelection();workshop=next;tool='record';typo=null;navigating=false;closePanels();
   if(next!=='animate'&&dream.voyage){dream.voyage=false;$('dream-play').setAttribute('aria-pressed','false');}
   const now=performance.now();
   if(next!=='cut'&&play){clock.play(now);frozenPulse=null;}else clock.pause(now);
@@ -527,21 +538,30 @@ function refresh(){
   $('navigate-toggle').hidden=editorPhase!=='compose';$('look-toggle').hidden=editorPhase==='cut';
   $('save-shortcut').hidden=true;$('project-name').hidden=editorPhase==='cut';$('scene-library').hidden=true;
   $('empty').hidden=!!ink||activeProject().roots.length>0;
-  $('undo-top').disabled=pending||!!gesture||!history.canUndo;$('redo-top').disabled=pending||!!gesture||!history.canRedo;
+  $('undo-top').disabled=pending||!!gesture||(!history.canUndo&&!(workshop==='cut'&&(shapeDraft||cutHistory.canUndo)));$('redo-top').disabled=pending||!!gesture||(!history.canRedo&&!(workshop==='cut'&&cutHistory.canRedo));
   $('cadence').value=String(cadence);$('duration').value=project.durationMs/1000;
   $('model').setAttribute('aria-pressed',String(model));$('magnet').setAttribute('aria-pressed',String(magnet));
   $('empty').querySelector('strong').textContent=editorPhase==='cut'?'Cut an image':'Build a collage';
   $('empty').querySelector('span').textContent=editorPhase==='cut'?'Choose an image from the library to cut.':'Open Library and tap a fragment to add it.';
   $('start-import').textContent='Open Library';
   $('cut-actions').hidden=workshop!=='cut'||!source();$('compose-actions').hidden=editorPhase!=='compose'||workshop!=='compose';
-  $('correction').hidden=!proposal;$('cancel-cut').hidden=importing||(!proposal&&!pending);$('validate-cut').disabled=pending;
-  for(const b of document.querySelectorAll('[data-correction]'))b.setAttribute('aria-pressed',String(b.dataset.correction===correction));
-  const method=$('cut-method').value,shapeMode=method==='shape';
-  $('cut-hint').textContent=proposal?'Refine if needed, then tap Done.':shapeMode?'Move and resize the shape.':method==='magnetic'||method==='ai'?'Mark the object you want to keep.':'Trace around the part you want.';
+  const method=$('cut-method').value,shapeMode=method==='shape',hasBase=hasSelection(proposal);
+  // An empty selection makes subtraction meaningless; keep Add as the safe default.
+  if(!hasBase&&correction==='subtract'&&!gesture){correction='add';if(shapeDraft)updateShape();}
+  $('correction').hidden=false;
+  $('cancel-cut').hidden=importing||(!cutAnalysisPending&&!hasBase&&!shapeDraft);
+  $('cancel-cut').textContent=cutAnalysisPending?'Stop analysis':'Clear selection';
+  $('cancel-cut').disabled=!!gesture||pending&&!cutAnalysisPending;
+  $('validate-cut').disabled=pending||!!gesture||!hasSelection(visibleProposal());
+  $('cut-undo').disabled=pending||!!gesture||(!shapeDraft&&!cutHistory.canUndo);
+  for(const b of document.querySelectorAll('[data-correction]')){b.setAttribute('aria-pressed',String(b.dataset.correction===correction));b.disabled=pending||!!gesture||(b.dataset.correction==='subtract'&&!hasBase);}
+  $('cut-hint').textContent=cutAnalysisPending?'Finding the outline…':shapeMode?(shapeDraft?'Move or resize, then Apply shape or switch tools.':'Tap the photo to place a shape.'):method==='brush'?'Paint the area to add or subtract.':method==='magnetic'||method==='ai'?'Tap or brush the object to '+(correction==='add'?'select.':'remove.'):'Trace around the area to '+(correction==='add'?'add.':'subtract.');
   for(const id of ['cut-zoom-out','cut-fit','cut-zoom-in'])$(id).disabled=pending||!!gesture;
   $('shape-controls').hidden=!shapeMode||!source()||workshop!=='cut';
-  $('cut-method').disabled=pending||!!proposal&&!shapeMode;
-  for(const button of document.querySelectorAll('[data-correction]'))button.hidden=shapeMode;
+  $('cut-brush-controls').hidden=method!=='brush';
+  $('cut-brush-size').disabled=pending||!!gesture;
+  $('shape-apply').disabled=pending||!!gesture||!shapeDraft;
+  $('cut-method').disabled=pending||!!gesture;
   for(const id of ['shape-choice','shape-size','shape-angle'])$(id).disabled=pending||!!gesture;
   const shapeChoice=$('shape-choice');
   if(shapeChoice.options.length!==availableSymbols.length||[...shapeChoice.options].some((o,i)=>o.value!==availableSymbols[i])){
@@ -629,8 +649,8 @@ function refresh(){
   $('preset').value=look;
   
   // A new contour must expose confirmation even after a fullscreen lasso.
-  if(proposal&&proposal!==lastDrawerProposal){toolsOpen=true;freeView=false;}
-  lastDrawerProposal=proposal;
+  if(visibleProposal()&&visibleProposal()!==lastDrawerProposal){toolsOpen=true;freeView=false;}
+  lastDrawerProposal=visibleProposal();
   if(['erase','typo','frames','flow'].includes(ui.active)&&!freeView)toolsOpen=true;
   $('fullscreen-toggle').disabled=!!gesture||exporting;
   refreshTimeline();refreshLoopLayers();syncDrawers();
@@ -729,44 +749,63 @@ async function importSelection({photos=[],symbols=[],files=[]}){
 async function importFiles(files){return importSelection({files});}
 
 function updateShape(){
-  if(!source()||!availableSymbols.length)return;
+  if(!shapeDraft||!source()||!availableSymbols.length)return;
   if(!availableSymbols.includes(shapeState.id))shapeState.id=availableSymbols[0];
-  proposal=shapeProposal(source(),shapeState);correction='add';
+  shapePreview=combineProposals(source(),proposal,shapeProposal(source(),shapeState),correction);
 }
 function shapeAt(point){
   const a=source(),frame=renderer.frames[0],local=frame?.unmap(point);
-  if(!a||!local)return;shapeState.x=Math.max(0,Math.min(1,local.x/a.width+.5));shapeState.y=Math.max(0,Math.min(1,local.y/a.height+.5));updateShape();
+  if(!a||!local)return;
+  shapeState.x=Math.max(0,Math.min(1,local.x/a.width+.5));shapeState.y=Math.max(0,Math.min(1,local.y/a.height+.5));
+  shapeDraft=true;updateShape();
 }
+function applyShape({record=true}={}){
+  if(!shapeDraft||!shapePreview)return;
+  const before=record?cutSnapshot():null;
+  proposal=shapePreview;shapeDraft=false;shapePreview=null;
+  if(before)cutHistory.commit(before);
+}
+function undoCut(){
+  if(pending||gesture)return;
+  if(shapeDraft){shapeDraft=false;shapePreview=null;refresh();render();message('Shape cancelled.');return;}
+  if(cutHistory.canUndo){proposal=cutHistory.undo(cutSnapshot()).proposal;refresh();render();message('Selection edit undone.');}
+}
+function redoCut(){if(pending||gesture||shapeDraft||!cutHistory.canRedo)return;proposal=cutHistory.redo(cutSnapshot()).proposal;refresh();render();message('Selection edit restored.');}
 async function propose(g){
   const asset=source();if(!asset||!g.local.length)return;
-  if(proposal){correctProposal(proposal,asset,g.local,correction==='add');refresh();render();return;}
-  const before=snapshot(),method=$('cut-method').value,token=++requestId;
-  pending=true;refresh();message(method==='ai'?'Local AI analysis…':'Preparing outline…');
+  const before=g.cutBefore,method=g.method,operation=g.add?'add':'subtract',token=++requestId;
+  // Manual lasso is immediate. Async detection commits atomically only if
+  // its source and request are still current.
+  const commit=next=>{
+    if(token!==requestId||source()?.id!==asset.id)return;
+    proposal=combineProposals(asset,proposal,next,operation);
+    cutHistory.commit(before);message('Selection updated. Change tools or tap Done.');
+  };
+  if(method==='lasso'){try{commit(lassoProposal(asset,g.local));}catch(error){message(error.message);}refresh();render();return;}
+  cutAnalysisPending=true;pending=true;refresh();message(method==='ai'?'Local AI analysis…':'Preparing outline…');
   try{
     let next;
     if(method==='ai'){
       if(!sam){const {SamClient}=await import('../cutter/ai/client.js');if(token!==requestId)return;sam=new SamClient(message);}
       next=await sam.mask(asset,normalizedPoints(asset,g.local));
-    }else if(method==='magnetic')next=magneticProposal(asset,await client().prepare(asset),g.local);
-    else next=lassoProposal(asset,g.local);
-    if(token!==requestId)return;
-    proposal=next;correction='add';edited(before);message('Adjust the outline, then confirm.');
-  }catch(e){if(token===requestId){proposal=lassoProposal(asset,g.local);edited(before);message('Detection unavailable: use the manual lasso. '+e.message);}}
-  finally{if(token===requestId){pending=false;refresh();render();}}
+    }else next=magneticProposal(asset,await client().prepare(asset),g.local);
+    commit(next);
+  }catch(e){if(token===requestId){try{commit(lassoProposal(asset,g.local));message('Detection unavailable. Manual outline used.');}catch(error){message(error.message);}}}
+  finally{if(token===requestId){cutAnalysisPending=false;pending=false;refresh();render();}}
 }
 async function validateCut(){
-  if(pending||!proposal||!source())return;
-  const before=snapshot(),asset=source(),token=++requestId;
+  if(pending||gesture||!hasSelection(visibleProposal())||!source())return;
+  const asset=source(),token=++requestId,selection=visibleProposal();
   pending=true;refresh();message('Keeping fragment…');
   try{
-    const mask=actorMask(asset,proposal);
+    const mask=actorMask(asset,selection);
     if(maskEmpty(mask))throw new Error('Contour vide.');
     const clip=instantiate(asset,crypto.randomUUID());clip.name='Fragment · '+asset.name;clip.mask=mask;
     const doc=createDocument({project:createProject([clip],project.durationMs),assets:[assetRecord(asset)],selected:clip.id,binder,look:'neutre',cadence,materialStyle,symbols:availableSymbols});
     const encoded=await encodeMedia(doc,assets,blob=>mediaStore.put(blob));
     if(token!==requestId)return;
     await projectStore.save({id:crypto.randomUUID(),name:clip.name,kind:'matter',document:encoded,thumbnail:matterThumbnail([clip],id=>assets.get(id))});
-    proposal=null;edited(before);paletteTab='fragments';toolsOpen=true;await refreshLibrary();
+    resetCutSelection();paletteTab='fragments';toolsOpen=true;await refreshLibrary();
     message('Cut saved automatically. Keep cutting this image or switch to Stick.');
   }catch(e){if(token===requestId)message(e.message);}
   finally{if(token===requestId){pending=false;refresh();render();}}
@@ -1065,7 +1104,7 @@ function currentDocument(){
 }
 function resetSession(){
   clearTimeout(styleTimer);clearTimeout(stylePreviewTimer);styleBefore=null;
-  gesture=null;ink=null;soundCapture=null;proposal=null;pending=true;focusId=null;
+  gesture=null;ink=null;soundCapture=null;resetCutSelection();pending=true;focusId=null;
   project.roots.length=0;cutProject.roots.length=0;reserve.length=0;
   effects.clear();shapes.clear();selected=null;cutSource=null;thumbs.clear();
   history.clear();clock.pause(performance.now());
@@ -1245,6 +1284,7 @@ function showReserveContext(item){
 }
 function chooseSource(asset){
   if(!asset||pending||gesture)return;
+  if(editorPhase==='cut'&&cutSource===asset.id){closePanels();refresh();render();return;}
   switchPhase('cut');showSource(asset);toolsOpen=true;closePanels();refresh();render();
 }
 function placePaletteItem(item,event=null){
@@ -1258,8 +1298,8 @@ function removePaletteItem(item){
   const inFilm=editorPhase==='mount';if(inFilm)switchPhase('cut');
   const before=snapshot();
   if(item.kind==='symbol'){availableSymbols=availableSymbols.filter(id=>id!==item.id);const matches=new Set([...assets.ids()].filter(id=>assets.get(id)?.matter?.symbolId===item.id));reserve.splice(0,reserve.length,...reserve.filter(id=>!matches.has(id)));}
-  else {const i=reserve.indexOf(item.id);if(i>=0)reserve.splice(i,1);if(cutSource===item.id){cutSource=null;cutProject.roots.length=0;proposal=null;}}
-  if(!availableSymbols.length&&$('cut-method').value==='shape'){$('cut-method').value='lasso';proposal=null;}
+  else {const i=reserve.indexOf(item.id);if(i>=0)reserve.splice(i,1);if(cutSource===item.id){cutSource=null;cutProject.roots.length=0;resetCutSelection();}}
+  if(!availableSymbols.length&&$('cut-method').value==='shape'){$('cut-method').value='lasso';shapeDraft=false;shapePreview=null;}
   else if($('cut-method').value==='shape'&&source())updateShape();
   edited(before);refresh();render();message('Removed from Library · Undo to restore.');
 }
@@ -1291,7 +1331,7 @@ function attachPaletteGesture(button,item,img,{tap,drop:onDrop}={}){
     if(suppress){suppress=false;return;}
     if(tap){tap();return;}
     if(item.kind==='symbol'){
-      if(editorPhase==='cut'&&source()){$('cut-method').value='shape';shapeState.id=item.id;updateShape();toolsOpen=true;closePanels();refresh();render();}
+      if(editorPhase==='cut'&&source()){if(shapeDraft)applyShape();$('cut-method').value='shape';shapeState.id=item.id;shapeDraft=true;updateShape();toolsOpen=true;closePanels();refresh();render();}
       else placePaletteItem(item);
     }else if(item.kind==='photo'){if(editorPhase==='cut')chooseSource(assets.get(item.id));else placePaletteItem(item);}
     else placePaletteItem(item);
@@ -1362,7 +1402,7 @@ async function refreshKits(){
     for(const record of records){
       const row=document.createElement('div'),load=document.createElement('button'),del=document.createElement('button');load.textContent=record.name;del.textContent='✕';del.setAttribute('aria-label','Delete '+record.name);
       load.onclick=async()=>{if(pending||gesture)return;if(reserve.length&&!confirm('Replace only the current library? Collages remain intact.'))return;flushMaterialStyle();const before=snapshot();pending=true;
-        try{const doc=await loadKit(record.id,assets);reserve.splice(0,reserve.length,...doc.reserve);availableSymbols=normalizeSymbols(doc.symbols);materialStyle=normalizeMaterialStyle(doc.materialStyle);if(cutSource&&!reserve.includes(cutSource)){cutSource=null;cutProject.roots.length=0;proposal=null;}paletteTab='sources';applyMaterialStyle();edited(before);message('Library loaded.');}catch(error){message(error.message);}finally{pending=false;refresh();render();}};
+        try{const doc=await loadKit(record.id,assets);reserve.splice(0,reserve.length,...doc.reserve);availableSymbols=normalizeSymbols(doc.symbols);materialStyle=normalizeMaterialStyle(doc.materialStyle);if(cutSource&&!reserve.includes(cutSource)){cutSource=null;cutProject.roots.length=0;resetCutSelection();}paletteTab='sources';applyMaterialStyle();edited(before);message('Library loaded.');}catch(error){message(error.message);}finally{pending=false;refresh();render();}};
       del.onclick=async()=>{if(confirm('Delete this saved library?')){await projectStore.remove(record.id);void refreshKits();}};row.append(load,del);list.append(row);
     }
     if(!records.length){const p=document.createElement('small');p.textContent='No saved libraries.';list.append(p);}
@@ -1584,7 +1624,7 @@ async function start(){
       }return;
     }
     if(workshop==='cut'&&!withinScene(point))return;
-    if(workshop==='cut'&&$('cut-method').value==='shape'&&source()&&availableSymbols.length){gesture={kind:'shape-placement',id:e.pointerId,before:snapshot(),origin:{...shapeState}};shapeAt(point);canvas.setPointerCapture(e.pointerId);refresh();render();return;}
+    if(workshop==='cut'&&$('cut-method').value==='shape'&&source()&&availableSymbols.length){gesture={kind:'shape-placement',id:e.pointerId,before:{proposal,shapeDraft},origin:{...shapeState}};shapeAt(point);canvas.setPointerCapture(e.pointerId);refresh();render();return;}
     if(navigating){gesture={kind:'nav',screenStart:{x:e.clientX,y:e.clientY},moved:false,points:new Map([[e.pointerId,{x:e.clientX,y:e.clientY}]])};navRebase(gesture);canvas.setPointerCapture(e.pointerId);return;}
     const autoLoop=directLoop(),wasPlaying=autoLoop?freezeLoopSelection():false;
     const rect=canvas.getBoundingClientRect();
@@ -1649,9 +1689,9 @@ async function start(){
     }else if(workshop==='cut'){
       const target=picked;if(!target)return;
       const local=target.unmap(point);if(!local)return;
-      const before=snapshot(),correcting=!!proposal;
-      gesture={kind:'lasso',id:e.pointerId,frame:target,points:[point],local:[local],correcting,before,add:correction==='add'};
-      if(correcting)correctProposal(proposal,source(),[local],gesture.add);
+      const method=$('cut-method').value,correcting=method==='brush',cutBefore=cutSnapshot();
+      gesture={kind:'lasso',id:e.pointerId,frame:target,points:[point],local:[local],correcting,cutBefore,method,add:correction==='add',radius:Number($('cut-brush-size').value)/100};
+      if(correcting){proposal??=emptyProposal(source());correctProposal(proposal,source(),[local],gesture.add,gesture.radius);}
     }else{
       const frame=autoLoop||workshop==='compose'?picked:selectedFrame();
       if(!frame){selected=null;gesture={kind:'background',id:e.pointerId,screenStart:{x:e.clientX,y:e.clientY},moved:false};canvas.setPointerCapture(e.pointerId);refresh();render();return;}
@@ -1685,7 +1725,7 @@ async function start(){
     if(g.kind==='background')return;
     if(g.kind==='lasso'&&g.id===e.pointerId){
       if(g.points.length<2000&&Math.hypot(point.x-g.points.at(-1).x,point.y-g.points.at(-1).y)>1){
-        const local=(g.frames?g.frame:renderer.frames.find(f=>f.id===g.frame.id))?.unmap(point);if(local){if(g.correcting)correctProposal(proposal,source(),[g.local.at(-1),local],g.add);g.points.push(point);g.local.push(local);}
+        const local=(g.frames?g.frame:renderer.frames.find(f=>f.id===g.frame.id))?.unmap(point);if(local){if(g.correcting)correctProposal(proposal,source(),[g.local.at(-1),local],g.add,g.radius);g.points.push(point);g.local.push(local);}
       }
       render();
     }else if(g.kind==='erase'){
@@ -1710,7 +1750,7 @@ async function start(){
   canvas.addEventListener('pointerup',e=>{
     stopHold();const g=gesture;if(!g)return;
     if(g.kind==='ink'&&g.id===e.pointerId){if(ink&&ink.count<MAX_INK_POINTS){const p=inkPoint(renderer.scenePoint(e)),last=g.stroke.points.at(-1);if(Math.hypot(p.x-last.x,p.y-last.y)>.25){g.stroke.points.push(p);ink.count++;}}gesture=null;updateInkUI();render();return;}
-    if(g.kind==='shape-placement'&&g.id===e.pointerId){shapeAt(renderer.scenePoint(e));gesture=null;edited(g.before);refresh();render();return;}
+    if(g.kind==='shape-placement'&&g.id===e.pointerId){shapeAt(renderer.scenePoint(e));gesture=null;refresh();render();return;}
     if(g.kind==='nav'){g.points.delete(e.pointerId);if(g.points.size)navRebase(g);else{gesture=null;const tap={id:'nav',time:performance.now(),x:e.clientX,y:e.clientY};if(!g.moved&&Math.hypot(tap.x-g.screenStart.x,tap.y-g.screenStart.y)<7){if(doubleTap(lastTap,tap)){renderer.resetView();lastTap=null;message('View centered.');}else lastTap=tap;}else lastTap=null;render();}return;}
     if(g.kind==='background'&&g.id===e.pointerId){gesture=null;const tap={id:null,time:performance.now(),x:e.clientX,y:e.clientY};if(!g.moved&&Math.hypot(tap.x-g.screenStart.x,tap.y-g.screenStart.y)<7){if(doubleTap(lastTap,tap)){renderer.resetView();lastTap=null;message('View centered.');}else lastTap=tap;}else lastTap=null;refresh();render();return;}
     if(g.kind==='compose'&&!g.moved&&g.pointers.size===1){
@@ -1746,9 +1786,9 @@ async function start(){
     }
     if(g.kind==='lasso'&&g.id===e.pointerId){
       const p=renderer.scenePoint(e),local=(g.frames?g.frame:renderer.frames.find(f=>f.id===g.frame.id))?.unmap(p);
-      if(local){if(g.correcting)correctProposal(proposal,source(),[g.local.at(-1),local],g.add);g.points.push(p);g.local.push(local);}gesture=null;
+      if(local){if(g.correcting)correctProposal(proposal,source(),[g.local.at(-1),local],g.add,g.radius);g.points.push(p);g.local.push(local);}gesture=null;
       try{
-        if(g.correcting){edited(g.before);refresh();render();}
+        if(g.correcting){cutHistory.commit(g.cutBefore);refresh();render();}
         else if(workshop==='cut')propose(g);
         else if(g.group)cutGroupActor(g);
         else liveCutActor(g);
@@ -1773,10 +1813,10 @@ async function start(){
   const cancel=e=>{
     stopHold();const g=gesture;if(!g)return;
     if(g.kind==='ink'&&g.id===e.pointerId){gesture=null;updateInkUI();render();return;}
-    if(g.kind==='shape-placement'&&g.id===e.pointerId){shapeState=g.origin;proposal=g.before.proposal;gesture=null;refresh();render();return;}
+    if(g.kind==='shape-placement'&&g.id===e.pointerId){shapeState=g.origin;proposal=g.before.proposal;shapeDraft=!!g.before.shapeDraft;shapePreview=null;if(shapeDraft)updateShape();gesture=null;refresh();render();return;}
     if(g.kind==='nav'||g.kind==='background'){gesture=null;refresh();render();return;}
     if((g.kind==='erase'||g.kind==='flow')&&g.id===e.pointerId){restore(g.before);gesture=null;}
-    else if(g.kind==='lasso'&&g.id===e.pointerId){if(g.correcting)proposal=g.before.proposal;gesture=null;endLiveLasso(g);}
+    else if(g.kind==='lasso'&&g.id===e.pointerId){if(g.correcting)proposal=g.cutBefore.proposal;gesture=null;endLiveLasso(g);}
     else if(['dream-frame','dream-move','typo'].includes(g.kind)&&g.id===e.pointerId){if(g.before)restore(g.before);gesture=null;invalidateDream();}
     else if(g.pointers?.has(e.pointerId)){
       restoreRecord(g);gesture=null;document.body.classList.remove('recording');if(g.kind==='record'&&g.wasPlaying)resumeLoop();
@@ -1912,11 +1952,13 @@ async function start(){
   host.addEventListener('dragover',e=>e.preventDefault());host.addEventListener('drop',e=>{e.preventDefault();if(['cut','compose'].includes(editorPhase))importFiles([...e.dataTransfer.files]);});
   for(const b of document.querySelectorAll('[data-workshop]'))b.onclick=()=>setWorkshop(b.dataset.workshop);
   for(const b of document.querySelectorAll('[data-tool]'))b.onclick=()=>setTool(b.dataset.tool);
-  for(const b of document.querySelectorAll('[data-correction]'))b.onclick=()=>{correction=b.dataset.correction;for(const c of document.querySelectorAll('[data-correction]'))c.setAttribute('aria-pressed',String(c===b));};
+  for(const b of document.querySelectorAll('[data-correction]'))b.onclick=()=>{if(pending||gesture)return;correction=b.dataset.correction;if(shapeDraft)updateShape();refresh();render();};
+  $('shape-apply').onclick=()=>{if(!pending&&!gesture){applyShape();refresh();render();}};
+  $('cut-undo').onclick=undoCut;
   $('validate-cut').onclick=validateCut;
   const zoomCut=factor=>{if(pending||gesture||workshop!=='cut')return;const v=renderer.view,w=canvas.clientWidth/2,h=canvas.clientHeight/2,scale=Math.max(.08,Math.min(8,v.scale*factor)),k=scale/v.scale;renderer.setView({scale,x:w+(v.x-w)*k,y:h+(v.y-h)*k});render();};
   $('cut-zoom-in').onclick=()=>zoomCut(1.35);$('cut-zoom-out').onclick=()=>zoomCut(1/1.35);$('cut-fit').onclick=()=>{if(!gesture&&!pending){renderer.resetView();render();}};
-  $('cut-method').onchange=()=>{if($('cut-method').value==='shape'){if(!availableSymbols.length){message('Add a shape to the library.');$('cut-method').value='lasso';}else updateShape();}else proposal=null;refresh();render();};
+  $('cut-method').onchange=()=>{if(shapeDraft)applyShape();if($('cut-method').value==='shape'&&!availableSymbols.length){message('Add a shape to Library.');$('cut-method').value='lasso';}refresh();render();};
   $('shape-choice').onchange=e=>{shapeState.id=e.target.value;updateShape();refresh();render();};
   $('shape-size').oninput=e=>{shapeState.size=Number(e.target.value)/100;updateShape();render();};
   $('shape-angle').oninput=e=>{shapeState.angle=Number(e.target.value)*Math.PI/180;updateShape();render();};
@@ -1930,7 +1972,7 @@ async function start(){
   $('reserve-remove').onclick=()=>{const item=contextMaterial;if(item){hideReserveContext();removePaletteItem(item);}};
   $('kit-save').onclick=async()=>{if(pending||gesture)return;flushMaterialStyle();const name=$('kit-name').value.trim();if(!name){message('Name your library.');return;}pending=true;try{await saveKit({name,ids:reserve,assets,materialStyle,symbols:availableSymbols});$('kit-name').value='';message('Library kept.');await refreshKits();}catch(e){message(e.message);}finally{pending=false;refresh();}};
 
-  $('cancel-cut').onclick=()=>{if(gesture)return;const before=!pending&&proposal?snapshot():null;requestId++;sam?.dispose();sam=null;pending=false;proposal=null;if($('cut-method').value==='shape')$('cut-method').value='lasso';edited(before);refresh();render();message('');};
+  $('cancel-cut').onclick=()=>{if(gesture)return;if(cutAnalysisPending){requestId++;sam?.dispose();sam=null;cutAnalysisPending=false;pending=false;refresh();render();message('Analysis stopped. Previous selection kept.');return;}if(pending)return;const before=cutSnapshot();resetCutSelection({keepHistory:true});cutHistory.commit(before);refresh();render();message('Selection cleared. Undo to restore.');};
   $('model').onclick=()=>{model=!model;$('model').setAttribute('aria-pressed',String(model));};
   $('magnet').onclick=()=>{magnet=!magnet;$('magnet').setAttribute('aria-pressed',String(magnet));};
   $('clear-flow').onclick=()=>{
@@ -1939,8 +1981,8 @@ async function start(){
     const before=snapshot();delete item.clip.flow;edited(before);refresh();render();message('Flow removed.');
   };
   $('group').onclick=$('group-collage').onclick=groupSiblings;$('ungroup').onclick=ungroupSelected;
-  $('undo-top').onclick=()=>{if(editorPhase==='mount'){void film.undo();return;}if(!pending&&!gesture&&history.canUndo){const before=snapshot();restore(history.undo(before));markEdited(before);message('Action undone.');}};
-  $('redo-top').onclick=()=>{if(editorPhase==='mount'){void film.redo();return;}if(!pending&&!gesture&&history.canRedo){const before=snapshot();restore(history.redo(before));markEdited(before);message('Action redone.');}};
+  $('undo-top').onclick=()=>{if(editorPhase==='mount'){void film.undo();return;}if(workshop==='cut'&&(shapeDraft||cutHistory.canUndo)){undoCut();return;}if(!pending&&!gesture&&history.canUndo){const before=snapshot();restore(history.undo(before));markEdited(before);message('Action undone.');}};
+  $('redo-top').onclick=()=>{if(editorPhase==='mount'){void film.redo();return;}if(workshop==='cut'&&cutHistory.canRedo){redoCut();return;}if(!pending&&!gesture&&history.canRedo){const before=snapshot();restore(history.redo(before));markEdited(before);message('Action redone.');}};
   $('cadence').onchange=e=>{
     const value=Number(e.target.value);if(gesture||!CADENCES.includes(value)){e.target.value=String(cadence);return;}
     const before=snapshot();cadence=value;edited(before);refresh();render();

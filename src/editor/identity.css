@@ -420,3 +420,19 @@ body[data-mode=expert] .simple-effects{display:none!important}
 
 #reserve-tray .library-act{min-height:44px!important}
 #motion-sheet{max-height:88dvh;overflow:auto}
+
+
+/* Selection operations apply to every tool, not just the brush. */
+#correction {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;gap:5px}
+#correction button {min-width:0;min-height:44px;padding:5px 3px;font-size:12px;white-space:nowrap}
+#correction [data-correction=add] {color:#21704b}
+#correction [data-correction=add][aria-pressed=true] {background:#d7eddd;box-shadow:inset 0 0 0 2px #21704b}
+#correction [data-correction=subtract] {color:#9e2939}
+#correction [data-correction=subtract][aria-pressed=true] {background:#fce2e0;box-shadow:inset 0 0 0 2px #9e2939}
+#correction [data-correction]:disabled {opacity:.45}
+#shape-apply,#cancel-cut {min-height:44px}
+#shape-apply {background:#f0edff;color:#343bb8}
+#cut-brush-controls {width:100%}
+#cut-brush-controls label {display:flex;align-items:center;gap:8px;width:100%}
+#cut-brush-size {flex:1}
+@media(max-width:350px){#correction button{font-size:11px}}

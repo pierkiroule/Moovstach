@@ -3,6 +3,11 @@
 Matière photographique vivante : sélectionner, modeler, boucler, imbriquer. Un MoovClip est une pièce ou un
 groupe récursif, animé dans une boucle globale. Aucun serveur requis.
 
+## Découpe cumulative (v0.27.0)
+
+- Dans Cut, un masque temporaire unique à la résolution de la source (768 px max) accepte plusieurs gestes et outils successifs : lasso, forme, pinceau, segmentation intelligente et IA locale. Add utilise une union de couvertures ; Subtract retire la couverture de l’opérande. L’aperçu des formes est ajustable avant Apply shape ou Done.
+- Undo/Redo de sélection indépendants des modifications de scène ; Clear reste annulable. Une analyse asynchrone annulée ne peut pas écraser le masque accepté. Done crée et enregistre le fragment final, sans modifier la photographie. La sélection temporaire est réinitialisée au changement de source ou à la sortie de Cut.
+
 ## Ergonomie universelle (v0.26.0)
 
 - Une Library commune à tous les ateliers : cinq filtres Images / Fragments / Shapes / Scenes / Film. Importation centralisée ; New scene dans Scenes. Export utilise la sélection multiple de ce même panneau. Les images et formes s’ajoutent par toucher, ou sont ouvertes dans Cut pour découpe. Les fragments et scènes peuvent être renommés ou placés dans une corbeille locale, qui conserve les médias jusqu’à suppression permanente explicite. Le film courant reste unique.

@@ -61,20 +61,22 @@
       <div class="tool-controls" id="tool-controls">      <div class="workshop-actions tool-sheet" id="cut-actions">
         <button id="cut-whole" hidden>Back without cutting</button>
         <p id="cut-hint" class="cut-hint">Trace around the part you want.</p>
-        <div class="cut-options"><label>Cut with <select id="cut-method"><option value="lasso">Free trace</option><option value="shape">Shape</option><option value="magnetic">Smart selection</option><option value="ai">Local AI · 44 MB</option></select></label>
+        <div class="cut-options"><label>Tool <select id="cut-method"><option value="lasso">Lasso</option><option value="shape">Shape</option><option value="brush">Brush</option><option value="magnetic">Smart selection</option><option value="ai">Local AI · 44 MB</option></select></label>
           <div class="cut-zoom" aria-label="Zoom photo"><button id="cut-zoom-out" aria-label="Zoom out">−</button><button id="cut-fit" aria-label="Fit photo">Fit</button><button id="cut-zoom-in" aria-label="Zoom in">+</button></div>
         </div>
         <div id="shape-controls" class="cut-correction" hidden>
           <label>Shape <select id="shape-choice"></select></label>
           <label>Size <input id="shape-size" type="range" min="10" max="140" value="60"></label>
-          <label>Rotation <input id="shape-angle" type="range" min="-180" max="180" value="0"></label>
+          <label>Rotation <input id="shape-angle" type="range" min="-180" max="180" value="0"></label><button id="shape-apply" disabled>Apply shape</button>
         </div>
-        <div class="cut-correction" id="correction" hidden>
-          <button data-correction="add" aria-pressed="true">+ Brush</button>
-          <button data-correction="subtract" aria-pressed="false">− Eraser</button>
-          <button id="validate-cut" class="primary">Done ✓</button>
+        <div id="cut-brush-controls" class="cut-correction" hidden><label>Brush size <input id="cut-brush-size" type="range" min="1" max="12" value="2.5" step=".5"></label></div>
+        <div class="cut-correction" id="correction" aria-label="Selection operation">
+          <button data-correction="add" aria-pressed="true" aria-label="Add to selection">+ Add</button>
+          <button data-correction="subtract" aria-pressed="false" aria-label="Subtract from selection">− Subtract</button>
+          <button id="cut-undo" aria-label="Undo selection edit" data-icon="undo">Undo</button>
+          <button id="validate-cut" class="primary" disabled>Done ✓</button>
         </div>
-        <button id="cancel-cut" hidden>Cancel</button>
+        <button id="cancel-cut" hidden>Clear selection</button>
       </div>
       <div class="workshop-actions" id="dream-controls" hidden>
         <button id="dream-draw" aria-pressed="true">Draw</button>

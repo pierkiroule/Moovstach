@@ -32,7 +32,7 @@ export const ICONS=Object.freeze({
 });
 
 export const GUIDE=Object.freeze([
-  {id:'cut',label:'Cut',text:'Open Library, choose an image and trace around it. Done saves the fragment.',fr:'Ouvre Library, choisis une image et trace son contour. Done conserve la découpe.'},
+  {id:'cut',label:'Cut',text:'Choose an image. Combine Lasso, Shape, Brush or Smart selection with Add and Subtract. Done saves one fragment.',fr:'Choisis une image. Combine Lasso, Shape, Brush ou Smart selection avec Add et Subtract. Done conserve un fragment.'},
   {id:'compose',label:'Stick',text:'Tap a fragment in Library. Move, resize and rotate with the handles.',fr:'Touche un fragment dans Library. Déplace, redimensionne et tourne avec les poignées.'},
   {id:'animate',label:'Loop',text:'Tap to freeze an object; drag and release to loop. Draw a living line, or add Effects and Sound.',fr:'Touche une pièce pour figer la scène, manipule-la puis relâche pour créer sa boucle. Dessine un trait vivant ou ajoute Effects et Sound.'},
   {id:'export',label:'Export',text:'Choose saved scenes with Add scenes. Arrange them, tap Play film, then Save video.',fr:'Choisis tes scènes avec Add scenes. Ordonne-les, touche Play film, puis Save video.'},

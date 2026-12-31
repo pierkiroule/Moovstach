@@ -1,4 +1,9 @@
 # Statut — 2026-12-31
+## v0.27.0 — Découpe cumulative
+- Lasso, Shape, Brush, Smart selection et Local AI combinables sur le même masque Add/Subtract avant Done. Aperçu des formes repositionnable ; correction au pinceau avec taille réglable. Annulation locale par geste et effacement annulable. Une seule découpe enregistrée automatiquement à la validation, source inchangée.
+- Masque commun jusqu’à 768 px, interpolation des masques détectés et contours anticrénelés. Aucun changement de format ni de dépendance ; la redécoupe directe dans Stick/Loop reste inchangée.
+- Validation automatisée : 202 tests Node et build Vite ; contrôle interactif sur appareil tactile à réaliser.
+
 ## v0.26.0 — Une seule Library
 - Cinq entrées visibles : Cut, Stick, Loop, Export, Library. Images, Fragments, Shapes, Scenes et Film dans un seul tiroir ; import photos/formes/projet et création de scène centralisés. Ajout multiple au film dans ce même tiroir. Les fragments sont ajoutés par toucher, sans quitter Loop ; les copies manuelles réutilisables restent en Expert.
 - Renommage des scènes/fragments, retrait réversible des scènes/fragments vers Recently deleted, restauration ou purge explicite ; médias conservés jusqu’à purge. Images et formes retirables via un bouton Options visible, Undo disponible. Pas de modification du format de scène.
