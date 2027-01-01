@@ -27,12 +27,15 @@ export class MaterialPicker {
     return b;
   }
   count(){
-    const n=this.photos.size+this.symbols.size+this.files.length+this.search.selection.size;
-    $('picker-count').textContent=n+' selected'+(this.search.pending.size?' · checking…':'');$('picker-add').textContent=this.search.selection.size&&n===this.search.selection.size?'Save fragments':'Import selected';$('picker-add').disabled=this.busy||!n||this.search.pending.size>0;
+    const n=this.photos.size+this.symbols.size+this.files.length+this.search.selection.size,checking=this.search.pending.size>0;
+    $('picker-count').textContent=this.busy?'Importing…':checking?'Checking PNG…':n?n+' selected':this.tab==='search'?'Tap images to select':'Choose materials';
+    $('picker-add').textContent=this.busy?'Importing…':n?'Import ('+n+')':'Import';
+    $('picker-add').disabled=this.busy||!n||checking;
   }
   render(){
     for(const button of document.querySelectorAll('[data-picker]')){button.setAttribute('aria-pressed',String(button.dataset.picker===this.tab));button.disabled=this.busy;}
-    const grid=$('picker-grid');grid.replaceChildren();$('dali-search').hidden=this.tab!=='search';this.search.setBusy(this.busy);$('picker-import').hidden=this.tab!=='import';
+    const grid=$('picker-grid'),searching=this.tab==='search';grid.replaceChildren();grid.hidden=searching;
+    $('dali-search').hidden=!searching;$('dali-search-form').hidden=!searching;$('dali-import-status').hidden=!searching;$('picker-import').hidden=this.tab!=='import';this.search.setBusy(this.busy);
     if(this.tab==='photos'){
       for(const family of [...new Set(catalog.map(x=>x.family))]){
         const heading=document.createElement('h3');heading.textContent=family;grid.append(heading);const row=document.createElement('div');row.className='material-grid';
@@ -46,7 +49,7 @@ export class MaterialPicker {
     $('picker-close').disabled=this.busy;this.count();
   }
   async add(){
-    if(this.busy)return;this.search.cancel();this.busy=true;this.render();
+    if(this.busy||this.search.pending.size||!this.photos.size&&!this.symbols.size&&!this.files.length&&!this.search.selection.size)return;this.busy=true;this.search.cancel();this.render();
     try{
       const errors=await this.importSelection({photos:catalog.filter(e=>this.photos.has(e.id)),symbols:[...this.symbols],files:[...this.files],cutouts:this.search.selected()});
       $('image-picker').close();if(errors?.length)this.message(errors.join(' · '));

@@ -285,15 +285,15 @@
     <div class="sheet-head"><h2 id="picker-title">Import materials</h2><button id="picker-close" aria-label="Close">✕</button></div>
     <nav class="palette-tabs" aria-label="Image sources"><button data-picker="photos" aria-pressed="true">Stock photos</button><button data-picker="search" aria-pressed="false">Search PNG</button><button data-picker="symbols" aria-pressed="false">Shapes</button><button data-picker="import" aria-pressed="false">My device</button></nav>
     <div id="picker-import" hidden><label class="file-action">Local files<input id="import" type="file" accept="image/*" multiple></label><label class="file-action">Camera<input id="camera-import" type="file" accept="image/*" capture="environment"></label></div>
+    <form id="dali-search-form" hidden><input id="dali-query" type="search" required maxlength="100" placeholder="Search free cutouts…" aria-label="Search free PNG cutouts"><button id="dali-search-go" type="submit">Search</button></form>
+    <div id="picker-actions" class="picker-footer" aria-label="Import selection"><span id="picker-count" role="status" aria-live="polite">Tap images to select</span><button id="picker-add" type="button" class="primary" disabled>Import</button></div>
+    <p id="dali-import-status" class="note" role="status" aria-live="polite" hidden></p>
     <section id="dali-search" hidden>
-      <form id="dali-search-form"><input id="dali-query" type="search" required maxlength="100" placeholder="Search free cutouts…" aria-label="Search free PNG cutouts"><button id="dali-search-go" class="primary" type="submit">Search</button></form>
       <p id="dali-search-status" class="note" role="status" aria-live="polite"></p>
-      <p id="dali-import-status" class="note" role="status" aria-live="polite"></p>
       <div id="dali-search-results" class="material-grid"></div>
       <details id="dali-discovery"><summary>More sources (open websites)</summary><div id="dali-source-links"></div><p class="note">Check each image’s license before downloading manually. Some sources require an account.</p></details>
     </section>
     <div id="picker-grid"></div>
-    <footer class="picker-footer"><span id="picker-count">0 selected</span><button id="picker-add" class="primary" disabled>Import selected</button></footer>
   </dialog>
   <dialog id="sheet" aria-labelledby="sheet-title">
     <div class="sheet-head">

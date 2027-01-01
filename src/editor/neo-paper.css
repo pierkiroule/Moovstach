@@ -159,7 +159,15 @@ body[data-phase=mount] .workspace {background:var(--paper)}
 }
 
 /* Search lives inside the existing material picker. */
-#dali-search-form{display:flex;gap:.5rem;margin:.5rem 0;align-items:center}
+/* Only the gallery scrolls. Search and Import stay in the fixed dialog header. */
+#image-picker>.sheet-head,#image-picker>.palette-tabs,#image-picker>#picker-import,#dali-search-form,#picker-actions,#dali-import-status{flex:0 0 auto}
+#dali-search-form{display:flex;gap:.5rem;margin:0;align-items:center}
+#picker-actions{border:0;border-radius:12px;background:var(--surface-2,#f4f0e8);padding:6px 8px;min-height:48px}
+#picker-count{flex:1;min-width:0;font-size:12px;line-height:1.2}
+#picker-add{flex:0 0 auto;min-width:100px;min-height:44px;white-space:nowrap}
+#dali-search,#picker-grid{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#dali-import-status{margin:0;max-height:2.8em;overflow:auto}
+#dali-search-status{margin:0 0 .4rem}
 #dali-query{flex:1;min-width:0;width:100%;padding:.65rem}
 #dali-search-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:.6rem}
 .dali-cutout-card{min-width:0;display:flex;flex-direction:column;gap:.25rem}

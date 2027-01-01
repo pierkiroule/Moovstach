@@ -1,4 +1,6 @@
 # Statut — 2027-01-01
+## DaliSearch — import visible
+- Le champ Search et l'unique bouton Import restent côte à côte dans l'en-tête (deux lignes sur mobile), avec un compteur de sélection. Seule la galerie défile ; libellé Import (n), contrôle pendant la vérification PNG et l'écriture. Même action pour photos, formes et fichiers locaux.
 ## DaliSearch — import dans Fragments
 - Les PNG déjà détourés deviennent directement des documents matière réutilisables, visibles aussitôt dans Library → Fragments (et non seulement Images). La scène active reste intacte ; insertion d'un acteur unique dans Stick/Loop.
 - Identifiant stable par URL originale, dédoublonnage persistant, restauration explicite depuis la corbeille lors d'un nouvel import. Les anciens imports dans Images sont conservés et peuvent être réimportés comme fragments. Source/licence conservées.

@@ -26,3 +26,15 @@ test('Simple presents visual presets while the underlying selects remain intact'
   for(const id of ['motion-preset','creative-preset','motion-tiles','creative-tiles'])assert.match(html,new RegExp('id="'+id+'"'));
   assert.match(main,/renderEffectTiles\('motion-preset','motion-tiles'\)/);
 });
+test('the material picker keeps its only Import action next to search, outside either scrolling gallery',()=>{
+  const dialog=html.match(/<dialog id="image-picker"[\s\S]*?<\/dialog>/)[0];
+  const search=dialog.indexOf('id="dali-search-form"'),action=dialog.indexOf('id="picker-add"'),results=dialog.indexOf('id="dali-search-results"'),local=dialog.indexOf('id="picker-grid"');
+  assert.ok(search>=0&&search<action&&action<results&&action<local);
+  assert.equal((dialog.match(/id="picker-add"/g)||[]).length,1);
+  const css=readFileSync(new URL('../src/editor/neo-paper.css',import.meta.url),'utf8');
+  assert.match(css,/#dali-search,#picker-grid\{[^}]*overflow-y:auto/);
+  assert.match(css,/#picker-add\{[^}]*min-height:44px/);
+  const picker=readFileSync(new URL('../src/editor/material-picker.js',import.meta.url),'utf8');
+  assert.match(picker,/grid\.hidden=searching/);
+  assert.match(picker,/Import \('\+n\+'\)'/);
+});
