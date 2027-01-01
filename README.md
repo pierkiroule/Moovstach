@@ -29,3 +29,9 @@ npm run build
 The MoovCore lab remains available at /core-lab.html. See SPEC.md and STATUS.md for implementation history.
 
 Touch shortcuts: swipe across the top steps; swipe up on the bottom handle to open materials (down to close). Hold an object for quick actions, or right-click on desktop. Double-tap a group to enter it, or empty space to center the view. Drag a saved fragment onto the scene. The scene library offers independent copies; Undo/Redo also works for film shots and their presentation settings.
+
+
+### DaliSearch
+Library → Search PNG searches Wikimedia Commons and Openverse without keys. Only CC0/public-domain PNGs with real transparent and opaque pixels are accepted; original Commons metadata is rechecked. OpenClipart results can pass through Openverse under the site's CC0 policy. Imported cutouts keep source and license metadata. PurePNG, Mint, PngAZ, Pixabay, Rawpixel and Clipart.Free are also offered as targeted external discovery links; they are not automatically scraped. Pixabay is not a CC0 library and prohibits standalone redistribution. Some links require a manual download and license check. No AI or API key is required on GitHub Pages.
+
+Optional on Vercel: set the server secret `CLIPART_FREE_API_KEY` and the public build switch `VITE_DALI_CLIPART=true` to enable the experimental Clipart.Free adapter. Do not put keys in Vite environment variables. This adapter requires a real key and validation against API responses before production use.

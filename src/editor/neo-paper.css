@@ -157,3 +157,14 @@ body[data-phase=mount] .workspace {background:var(--paper)}
   .mark-playing :is(.mark-scissors,.mark-blade,.mark-fragment) {animation:none!important}
   #logo-replay {cursor:default;opacity:1}
 }
+
+/* Search lives inside the existing material picker. */
+#dali-search-form{display:flex;gap:.5rem;margin:.5rem 0;align-items:center}
+#dali-query{flex:1;min-width:0;width:100%;padding:.65rem}
+#dali-search-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:.6rem}
+.dali-cutout-card{min-width:0;display:flex;flex-direction:column;gap:.25rem}
+.dali-cutout-card .material-tile{width:100%;height:auto;min-width:0}
+.dali-cutout-card img{aspect-ratio:1;object-fit:contain;background:repeating-conic-gradient(#eee 0% 25%,#fff 0% 50%) 0 0/14px 14px}
+.dali-cutout-card a{font-size:.72rem;overflow-wrap:anywhere;color:inherit;text-decoration:underline}
+#dali-source-links{display:flex;flex-wrap:wrap;gap:.5rem;margin:.6rem 0}
+#dali-source-links a{color:inherit;padding:.45rem;border:1px solid currentColor;border-radius:.5rem;font-size:.8rem}

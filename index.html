@@ -180,7 +180,7 @@
     </section>
     <aside id="reserve-tray" aria-label="Library" hidden>
       <button id="library-drawer-handle" class="grab-handle" aria-label="Close library" title="Swipe down or tap to close"><span></span></button>
-      <div class="tray-head"><h2 id="library-title">Library</h2><button id="reserve-import" data-icon="new" class="primary" aria-label="Import materials" title="Import materials">Import</button><button id="reserve-style-toggle" data-icon="palette" aria-label="Material style" aria-expanded="false" class="icon-only" title="Material style">◐</button><button id="reserve-close" data-icon="chevron" aria-label="Close library" class="icon-only" title="Close library">⌄</button></div>
+      <div class="tray-head"><h2 id="library-title">Library</h2><button id="reserve-search" aria-label="Search free cutouts" title="Search free cutouts">Search</button><button id="reserve-import" data-icon="new" class="primary" aria-label="Import materials" title="Import materials">Import</button><button id="reserve-style-toggle" data-icon="palette" aria-label="Material style" aria-expanded="false" class="icon-only" title="Material style">◐</button><button id="reserve-close" data-icon="chevron" aria-label="Close library" class="icon-only" title="Close library">⌄</button></div>
       <nav class="library-modes" hidden aria-label="Library sections"><button id="library-mode-matter" aria-pressed="true">Materials</button><button id="library-mode-scene" aria-pressed="false">Scenes</button></nav>
       <nav id="palette-tabs" class="palette-tabs" aria-label="Library categories">
         <button data-palette="sources" aria-pressed="true">Images</button><button data-palette="fragments" aria-pressed="false">Fragments</button><button data-palette="forms" aria-pressed="false">Shapes</button><button data-palette="scenes" aria-pressed="false">Scenes</button><button data-palette="film" aria-pressed="false">Film</button>
@@ -283,8 +283,14 @@
   </main>
   <dialog id="image-picker" aria-labelledby="picker-title">
     <div class="sheet-head"><h2 id="picker-title">Import materials</h2><button id="picker-close" aria-label="Close">✕</button></div>
-    <nav class="palette-tabs" aria-label="Image sources"><button data-picker="photos" aria-pressed="true">Stock photos</button><button data-picker="symbols" aria-pressed="false">Shapes</button><button data-picker="import" aria-pressed="false">My device</button></nav>
+    <nav class="palette-tabs" aria-label="Image sources"><button data-picker="photos" aria-pressed="true">Stock photos</button><button data-picker="search" aria-pressed="false">Search PNG</button><button data-picker="symbols" aria-pressed="false">Shapes</button><button data-picker="import" aria-pressed="false">My device</button></nav>
     <div id="picker-import" hidden><label class="file-action">Local files<input id="import" type="file" accept="image/*" multiple></label><label class="file-action">Camera<input id="camera-import" type="file" accept="image/*" capture="environment"></label></div>
+    <section id="dali-search" hidden>
+      <form id="dali-search-form"><input id="dali-query" type="search" required maxlength="100" placeholder="Search free cutouts…" aria-label="Search free PNG cutouts"><button id="dali-search-go" class="primary" type="submit">Search</button></form>
+      <p id="dali-search-status" class="note" role="status" aria-live="polite"></p>
+      <div id="dali-search-results" class="material-grid"></div>
+      <details id="dali-discovery"><summary>More sources (open websites)</summary><div id="dali-source-links"></div><p class="note">Check each image’s license before downloading manually. Some sources require an account.</p></details>
+    </section>
     <div id="picker-grid"></div>
     <footer class="picker-footer"><span id="picker-count">0 selected</span><button id="picker-add" class="primary" disabled>Import selected</button></footer>
   </dialog>

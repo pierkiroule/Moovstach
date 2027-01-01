@@ -1,4 +1,8 @@
 # Statut — 2027-01-01
+## DaliSearch — recherche de détourages
+- Library → Search ouvre l'import existant, avec requête unique, sélection multiple et import PNG. Wikimedia Commons et Openverse (revérification des fiches Commons, OpenClipart CC0) en parallèle ; contrôle de signature PNG, pixels alpha, licence, doublons, cache borné.
+- PurePNG, Mint, PngAZ, Pixabay, Clipart.Free, OpenClipart et Rawpixel : découverte via liens de recherche ciblés ; pas de scraping non autorisé. Connecteur Clipart.Free facultatif côté serveur Vercel, clé non exposée, non activé sur Pages.
+- Les sources/URL/licences restent dans les métadonnées des images importées. Aucun LLM, GPU ou changement de format. Les sources sans licence/droit de redistribution claire restent hors import automatique.
 ## v0.29.0 — Neo Paper
 - Identité papier/encre avec accents corail, vert, violet, cyan et jaune par atelier ; surfaces flottantes, états actifs identifiables, bibliothèque visuelle et astuces façon Post-it. Accueil aéré, mini-collage original à partir de trois photos CC0 locales, actions Learn et Start distinctes.
 - Logo vectoriel moustache-ciseaux : deux lames articulées, coupe d’une partie du tracé, chute puis reconstitution. Animation finie de 3,4 s, rejouable, statique avec mouvement réduit ; favicon cohérent. Pas de nouvelle ressource externe, moteur et données inchangés.
