@@ -168,3 +168,12 @@ body[data-phase=mount] .workspace {background:var(--paper)}
 .dali-cutout-card a{font-size:.72rem;overflow-wrap:anywhere;color:inherit;text-decoration:underline}
 #dali-source-links{display:flex;flex-wrap:wrap;gap:.5rem;margin:.6rem 0}
 #dali-source-links a{color:inherit;padding:.45rem;border:1px solid currentColor;border-radius:.5rem;font-size:.8rem}
+
+.dali-source-label{font-size:.72rem;line-height:1.2;color:var(--ink,#444);overflow-wrap:anywhere}
+.dali-discovery-card .material-tile{padding:.35rem;text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:.3rem;align-items:center}
+.dali-discovery-card .material-tile span{font-size:.76rem;overflow-wrap:anywhere}
+.dali-discovery-card{border:1px dashed currentColor;border-radius:.65rem;padding:.2rem}
+.dali-thumbnail-missing .material-tile{min-height:70px}
+#dali-import-status:empty{display:none}
+
+.dali-manual-import{font-size:.72rem;min-height:36px;width:100%;padding:.3rem;white-space:normal}

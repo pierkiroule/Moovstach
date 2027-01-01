@@ -1,3 +1,4 @@
+import {searchMint,isMintPNG} from './dali-mint.js';
 // DaliSearch: public, keyless search. No credentials in the client.
 const COMMONS='https://commons.wikimedia.org/w/api.php';
 const OPENVERSE='https://api.openverse.org/v1/images/';
@@ -6,7 +7,7 @@ const TTL=15*60*1000;
 const cache=new Map();
 const fileCache=new Map();let fileCacheBytes=0;
 function rememberFile(key,file){fileCache.set(key,file);fileCacheBytes+=file.size;while(fileCacheBytes>40*1024*1024||fileCache.size>24){const oldest=fileCache.keys().next().value;fileCacheBytes-=fileCache.get(oldest).size;fileCache.delete(oldest);}}
-const http=value=>{try{const u=new URL(value);return u.protocol==='https:'?u:null;}catch{return null;}};
+const http=value=>{try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u:null;}catch{return null;}};
 const host=(value,domain)=>{const u=http(value);return !!u&&(u.hostname===domain||u.hostname.endsWith('.'+domain));};
 const clean=value=>String(value??'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,300);
 const url=(base,params)=>base+'?'+new URLSearchParams(params);
@@ -47,8 +48,14 @@ export function normalizeOpenverse(item){
   if(item.license_url!=='https://creativecommons.org/publicdomain/zero/1.0/'&&item.license_url!=='http://creativecommons.org/publicdomain/zero/1.0/')return null;
   return {id:'openclipart:'+item.id,title:clean(item.title),source:'OpenClipart',page:item.foreign_landing_url,original:item.url,preview:item.url,width:item.width,height:item.height,license:'CC0',licenseUrl:'https://creativecommons.org/publicdomain/zero/1.0/',creator:clean(item.creator),hash:''};
 }
-export async function searchOpenverse(query,signal,fetcher=fetch){
+export function indexedDiscovery(item){
+  if(item.mature===true||!http(item.foreign_landing_url)||!http(item.thumbnail)||!http(item.url)||!['cc0','pdm'].includes(item.license))return null;
+  if(host(item.foreign_landing_url,'commons.wikimedia.org')||normalizeOpenverse(item))return null;
+  return {id:'indexed:'+item.id,title:clean(item.title),source:clean(item.source||item.provider||'Openverse'),page:item.foreign_landing_url,original:item.url,preview:item.thumbnail,license:item.license==='cc0'?'CC0 (indexed)':'Public domain (indexed)',licenseUrl:item.license_url||'',discovery:true};
+}
+export async function searchOpenverse(query,signal,fetcher=fetch,onDiscoveries=()=>{}){
   const data=await json(url(OPENVERSE,{q:query,extension:'png',license:'cc0,pdm',page_size:'40',mature:'false'}),signal,fetcher);
+  onDiscoveries((data.results??[]).map(indexedDiscovery).filter(Boolean));
   const refs=(data.results??[]).map(openverseCommonsRef).filter(Boolean);
   const external=(data.results??[]).map(normalizeOpenverse).filter(Boolean);
   const ids=[...new Set(refs.map(x=>x.id).filter(Boolean))],titles=[...new Set(refs.map(x=>x.title).filter(Boolean))];
@@ -60,26 +67,34 @@ export async function searchOpenverse(query,signal,fetcher=fetch){
   if(results.length&&results.every(r=>r.status==='rejected')&&!external.length)throw results[0].reason;
   return [...results.flatMap(r=>r.status==='fulfilled'?pages(r.value):[]).map(normalizeCommons).filter(Boolean),...external];
 }
-const score=x=> (/photo|photograph|isolated|cutout|transparent|specimen/i.test(x.title)?5:0)-(/icon|logo|flag|emoji|diagram|clipart|map/i.test(x.title)?8:0)+Math.min(3,Math.log2(Math.max(1,Math.min(x.width||1,x.height||1)/256)));
+const score=x=> (x.style==='realistic'?4:0)+(/photo|photograph|isolated|cutout|transparent|specimen/i.test(x.title)?5:0)-(/icon|logo|flag|emoji|diagram|clipart|map/i.test(x.title)?8:0)+Math.min(3,Math.log2(Math.max(1,Math.min(x.width||1,x.height||1)/256)));
 export function dedupe(items){
   const keys=new Set();return [...items].sort((a,b)=>score(b)-score(a)).filter(x=>{
     const key=x.hash||x.original;if(keys.has(key)||keys.has(x.original)||keys.has(x.id))return false;
     keys.add(key);keys.add(x.original);keys.add(x.id);return true;
   });
 }
-export async function searchDali(query,{signal,fetcher=fetch}={}){
-  const q=query.trim().replace(/\s+/g,' ').slice(0,100);if(!q)return {items:[],errors:[]};
-  const key=q.toLowerCase(),hit=cache.get(key);if(hit&&Date.now()-hit.time<TTL)return hit.result;
-  const names=['Wikimedia','Openverse'];
-  const tasks=[searchCommons(q,signal,fetcher),searchOpenverse(q,signal,fetcher)];
-  if(import.meta.env?.VITE_DALI_CLIPART==='true'){
-    names.push('Clipart.Free');
-    tasks.push(json(url('/api/dali-search',{q}),signal,fetcher).then(data=>(data.results??[]).filter(x=>x.source==='Clipart.Free'&&x.license==='CC0'&&host(x.original,'clipart.free')&&host(x.page,'clipart.free'))));
-  }
-  const results=await Promise.allSettled(tasks);
+export function normalizeDiscovery(item){
+  if(!item||!http(item.page)||!http(item.preview)||!http(item.original)||!item.id)return null;
+  return {...item,id:String(item.id),title:clean(item.title)||'PNG',source:clean(item.source)||'Web',license:clean(item.license)||'License not verified',discovery:true};
+}
+export async function searchDali(query,{signal,fetcher=fetch,onBatch=()=>{}}={}){
+  const q=query.trim().replace(/\s+/g,' ').slice(0,100);if(!q)return {items:[],discoveries:[],errors:[]};
+  const key=q.toLowerCase(),hit=cache.get(key);if(hit&&Date.now()-hit.time<TTL){onBatch(hit.result);return hit.result;}
+  let items=[],discoveries=[],errors=[];
+  const publish=()=>{if(!signal?.aborted)onBatch({items:dedupe(items).slice(0,60),discoveries:dedupe(discoveries).slice(0,30),errors:[...errors]});};
+  const addDiscovery=found=>{discoveries.push(...found.map(normalizeDiscovery).filter(Boolean));publish();};
+  const tasks=[
+    ['Wikimedia',()=>searchCommons(q,signal,fetcher)],
+    ['Openverse',()=>searchOpenverse(q,signal,fetcher,addDiscovery)],
+    ['Mint',()=>searchMint(q,signal,fetcher)]
+  ];
+  if(import.meta.env?.VITE_DALI_CLIPART==='true')tasks.push(['Clipart.Free',()=>json(url('/api/dali-search',{q}),signal,fetcher).then(data=>(data.results??[]).filter(x=>x.source==='Clipart.Free'&&x.license==='CC0'&&host(x.original,'clipart.free')&&host(x.page,'clipart.free')))]);
+  if(import.meta.env?.VITE_DALI_SERPER==='true')tasks.push(['Web images',()=>json(url('/api/dali-discovery',{q}),signal,fetcher).then(data=>{addDiscovery(data.results??[]);return [];} )]);
+  await Promise.all(tasks.map(async ([name,run])=>{try{items.push(...await run());}catch(error){errors.push(name+': '+error.message);}publish();}));
   if(signal?.aborted)throw new DOMException('Aborted','AbortError');
-  const result={items:dedupe(results.flatMap(r=>r.status==='fulfilled'?r.value:[])).slice(0,40),errors:results.flatMap((r,i)=>r.status==='rejected'?[names[i]+': '+r.reason.message]:[])};
-  if(result.items.length){cache.set(key,{time:Date.now(),result});if(cache.size>25)cache.delete(cache.keys().next().value);}
+  const result={items:dedupe(items).slice(0,60),discoveries:dedupe(discoveries).slice(0,30),errors};
+  if(result.items.length||result.discoveries.length){cache.set(key,{time:Date.now(),result});if(cache.size>25)cache.delete(cache.keys().next().value);}
   return result;
 }
 export function hasRealAlpha(rgba){
@@ -88,8 +103,19 @@ export function hasRealAlpha(rgba){
   // Exclude opaque checkerboards, nearly opaque images and empty masks.
   return pixels>0&&clear/pixels>=.015&&solid/pixels>=.015;
 }
+const manualCC0Sources=['purepng.com','mint.gg','pngaz.com','clipart.free','openclipart.org','rawpixel.com'];
+export function canConfirmCC0(item){
+  return !!item?.discovery&&manualCC0Sources.some(domain=>host(item.page,domain)&&host(item.original,domain));
+}
+export function confirmedCC0(item){
+  if(!canConfirmCC0(item))return null;
+  return {...item,license:'CC0',licenseUrl:'https://creativecommons.org/publicdomain/zero/1.0/',verification:'user-confirmed',discovery:false};
+}
+function allowedConfirmedCC0(item){
+  return item.verification==='user-confirmed'&&item.license==='CC0'&&item.licenseUrl==='https://creativecommons.org/publicdomain/zero/1.0/'&&canConfirmCC0({...item,discovery:true});
+}
 export async function downloadPNG(item,signal,fetcher=fetch){
-  if(!host(item.original,'upload.wikimedia.org')&&!(item.source==='OpenClipart'&&host(item.original,'openclipart.org'))&&!(item.source==='Clipart.Free'&&host(item.original,'clipart.free')))throw Error('Unverified image host');
+  if(!allowedConfirmedCC0(item)&&!isMintPNG(item)&&!host(item.original,'upload.wikimedia.org')&&!(item.source==='OpenClipart'&&host(item.original,'openclipart.org'))&&!(item.source==='Clipart.Free'&&host(item.original,'clipart.free')))throw Error('Unverified image host');
   const cached=fileCache.get(item.original);if(cached)return cached;
   const timeout=AbortSignal.timeout(15000);
   const response=await fetcher(item.original,{signal:signal?AbortSignal.any([signal,timeout]):timeout,credentials:'omit',redirect:'error'});

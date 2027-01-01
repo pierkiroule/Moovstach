@@ -747,7 +747,7 @@ async function importSelection({photos=[],symbols=[],files=[],cutouts=[]}){
     for(const {file,entry} of cutouts)try{
       if(reserve.some(id=>assets.get(id)?.matter?.webSource?.original===entry.original))continue;
       const asset=await assets.import(file);asset.name=entry.title;
-      asset.matter={kind:'photo',webSource:{provider:entry.source,page:entry.page,original:entry.original,license:entry.license,licenseUrl:entry.licenseUrl,creator:entry.creator,hash:entry.hash}};
+      asset.matter={kind:'photo',webSource:{provider:entry.source,page:entry.page,original:entry.original,license:entry.license,licenseUrl:entry.licenseUrl,creator:entry.creator,hash:entry.hash,verification:entry.verification||'provider-metadata'}};
       reserve.push(asset.id);added++;
     }catch(error){errors.push(entry.title+' : '+error.message);}
     for(const file of files)try{const asset=await assets.import(file);asset.matter={kind:'photo'};reserve.push(asset.id);added++;}

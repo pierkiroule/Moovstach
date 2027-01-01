@@ -1,4 +1,9 @@
 # Statut — 2027-01-01
+## DaliSearch — galerie multi-source et téléchargement à la sélection
+- Miniatures immédiates depuis les résultats des API ; l'original PNG est téléchargé et contrôlé seulement au toucher (signature et alpha). Les résultats découverts non vérifiés sont distincts et ouvrent leur source.
+- Mint : catalogue JSON public CC0, recherche locale des noms/catégories, rendu réaliste priorisé ; miniatures WebP et PNG distants sur demande, sans compte ni génération.
+- Openverse : miniatures des autres banques indexées ; une confirmation explicite de la licence CC0 de la fiche originale permet l'import uniquement sur des domaines connus et si le PNG est accessible. Pixabay reste découverte seule. La provenance distingue licence fournisseur et confirmation utilisateur.
+- Serper Images : adaptateur serveur facultatif, requête ciblée sur les banques, cache, clé serveur et garde-fou de quota. Nécessite un déploiement serveur et une clé ; pas actif sur Pages.
 ## DaliSearch — recherche de détourages
 - Library → Search ouvre l'import existant, avec requête unique, sélection multiple et import PNG. Wikimedia Commons et Openverse (revérification des fiches Commons, OpenClipart CC0) en parallèle ; contrôle de signature PNG, pixels alpha, licence, doublons, cache borné.
 - PurePNG, Mint, PngAZ, Pixabay, Clipart.Free, OpenClipart et Rawpixel : découverte via liens de recherche ciblés ; pas de scraping non autorisé. Connecteur Clipart.Free facultatif côté serveur Vercel, clé non exposée, non activé sur Pages.
