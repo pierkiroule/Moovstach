@@ -6,9 +6,22 @@ export function initWelcome(){
   for(const control of document.querySelectorAll('button[data-icon]')){
     setControlIcon(control,control.dataset.icon,control.getAttribute('aria-label')||control.textContent.trim());
   }
+  const logo=$('logo-replay');
+  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const syncLogoMotion=()=>{if(logo)logo.disabled=reducedMotion.matches;};
+  reducedMotion.addEventListener?.('change',syncLogoMotion);syncLogoMotion();
+  function replayLogo(){
+    if(!logo||reducedMotion.matches)return;
+    logo.classList.remove('mark-playing');
+    // Reset the animation timeline, including the detached paper fragment.
+    void logo.offsetWidth;
+    logo.classList.add('mark-playing');
+  }
+  logo?.addEventListener('click',replayLogo);
   function language(lang){
     const fr=lang==='fr';
     dialog.lang=lang;
+    if(logo){logo.title=fr?'Rejouer le logo animé':'Replay logo animation';logo.setAttribute('aria-label',logo.title);}
     $('guide-en').setAttribute('aria-pressed',String(!fr));
     $('guide-fr').setAttribute('aria-pressed',String(fr));
     $('guide-heading').textContent=fr?'Guide rapide':'Quick guide';
@@ -29,7 +42,7 @@ export function initWelcome(){
   language(preferred);
   $('guide-en').onclick=()=>language('en');$('guide-fr').onclick=()=>language('fr');
   let returnTo=null;
-  function open(){if(dialog.open)return;returnTo=document.activeElement;dialog.showModal();start.focus({preventScroll:true});}
+  function open(){if(dialog.open)return;returnTo=document.activeElement;dialog.showModal();replayLogo();start.focus({preventScroll:true});}
   start.addEventListener('click',()=>dialog.close());
   $('help-open').addEventListener('click',open);
   $('phase-help')?.addEventListener('click',open);

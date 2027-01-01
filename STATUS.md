@@ -1,4 +1,9 @@
-# Statut — 2026-12-31
+# Statut — 2027-01-01
+## v0.29.0 — Neo Paper
+- Identité papier/encre avec accents corail, vert, violet, cyan et jaune par atelier ; surfaces flottantes, états actifs identifiables, bibliothèque visuelle et astuces façon Post-it. Accueil aéré, mini-collage original à partir de trois photos CC0 locales, actions Learn et Start distinctes.
+- Logo vectoriel moustache-ciseaux : deux lames articulées, coupe d’une partie du tracé, chute puis reconstitution. Animation finie de 3,4 s, rejouable, statique avec mouvement réduit ; favicon cohérent. Pas de nouvelle ressource externe, moteur et données inchangés.
+- Validation : 214 tests Node et build Vite ; contrôle visuel des deux états du logo, test interactif mobile/desktop à réaliser.
+
 ## v0.28.0 — Apprendre en jouant
 - Tutoriel FR/EN en 11 gestes réels : découper, soustraire, garder, composer, dupliquer, déplacer, boucler et découvrir Export. Aide accessible depuis l’accueil, le bouton d’aide et le menu projet ; consigne courte, mise en évidence des contrôles, progression à l’action réussie.
 - Scène d’exercice distincte après sauvegarde de la scène ouverte ; photo CC0 locale et créations gardées dans Library. Pas d’ajout automatique au montage pendant l’exercice ; ajout/export restent explicites. Pause/reprise locale aux jalons enregistrés, reprise d’une sélection non validée depuis le début après rechargement.

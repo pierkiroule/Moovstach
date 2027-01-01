@@ -1,0 +1,159 @@
+/* Neo Paper: UI surfaces only. Scene colours, capture geometry, controls and
+   their existing visibility rules stay owned by the editor and renderer. */
+:root {
+  --paper:#F7F5EF;--surface:#FFFEFA;--ink:#202020;--muted:#62625F;
+  --line:#E4E2DA;--accent:#A93920;--green:#3F49BB;
+  --chrome-glass:rgba(255,254,250,.97);--chrome-border:#E2E0D9;
+  --shadow:0 6px 26px #25251f18;
+  --cut-color:#FFB49C;--stick-color:#CDEBA7;--loop-color:#D7CBFF;
+  --export-color:#B9EAF3;--library-color:#F4D783;
+  --cut-active:#FF805C;--stick-active:#B9E66D;
+  --loop-active:#B29BFF;--export-active:#86DCE9;
+}
+body {font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-kerning:normal}
+button,select,input {border-radius:11px}
+button:focus-visible,select:focus-visible,input:focus-visible,.file-action:focus-within,summary:focus-visible {outline:3px solid #484CB5;outline-offset:3px}
+.primary:not(:disabled) {background:#202020;border-color:#202020;color:#fff}
+.phase-tabs {background:var(--chrome-glass);border:1px solid var(--chrome-border);border-radius:19px;box-shadow:0 5px 22px #20202016;padding:4px;gap:4px}
+.phase-tabs button.icon-only {border-radius:13px;font-weight:700;letter-spacing:-.01em;box-shadow:none;border:0;color:#202020}
+#phase-cut {background:var(--cut-color)}
+#phase-compose {background:var(--stick-color)}
+#phase-animate {background:var(--loop-color)}
+#phase-mount {background:var(--export-color)}
+#top-library {background:var(--library-color)}
+#phase-tabs #phase-help {background:#EDEAE4;color:#363632}
+#phase-tabs button[aria-pressed=true] {color:#202020;box-shadow:inset 0 0 0 2px #202020!important}
+#phase-cut[aria-pressed=true] {background:var(--cut-active)}
+#phase-compose[aria-pressed=true] {background:var(--stick-active)}
+#phase-animate[aria-pressed=true] {background:var(--loop-active)}
+#phase-mount[aria-pressed=true] {background:var(--export-active)}
+#top-library[aria-expanded=true] {box-shadow:inset 0 0 0 2px #202020}
+header {border-color:transparent;box-shadow:none}
+header .top-actions,#fullscreen-toggle {border:1px solid var(--chrome-border);box-shadow:0 2px 8px #20202008;border-radius:14px}
+#mode-toggle {background:#EBE9E1;color:#262623;border:0;border-radius:999px}
+#mode-toggle[aria-pressed=true] {background:var(--loop-active);color:#202020}
+#autosave-state, #film-save-state {font-weight:650;color:#386044}
+#autosave-state::before{content:'✓';margin-right:4px}
+#autosave-state[data-state=dirty]::before,#autosave-state[data-state=saving]::before{content:'…'}
+#autosave-state[data-state=error]::before{content:'!'}
+#action-strip,.tool-drawer,#loop-controls,#timeline-drawer,#film-panel,.floating-panel,#reserve-tray {border-color:var(--chrome-border);box-shadow:var(--shadow);border-radius:19px}
+#cut-actions,.tool-active {border:0;border-radius:16px}
+#cut-actions button:not(.primary),.selection-actions button,.drawer-tabs button {border-color:transparent;background:#F1EFE9}
+#cut-actions #validate-cut {background:#202020;color:#fff;border-radius:12px}
+#cut-actions #correction [data-correction=add] {background:#E8F4D6;color:#285B33}
+#cut-actions #correction [data-correction=subtract] {background:#FFE6DE;color:#952F25}
+#cut-actions #correction [data-correction=add][aria-pressed=true] {background:var(--stick-active);box-shadow:inset 0 0 0 2px #285B33}
+#cut-actions #correction [data-correction=subtract][aria-pressed=true] {background:var(--cut-color);box-shadow:inset 0 0 0 2px #952F25}
+#add-text {background:var(--loop-color);color:#302451}
+#add-drawing,#add-photo {background:var(--cut-color);color:#562718}
+#loop-sound {background:var(--stick-color);color:#294A24}
+#loop-controls #play {background:var(--loop-active);color:#202020;border:0}
+.loop-layer[aria-pressed=true] {border:2px solid #5445A0;background:#EAE4FF}
+#matter-effects {background:var(--loop-color);color:#302451}
+#reserve-tray {background:var(--surface);padding:14px}
+#reserve-tray .tray-head {background:var(--surface);top:-14px}
+.tray-head h2,.tray-head strong {font-family:inherit;font-weight:760;letter-spacing:-.035em}
+#reserve-tray #palette-tabs button {border:0;background:#F0EEE8;border-radius:10px;font-weight:650}
+#reserve-tray #palette-tabs button[aria-pressed=true] {background:var(--library-color);color:#202020;box-shadow:inset 0 0 0 1.5px #8A6B25}
+#reserve-tray :is(.material-library-card,.library-item) {background:#F3F1EB;border:0;border-radius:13px;padding:5px}
+#reserve-tray :is(.material-library-card,.library-item) img {border-radius:9px;background:#E4E0D7}
+#reserve-tray .library-act {background:var(--surface);border-color:transparent}
+#reserve-tray .library-act.library-delete {background:#FFE7DF;color:#972F26}
+body[data-phase=mount] .workspace {background:var(--paper)}
+#film-panel {background:var(--surface)}
+#film-add {background:var(--export-color);color:#20383D;border-radius:12px}
+.film-shot[aria-pressed=true] {border-color:#246775;background:#D9F3F7}
+#film-export {background:#202020;color:#fff}
+#motion-sheet,#film-shot-sheet,dialog#sheet,#image-picker {border:1px solid var(--line);border-radius:22px;background:var(--surface);box-shadow:var(--shadow)}
+.effect-tile {border-color:var(--line)}
+.learning-card {border:0;background:#EFEAFF;border-radius:15px;box-shadow:0 4px 16px #20202014}
+.learning-card[data-kind=tip] {background:#F9E6A8;color:#39301A;box-shadow:0 3px 12px #50421a20}
+.learning-heading strong {color:#4E3996}
+.learning-card[data-kind=tip] .learning-heading strong {color:#6D5018}
+.learning-target {outline:3px solid #A74924!important;outline-offset:2px!important}
+
+/* The start screen combines the animated identity with a miniature collage
+   made from the same existing CC0 source photos available in the Library. */
+#welcome,#welcome::backdrop {background:var(--paper);color:var(--ink)}
+.welcome-layout {max-width:1080px;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(36px,6vw,80px);padding-inline:clamp(28px,5vw,68px)}
+.welcome-hero {gap:13px}
+#logo-replay {display:grid;place-items:center;align-self:flex-start;border:0;background:transparent;padding:0;margin:-8px 0 -12px;min-height:44px;width:clamp(132px,19vw,194px);cursor:pointer}
+.welcome-logo {display:block;width:100%;height:auto;overflow:visible}
+#welcome-name {font-weight:850;font-size:clamp(67px,9vw,112px);letter-spacing:-.09em;line-height:.98;color:#202020}
+.welcome-tagline {max-width:460px;margin:6px 0 0;font-size:clamp(28px,3vw,42px);line-height:1.04;font-weight:750;letter-spacing:-.045em}
+.welcome-description {color:#62625F;font-size:15px;line-height:1.45;max-width:370px}
+.welcome-actions {display:flex;flex-wrap:wrap;gap:9px;margin-top:8px;align-items:center;width:100%}
+#welcome-start,#learn-open {min-height:52px;padding:12px 20px;margin:0;font-size:15px;font-weight:750;border-radius:999px}
+#welcome-start {background:#202020;color:#fff;border:1px solid #202020}
+#learn-open {background:var(--stick-active);color:#202020;border:1px solid transparent}
+#learn-description {font-size:12px;max-width:365px}
+#learn-reset {color:#4B4B48}
+.welcome-guide {min-width:0}
+.welcome-collage {position:relative;isolation:isolate;overflow:hidden;height:clamp(108px,15vw,155px);background:#EDE8DD;border-radius:18px;margin-bottom:20px}
+.welcome-collage img,.welcome-collage span {position:absolute;display:block}
+.collage-sky {width:63%;height:100%;object-fit:cover;left:19%;top:0;clip-path:polygon(5% 13%,89% 0,100% 80%,19% 100%);transform:rotate(-5deg)}
+.collage-disc {width:31%;aspect-ratio:1;left:5%;top:-19%;background:#F36A43;border-radius:50%}
+.collage-wing {width:42%;height:117%;object-fit:cover;object-position:70% 37%;right:2%;top:-12%;clip-path:polygon(0 41%,30% 3%,90% 10%,99% 57%,66% 91%,19% 85%);transform:rotate(11deg)}
+.collage-eye {width:47%;height:80%;object-fit:cover;object-position:16% 54%;left:0;bottom:-4%;clip-path:polygon(0 10%,83% 0,97% 55%,71% 100%,0 87%);transform:rotate(3deg)}
+.collage-cut {width:29%;height:26%;background:#B9E66D;right:9%;bottom:-5%;clip-path:polygon(0 80%,76% 0,100% 100%);transform:rotate(-9deg)}
+.guide-head {margin-bottom:9px}
+#guide-heading {font-size:24px;letter-spacing:-.045em;color:#202020}
+.guide-langs {background:#EAE7DF}
+.guide-langs button[aria-pressed=true] {background:#202020;color:white}
+#guide-list {gap:5px}
+#guide-list li {grid-template-columns:19px 44px minmax(0,1fr);padding:8px 0;border-bottom:1px solid #E5E2DA;gap:11px}
+#guide-list li:last-child {border-bottom:0}
+.guide-number {color:#6B6A64;font-size:12px}
+.guide-icon {width:44px;height:44px;border-radius:12px}
+.guide-icon svg {width:23px;height:23px}
+#guide-list strong {font-size:15px}
+#guide-list p {font-size:13px;line-height:1.37;color:#62625F}
+[data-step=cut]{--step-color:var(--cut-color)}
+[data-step=compose]{--step-color:var(--stick-color)}
+[data-step=animate]{--step-color:var(--loop-color)}
+[data-step=export]{--step-color:var(--export-color)}
+[data-step=reserve]{--step-color:var(--library-color)}
+.learning-settings {border-color:#E5E2DA;margin-top:7px;padding-top:8px}
+.learning-settings button {border:0;background:#ECE9E2;border-radius:999px}
+@media(max-width:720px) {
+  .welcome-layout {display:flex;flex-direction:column;align-items:stretch;max-width:490px;padding:20px 24px calc(26px + env(safe-area-inset-bottom));gap:26px}
+  .welcome-hero {gap:10px}
+  #logo-replay {width:130px;margin:-8px 0 -11px}
+  #welcome-name {font-size:clamp(67px,15vw,86px)}
+  .welcome-tagline {font-size:29px;margin:1px 0 0}
+  .welcome-actions {gap:8px;display:grid;grid-template-columns:1fr}
+  #welcome-start,#learn-open {width:100%;min-height:48px}
+  #learn-description {font-size:12px}
+  .welcome-collage {height:95px;margin-bottom:15px}
+  #guide-heading {font-size:22px}
+}
+@media(max-width:359px) {
+  .welcome-layout {padding-inline:18px}
+  .phase-tabs {gap:2px;padding:3px}
+  .phase-tabs button.icon-only {min-width:44px;font-size:10px!important}
+}
+
+/* A finite snip. Both jaws pivot at the rivet, then the end of the actual
+   moustache (not a decorative proxy) falls away and returns. */
+.mark-blade {transform-origin:0 0;transform-box:view-box}
+.mark-blade-a {transform:rotate(-20deg)}
+.mark-blade-b {transform:rotate(20deg)}
+.mark-fragment {transform-origin:130px 49px;transform-box:view-box}
+.mark-playing .mark-scissors {animation:mark-approach 3.4s cubic-bezier(.25,.65,.3,1) both}
+.mark-playing .mark-blade-a {animation:mark-jaw-a 3.4s ease-in-out both}
+.mark-playing .mark-blade-b {animation:mark-jaw-b 3.4s ease-in-out both}
+.mark-playing .mark-fragment {animation:mark-paper-fall 3.4s cubic-bezier(.24,.68,.26,1) both}
+@keyframes mark-approach {0%,12%{transform:translate(5px,-9px)}34%,47%{transform:translate(0,0)}63%{transform:translate(4px,-10px)}100%{transform:translate(0,0)}}
+@keyframes mark-jaw-a {0%,23%,100%{transform:rotate(-20deg)}39%,46%{transform:rotate(0deg)}64%,83%{transform:rotate(-25deg)}}
+@keyframes mark-jaw-b {0%,23%,100%{transform:rotate(20deg)}39%,46%{transform:rotate(0deg)}64%,83%{transform:rotate(25deg)}}
+@keyframes mark-paper-fall {
+  0%,43% {transform:translate(0,0) rotate(0deg);opacity:1}
+  54% {transform:translate(8px,11px) rotate(15deg);opacity:1}
+  71% {transform:translate(16px,35px) rotate(50deg);opacity:0}
+  72% {transform:translate(0,0) rotate(0deg);opacity:0}
+  91%,100% {transform:translate(0,0) rotate(0deg);opacity:1}
+}
+@media(prefers-reduced-motion:reduce) {
+  .mark-playing :is(.mark-scissors,.mark-blade,.mark-fragment) {animation:none!important}
+  #logo-replay {cursor:default;opacity:1}
+}

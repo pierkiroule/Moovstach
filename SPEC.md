@@ -3,6 +3,11 @@
 Matière photographique vivante : sélectionner, modeler, boucler, imbriquer. Un MoovClip est une pièce ou un
 groupe récursif, animé dans une boucle globale. Aucun serveur requis.
 
+## Identité Neo Paper (v0.29.0)
+
+- Habillage UI uniquement : papier clair, encre sombre, couleur propre aux cinq destinations, indicateur actif contrasté et cibles tactiles conservées. Accueil FR/EN avec mini-collage de données CC0 déjà présentes et accès Learn/Start distincts. Aucune modification du cadrage, des pixels exportés, du modèle de scène ou des fonctions existantes.
+- Logo SVG original : deux mâchoires pivotent autour du rivet, le fragment de moustache est issu du même tracé par deux masques contigus et se détache lors de la fermeture. Retour complet en 3,4 s, lecture à l’ouverture et au toucher, pas de boucle continue. Respect du réglage système de mouvement réduit ; favicon statique.
+
 ## Apprentissage guidé (v0.28.0)
 
 - Learn by doing démarre une scène d’exercice indépendante, depuis une photo CC0 locale, après écriture de la scène active. Les gestes de Cut, Stick, Loop et Export sont ceux de l’atelier existant. Les étapes avancent sur les événements de réussite ; la soustraction peut être passée et la fin ne requiert pas de modifier le film. Les créations d’exercice restent dans Library ; Export n’amorce pas automatiquement le film pendant l’exercice.

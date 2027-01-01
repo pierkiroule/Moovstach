@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 142">
+            <defs>
+              <path id="dalicut-mark-moustache" d="M80 66C65 82 40 77 19 63 3 52 4 25 20 17 10 40 25 52 45 45 61 39 73 47 80 55 87 47 99 39 115 45 135 52 150 40 140 17 156 25 157 52 141 63 120 77 95 82 80 66Z"/>
+              <clipPath id="dalicut-mark-main"><path d="M0 0H130V96H0Z"/></clipPath>
+              <clipPath id="dalicut-mark-tip"><path d="M130 0H160V96H130Z"/></clipPath>
+              <g id="dalicut-mark-blade">
+                <path d="M-3 0L-3 34Q-3 45 0 51L4 13 3 0Z" fill="#C7C6BE" stroke="#202020" stroke-width=".75" stroke-linejoin="round"/>
+                <path d="M0 3V-17" stroke="#F36A43" stroke-width="5.5" stroke-linecap="round"/>
+                <ellipse cx="0" cy="-26" rx="9" ry="11" fill="none" stroke="#F36A43" stroke-width="5.5"/>
+              </g>
+            </defs>
+            <g transform="translate(18 32)" fill="#202020">
+              <use href="#dalicut-mark-moustache" clip-path="url(#dalicut-mark-main)"/>
+              <g ><use href="#dalicut-mark-moustache" clip-path="url(#dalicut-mark-tip)"/></g>
+            </g>
+            <g transform="translate(148 53)">
+              <g >
+                <g transform="rotate(-20)"><use href="#dalicut-mark-blade"/></g>
+                <g transform="rotate(20)"><use href="#dalicut-mark-blade"/></g>
+                <circle r="3.3" fill="#F36A43" stroke="#F7F5EF" stroke-width="1"/>
+              </g>
+            </g>
+          </svg>
