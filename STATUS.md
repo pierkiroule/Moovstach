@@ -1,4 +1,7 @@
 # Statut — 2027-01-01
+## DaliSearch — import dans Fragments
+- Les PNG déjà détourés deviennent directement des documents matière réutilisables, visibles aussitôt dans Library → Fragments (et non seulement Images). La scène active reste intacte ; insertion d'un acteur unique dans Stick/Loop.
+- Identifiant stable par URL originale, dédoublonnage persistant, restauration explicite depuis la corbeille lors d'un nouvel import. Les anciens imports dans Images sont conservés et peuvent être réimportés comme fragments. Source/licence conservées.
 ## DaliSearch — galerie multi-source et téléchargement à la sélection
 - Miniatures immédiates depuis les résultats des API ; l'original PNG est téléchargé et contrôlé seulement au toucher (signature et alpha). Les résultats découverts non vérifiés sont distincts et ouvrent leur source.
 - Mint : catalogue JSON public CC0, recherche locale des noms/catégories, rendu réaliste priorisé ; miniatures WebP et PNG distants sur demande, sans compte ni génération.

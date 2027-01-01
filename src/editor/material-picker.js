@@ -28,7 +28,7 @@ export class MaterialPicker {
   }
   count(){
     const n=this.photos.size+this.symbols.size+this.files.length+this.search.selection.size;
-    $('picker-count').textContent=n+' selected'+(this.search.pending.size?' · checking…':'');$('picker-add').disabled=this.busy||!n||this.search.pending.size>0;
+    $('picker-count').textContent=n+' selected'+(this.search.pending.size?' · checking…':'');$('picker-add').textContent=this.search.selection.size&&n===this.search.selection.size?'Save fragments':'Import selected';$('picker-add').disabled=this.busy||!n||this.search.pending.size>0;
   }
   render(){
     for(const button of document.querySelectorAll('[data-picker]')){button.setAttribute('aria-pressed',String(button.dataset.picker===this.tab));button.disabled=this.busy;}

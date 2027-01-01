@@ -25,6 +25,7 @@ import {matterPreview,matterThumbnail} from './matter-preview.js';
 import {gestureHidesChrome,canQuietChrome,contextVisible} from './chrome.js';
 import {DEFAULT_SYMBOLS,normalizeSymbols,normalizeMaterialStyle,symbolOf} from '../core/materials.js';
 import {MaterialPicker,photoURL,symbolURL} from './material-picker.js';
+import {webFragmentId,keepWebCutout} from './web-cutout-library.js';
 import {symbolCanvas,shapeProposal,actorMask} from '../cutter/symbols.js';
 import {saveKit,loadKit} from './reserve-kit.js';
 import {styledCanvas} from '../renderer/material-style.js';
@@ -63,7 +64,8 @@ const PALETTE_ID='dalicut:active-library', ACTIVE_SCENE_KEY='dalicut:active-scen
 let audioState=null,currentId=null,musicPulse=1,exporting=false,look='neutre';
 let film=null,picker=null,paletteTab='sources',availableSymbols=[...DEFAULT_SYMBOLS],materialStyle=normalizeMaterialStyle();
 let shapeState={id:'circle',x:.5,y:.5,size:.6,angle:0},styleBefore=null,styleTimer=null,stylePreviewTimer=null,contextMaterial=null,libraryRequest=0;
-const thumbStyles=new Map();
+const thumbStyles=new Map(),webFragmentIds=new Set();
+async function refreshWebFragmentIndex(){const records=await projectStore.list();webFragmentIds.clear();for(const item of records)if(item.kind==='matter'&&item.id.startsWith('dalicut:web-fragment:'))webFragmentIds.add(item.id);}
 let expert=false,ink=null,soundCapture=null,learning=null,practiceSession=false,preparingPractice=false;
 try{expert=localStorage.getItem('dalicut:expert')==='true';}catch{}
 function showMode(){
@@ -736,7 +738,7 @@ function makeSymbol(id){
 }
 async function importSelection({photos=[],symbols=[],files=[],cutouts=[]}){
   if(pending||gesture)return ['Terminez le geste en cours.'];
-  const before=snapshot();pending=true;importing=true;refresh();message('Preparing library…');const errors=[];let added=0;
+  const before=snapshot();pending=true;importing=true;refresh();message('Preparing library…');const errors=[];let added=0,fragmentAdded=0;
   try{
     for(const entry of photos){
       if(existingPhoto(entry.id))continue;
@@ -745,16 +747,22 @@ async function importSelection({photos=[],symbols=[],files=[],cutouts=[]}){
       }catch(error){errors.push(entry.label+' : '+error.message);}
     }
     for(const {file,entry} of cutouts)try{
-      if(reserve.some(id=>assets.get(id)?.matter?.webSource?.original===entry.original))continue;
-      const asset=await assets.import(file);asset.name=entry.title;
-      asset.matter={kind:'photo',webSource:{provider:entry.source,page:entry.page,original:entry.original,license:entry.license,licenseUrl:entry.licenseUrl,creator:entry.creator,hash:entry.hash,verification:entry.verification||'provider-metadata'}};
-      reserve.push(asset.id);added++;
+      const result=await keepWebCutout({entry,file,assets,projectStore,
+        makeDocument(asset){
+          const clip=instantiate(asset,crypto.randomUUID());
+          const document=createDocument({project:createProject([clip],project.durationMs),assets:[assetRecord(asset)],selected:clip.id,binder,look:'neutre',cadence,materialStyle,symbols:availableSymbols});
+          return {document,clip};
+        },
+        makeThumbnail:clip=>matterThumbnail([clip],id=>assets.get(id)),
+        saveRecord:storeAutoRecord
+      });
+      webFragmentIds.add(result.id);if(result.added)fragmentAdded++;
     }catch(error){errors.push(entry.title+' : '+error.message);}
     for(const file of files)try{const asset=await assets.import(file);asset.matter={kind:'photo'};reserve.push(asset.id);added++;}
     catch(error){errors.push(file.name+' : '+error.message);}
     for(const id of symbols)if(!existingSymbol(id)){const asset=makeSymbol(id);if(!reserve.includes(asset.id))reserve.push(asset.id);if(!availableSymbols.includes(id))availableSymbols.push(id);added++;}
     if(added)edited(before);
-  }finally{pending=false;importing=false;paletteTab=photos.length||files.length||cutouts.length?'sources':symbols.length?'forms':paletteTab;closePanels();$('reserve-tray').hidden=false;$('reserve-toggle').setAttribute('aria-expanded','true');refresh();render();void refreshLibrary();void refreshKits();message(added?added+' item(s) added to library.':'No new items.');}
+  }finally{pending=false;importing=false;paletteTab=cutouts.length?'fragments':photos.length||files.length?'sources':symbols.length?'forms':paletteTab;closePanels();$('reserve-tray').hidden=false;$('reserve-toggle').setAttribute('aria-expanded','true');refresh();render();void refreshLibrary();void refreshKits();message(fragmentAdded?fragmentAdded+' fragment(s) saved in Library → Fragments.'+(added?' '+added+' other materials added.':''):added?added+' item(s) added to library.':'No new items.');}
   return errors;
 }
 async function importFiles(files){return importSelection({files});}
@@ -1271,7 +1279,7 @@ async function deleteLibraryItem(item){
   if(pending||gesture||film?.busy)return;
   if(!await flushBeforeChange())return;
   pending=true;refresh();
-  try{await projectStore.trash(item.id);if(item.id===currentId){pending=false;leavePractice();clearCurrentScene();}message('Moved to Recently deleted.');}
+  try{await projectStore.trash(item.id);webFragmentIds.delete(item.id);if(item.id===currentId){pending=false;leavePractice();clearCurrentScene();}message('Moved to Recently deleted.');}
   catch(error){message(error.message);}
   finally{pending=false;refresh();await refreshLibrary();await refreshTrash();}
 }
@@ -1435,7 +1443,7 @@ async function refreshTrash(){
     for(const item of records){
       const row=document.createElement('div'),name=document.createElement('span'),restore=document.createElement('button'),remove=document.createElement('button');
       row.className='trash-row';name.textContent=item.name;
-      restore.textContent='Restore';restore.onclick=async()=>{if(pending||gesture||film?.busy)return;try{await projectStore.restoreTrash(item.id);if(editorPhase==='mount')film.scenes=(await projectStore.list()).filter(s=>!['matter','reserve'].includes(s.kind)&&s.clipCount>0);await refreshLibrary();}catch(error){message(error.message);}};
+      restore.textContent='Restore';restore.onclick=async()=>{if(pending||gesture||film?.busy)return;try{await projectStore.restoreTrash(item.id);if(item.id.startsWith('dalicut:web-fragment:'))webFragmentIds.add(item.id);if(editorPhase==='mount')film.scenes=(await projectStore.list()).filter(s=>!['matter','reserve'].includes(s.kind)&&s.clipCount>0);await refreshLibrary();}catch(error){message(error.message);}};
       remove.textContent='Delete permanently';remove.onclick=async()=>{if(pending||gesture||film?.busy||!confirm('Permanently delete '+item.name+'? This cannot be undone.'))return;try{await projectStore.remove(item.id);await refreshTrash();}catch(error){message(error.message);}};
       row.append(name,restore,remove);list.append(row);
     }
@@ -1525,7 +1533,7 @@ async function insertDocument(id,event=null){
       const donor=asset.donorId?await mediaStore.get(asset.donorId):null;
       const restored=assets.restore(asset,await blobToCanvas(blob),donor?await blobToCanvas(donor):null);restored.masterBlob=blob;
     }
-    const roots=record.document.project.roots,first=roots[0],generated=roots.length===1&&['drawing','text'].includes(assets.get(first.assetId)?.matter?.kind)&&!first.children.length;
+    const roots=record.document.project.roots,first=roots[0],generated=roots.length===1&&(['drawing','text'].includes(assets.get(first.assetId)?.matter?.kind)||!!assets.get(first.assetId)?.matter?.webSource&&!first.mask)&&!first.children.length;
     const map=new Map();const grouped=generated?{clip:cloneClip(first,undefined,map),map}:groupClips(roots,{name:record.name,keepExternal:false});const clip=grouped.clip,remap=grouped.map;
     for(const [old,effect] of record.document.effects){const next=remap.get(old);if(next)effects.set(next,{...effect});}
     for(const [old,shape] of record.document.shapes){
@@ -1671,7 +1679,8 @@ learning=new Learning({
 });
 async function start(){
   const host=$('stage');await renderer.mount(host);
-  picker=new MaterialPicker({importSelection,hasPhoto:existingPhoto,hasSymbol:existingSymbol,hasCutout:entry=>reserve.some(id=>assets.get(id)?.matter?.webSource?.original===entry.original),message});
+  await refreshWebFragmentIndex().catch(()=>{});
+  picker=new MaterialPicker({importSelection,hasPhoto:existingPhoto,hasSymbol:existingSymbol,hasCutout:entry=>webFragmentIds.has(webFragmentId(entry.original)),message});
   film=new FilmStudio({renderer,editorAssets:assets,message,onState:syncDrawers,onPlaybackStart:syncDrawers,onLearning:event=>learning?.event(event),onOpenLibrary:()=>openLibrary('scenes'),onCloseLibrary:closePanels});
   maskCanvas=document.createElement('canvas');maskCanvas.className='cut-mask-overlay';maskCanvas.setAttribute('aria-hidden','true');host.append(maskCanvas);maskPreview=document.createElement('canvas');
   new ResizeObserver(()=>{renderer.resize(host.clientWidth,host.clientHeight);if(editorPhase==='mount')renderer.resetView();render();}).observe(host);
@@ -1962,7 +1971,7 @@ async function start(){
   $('save-scene').onclick=()=>saveProject();
   $('start-import').onclick=quickLibrary;
   $('add-photo').onclick=()=>openLibrary('sources');
-  $('reserve-search').onclick=()=>{if(!pending&&!gesture&&!film?.busy)picker.open('search');};
+  $('reserve-search').onclick=async()=>{if(pending||gesture||film?.busy)return;await refreshWebFragmentIndex().catch(()=>{});if(!pending&&!gesture&&!film?.busy)picker.open('search');};
   $('reserve-import').onclick=()=>{
     if(pending||gesture||film?.busy)return;
     const tab=paletteTab;
